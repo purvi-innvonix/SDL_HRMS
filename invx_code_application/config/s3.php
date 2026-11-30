@@ -33,7 +33,7 @@ $config['verify_peer'] = TRUE;
 |
 */
 
-//$config['access_key'] = 'AKIAIY2KA6W4SZYNN2RQ';
+//$config['access_key'] = 'YOUR_AWS_ACCESS_KEY';
 
 /*
 |--------------------------------------------------------------------------
@@ -44,7 +44,7 @@ $config['verify_peer'] = TRUE;
 |
 */
 
-//$config['secret_key'] = 'EoFk7ztSHektwMap4/skAVoTEzY35d2bTXPkGMRU';
+//$config['secret_key'] = 'YOUR_AWS_SECRET_KEY';
 
 /*
 |--------------------------------------------------------------------------

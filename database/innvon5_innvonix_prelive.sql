@@ -38636,7 +38636,7 @@ CREATE TABLE `preferences` (
 --
 
 INSERT INTO `preferences` (`pref_id`, `pref_select`, `pref_date`, `miss_puch_days`, `forgot_card_days`, `miss_puch_requests`, `forgot_card_requests`, `average_month_hours`, `average_day_hours`, `average_halfday_hours`, `SMTP_from_name`, `smtp_reply_mail`, `SMTP_Security`, `SMTP_Port`, `SMTP_host`, `SMTP_username`, `SMTP_password`, `access_key`, `secret_key`, `bucket_name`, `region`, `pref_created_date`, `pref_updated_date`, `pref_created_by`, `pref_updated_by`, `pref_is_active`, `quarter_year_limit`, `performance_year_limit`, `leave_restrict_after_date`, `cron_code`, `leave_apply_current_gap`, `timesheet_log_current_gap`, `goal_setting_status`, `notice_period`, `required_skill`, `seminar_link_status`, `any_ip_allowed_access`, `birthday_leave`, `anniversary_leave`) VALUES
-(1, 1, 10, 28, 28, 2, 2, '08:30:00', '07:00:00', '05:00:00', 'Innvonix Technologies Prelive', 'yashpal.modi@innvonix.com', 'tls', 587, 'smtp.gmail.com', 'innvonix2016@gmail.com', 'qtujtwusnbvoccfu', 'AKIAJMLRC2MPKAUXH42A', '73L2PQ1hbHHHwlOb9uVplbAgSMxqw+vZ0s2Ed8mO', 'nims-test', 'ap-south-1', NULL, '2022-04-28 13:26:04', NULL, 171, 1, 7, 2, 20, 'innvonix', 1, 5, 1, 2, 2, 1, 1, '0.5', '0.5');
+(1, 1, 10, 28, 28, 2, 2, '08:30:00', '07:00:00', '05:00:00', 'Innvonix Technologies Prelive', 'yashpal.modi@innvonix.com', 'tls', 587, 'smtp.gmail.com', 'innvonix2016@gmail.com', 'qtujtwusnbvoccfu', 'YOUR_AWS_ACCESS_KEY', 'YOUR_AWS_SECRET_KEY', 'nims-test', 'ap-south-1', NULL, '2022-04-28 13:26:04', NULL, 171, 1, 7, 2, 20, 'innvonix', 1, 5, 1, 2, 2, 1, 1, '0.5', '0.5');
 
 -- --------------------------------------------------------
 
