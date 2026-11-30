@@ -1,0 +1,38 @@
+=> Increase the height of text box for descriptive questions in register form. - Done
+=> Increase heights where descriptive details are needed. - Done
+=> Remove auto suggestion or  history dropdown from textbox  - Done
+=> Board/University/Institute only capitals. - Done
+=> Year of passing only 4 digit to be validated. - Done
+=> Percentage only 3 digit to be validated.  - Done
+=> Designation need to be  capital.  - Done
+=> Show loading while clicking  on register. - Done
+=> Duration of (From and to) data not easy to use.  - Single(textbox)
+=> Remove horizontal scroll rather show fields in another row.  - Done
+=> Show - not attempted questions in dark black color and attempted in grey colour.  - Done
+=> On create user page, when do quiz test toggle clear the two combo box Exam subject and Aptitude Type.  - Done
+=> Give category Heading in question list like Aptitude 1 and Android 1  - Done
+=> Only digit allow in year, percentage, contact no, etc - Done
+=> Add Gender option.  - Done
+=> Contact detail 10 digits with (+91) default  - Done
+=> Notice period drop down - Immediate, 1 Week, 15 days, 1,2,3, months  - Done
+=> After completing online test process provide a button to click...(Thankyou ! You have successfully completed Exam)  - Done
+=> If a user re-logins there is two toggle show up please make it single. (You cannot re-login, for any further concern or help please contact HR )  - Done
+=> Please remove LOGOUT button from above and place it below near right hand side.  - Done
+=> Notifications needed.  - Pending (Not need now)
+
+
+Releases/Sql_script.sql
+assets/css/quiz.css
+assets/js/quiz.js
+invx_code_application/config/config.php
+invx_code_application/controllers/Exam.php
+invx_code_application/controllers/candidate/Web_applicant.php
+invx_code_application/models/candidate/Candidate_m.php
+invx_code_application/models/candidate/Web_applicant_m.php
+invx_code_application/views/candidate/create_cand.php
+invx_code_application/views/candidate/post_put.php
+invx_code_application/views/candidate_web_apply/index.php
+invx_code_application/views/candidate_web_apply/post_put.php
+invx_code_application/views/exam/exam2.php
+invx_code_application/views/exam/result2.php
+invx_code_application/views/exam/user_register.php

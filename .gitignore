@@ -1,0 +1,7 @@
+/invx_code_application/logs/*
+/Releases/.DS_Store.DS_Store
+**/.DS_Store
+*/cache/*
+!*/cache/index.html
+!*/cache/.htaccess
+.env

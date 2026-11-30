@@ -1,0 +1,78 @@
+.filed_error, .text-danger{
+                color:red;
+            }
+            #gender-error {
+
+    text-align: center;
+    margin: 0 auto;
+    width: 100%;
+
+}
+ .error{
+   font-family: "Helvetica Neue", Roboto, Arial, "Droid Sans", sans-serif !important;
+   font-size: 13px !important;
+   font-weight: 400 !important;
+   line-height: 1.471 !important;
+   color:red !important;
+ }
+.navbar{
+   background: #3493B3;
+}
+.nims_copyright_wrp.bg-black {
+   background: #3493B3;
+}
+.social-icons{
+   text-align: center;
+   margin-top: 18px;
+}
+.social-icons a {
+    padding: 10px;
+    font-size: 11px;
+}
+.nims_copyright_wrp.bg-black p{ 
+   color:#fff;
+}
+.form-band .row , .logo_section{
+   display: flex;
+   justify-content: center;
+}
+.form-band{
+   width:100%;
+   padding:30px 0px;
+}
+.navbar {
+   border-radius: 0px;
+}
+.form-logo {
+   padding: 8px 0px;
+}
+.headre-title h4{
+   color:#fff;
+   margin:0px;
+   padding: 14px 0px;
+}
+
+.seminar_form {
+    padding: 30px;
+    -moz-box-shadow: 0 0 7px 3px #66666614;
+    -webkit-box-shadow: 0 0 7px 3px #66666614;
+    box-shadow: 0 0 7px 3px #66666614;
+}
+
+@media (max-width: 1024px){
+   .navbar{
+      text-align: center;
+      padding: 15px 0px;
+   }
+   .headre-title h4{
+      padding: 0;
+   }
+   .form-band{
+      width:100%;
+      padding:30px 0px;
+   }
+   #gender-error{
+          text-align: left;
+              padding: 0px 18px;
+   }
+}
