@@ -1,5 +1,0 @@
-for setting up cronjob in cpanel 
-
-wget -O /dev/null https://nims.innvonix.com/Exchange_USD/fetch_usd_rate
-
-0 9 1 * * wget -O /dev/null https://nims.innvonix.com/Onetime_email_reminder/send_monthly_email
