@@ -5,7 +5,7 @@
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="icon" href="<?php echo base_url() . 'assets/images/favicon.png'; ?>" type="image/png">
-        <title>NIMS - HRM : Innvonix Technologies</title>
+        <title>SDL - HRM : Sports Data Labs</title>
 
         <link href="https://fonts.googleapis.com/css?family=Work+Sans" rel="stylesheet">
         <link href="<?php echo base_url() . 'assets/limitless_1/css/icons/icomoon/styles.css'; ?>" rel="stylesheet" type="text/css">
@@ -205,8 +205,10 @@ if ($is_set_new_password) {
                                             <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
                                             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo2.png'; ?>" alt="Logo"> */ ?>
                                         </div>
-                                        <div class="big-font">Hello Nixters!!!</div>
-                                        <h5 class="content-group"><b>Welcome to Nixter Management System (NIMS)</b><small class="display-block">Human Resource Software</small></h5>
+                                        <h2>Hello, Sports Community!!!</h2a>
+                                        <h5 class="content-group"><b>Welcome to Sports DataLabs (SDL)</b>
+                                        <!-- <small class="display-block">Human Resource Software</small> -->
+                                    </h5>
                                         <hr>
                                         <h5 class="content-group">Login to your account <small class="display-block">Enter your credentials below</small></h5>
 

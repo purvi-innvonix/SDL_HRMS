@@ -207,7 +207,7 @@ if(isset($_GET['slug']) && !empty($_GET['slug'])){
 #docs_selected_move_modal .move-docs-dest-label { color: #6b7c85; font-size: 12px; margin-bottom: 4px; }
 #docs_selected_move_modal .move-docs-location-label i,
 #docs_selected_move_modal .move-folder-icon,
-#docs_selected_move_modal .move-docs-destination > i { color: #3493b3; }
+#docs_selected_move_modal .move-docs-destination > i { color: #007bffdb; }
 #docs_selected_move_modal .move-docs-location-path,
 #docs_selected_move_modal #move-destination-path { color: #333; font-weight: 600; }
 #docs_selected_move_modal .move-docs-search { position: relative; margin: 12px 0; }
@@ -264,7 +264,7 @@ if(isset($_GET['slug']) && !empty($_GET['slug'])){
 #docs_selected_move_modal .move-folder-toggle.is-empty { visibility: hidden; }
 #docs_selected_move_modal .move-folder-label { flex: 1; color: #333; }
 #docs_selected_move_modal .move-folder-icon { padding-right: 6px; }
-#docs_selected_move_modal .move-folder-check { display: none; color: #3493b3; }
+#docs_selected_move_modal .move-folder-check { display: none; color: #007bffdb; }
 #docs_selected_move_modal .move-folder-row.is-selected .move-folder-check { display: inline-block; }
 #docs_selected_move_modal .move-docs-destination { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
 #docs_selected_move_modal .move-docs-destination > i { font-size: 18px; }

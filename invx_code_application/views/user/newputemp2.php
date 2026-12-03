@@ -3262,7 +3262,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                            padding: 0 !important;
                         }
                         #colored-justified-doc-tab #emp_ndocs_breadcrumb > li > a {
-                           color: #3493b3;
+                           color: #007bffdb;
                         }
                         #colored-justified-doc-tab #emp-ndocs-back .icon-arrow-left8 {
                            font-size: 16px !important;

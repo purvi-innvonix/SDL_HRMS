@@ -71,7 +71,7 @@ $current_user_email = $current_user_data['uacc_email'];
        padding: 4px 4px 4px 8px;
     }*/
     .shared-view-link, .shared-close-view-link{
-        color: #3493B3;
+        color: #007bffdb;
         text-decoration: underline;
         margin-left: 7px;
     }

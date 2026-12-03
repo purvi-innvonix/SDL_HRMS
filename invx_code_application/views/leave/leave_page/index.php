@@ -591,7 +591,7 @@
                     var targetUser = res.data[0].target_user_name || 'N/A';
                     var html = '<div style="margin-bottom: 12px; font-size: 14px;"><strong>User Name :</strong> ' + targetUser + '</div>';
                     html += '<div class="table-responsive"><table class="table table-bordered table-striped table-hover" style="table-layout: fixed; width: 100%; margin-bottom: 0;"><style>#leaveHistoryModal .table>thead>tr>th, #leaveHistoryModal .table>tbody>tr>td { padding: 8px 10px; vertical-align: middle; }</style>';
-                    html += '<thead><tr style="background-color: #3493b3;color:#fff;">';
+                    html += '<thead><tr style="background-color: #007bffdb;color:#fff;">';
                     html += '<th class="text-center" style="width: 15%;">Leave Type</th>';
                     html += '<th class="text-center" style="width: 13%;">Prev Balance</th>';
                     html += '<th class="text-center" style="width: 17%;">Updated Balance</th>';

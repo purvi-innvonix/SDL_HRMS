@@ -62,10 +62,10 @@ margin-left: 10px;
    border-top-left-radius:0px;
 }
 .nav-pills > li.active > a{
-   background-color: #3493B3 !important;
+   background-color: #007bffdb !important;
 }
 .nav-tabs.nav-tabs-highlight > li.active > a{
-   border-top-color: #3493B3 !important;
+   border-top-color: #007bffdb !important;
 }
 .tabbable .nav.nav-tabs li:nth-child(odd){
   border-bottom: 0px transparent !important;

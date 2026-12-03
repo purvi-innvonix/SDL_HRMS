@@ -92,7 +92,7 @@
     		$sta_font_color = "style='color:green'";
     	}elseif (!is_null($pro_status)) {
     		$display_status = "<b>Archive</b>";
-    		$sta_font_color = "style='color:#3493B3'";
+    		$sta_font_color = "style='color:#007bffdb'";
     	}
     ?>
 <div class="ajax-alert"></div>

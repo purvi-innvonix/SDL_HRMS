@@ -2564,7 +2564,7 @@ li + .dropdown-header.highlight,
   .nav-tabs.nav-tabs-highlight > li.active > a,
   .nav-tabs.nav-tabs-highlight > li.active > a:hover,
   .nav-tabs.nav-tabs-highlight > li.active > a:focus {
-    border-top-color: #2196F3;
+    border-top-color: #007bffdb;
   }
 }
 @media (min-width: 769px) {

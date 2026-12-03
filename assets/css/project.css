@@ -101,7 +101,7 @@ th.pro-list-rad-id {
 }
 
 .blue-cls {
-	color: #3493B3 !important;
+	color: #007bffdb !important;
 }
 
 .pro-list-tr.shown i.custom-arrow-report:before {
@@ -162,11 +162,11 @@ th.pro-list-rad-id {
 }
 
 .nav-pills>li.active>a {
-	background-color: #3493B3 !important;
+	background-color: #007bffdb !important;
 }
 
 .nav-tabs.nav-tabs-highlight>li.active>a {
-	border-top-color: #3493B3 !important;
+	border-top-color: #007bffdb !important;
 }
 
 .tabbable .nav.nav-tabs li:nth-child(odd) {

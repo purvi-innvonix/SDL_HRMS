@@ -196,7 +196,7 @@ if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_
         margin-top: -24px;
     }
     .theme-wizard .wizard > .steps > ul > li.current a:after {
-        border-left: 24px solid #3493B3 !important;
+        border-left: 24px solid #007bffdb !important;
     }
    
      .salary_modal_dialog{

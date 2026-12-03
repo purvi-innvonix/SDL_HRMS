@@ -112,7 +112,7 @@ if ($this->auth->is_admin()) {
    <!--<script type="text/javascript" src="{{ Helper::assets('js/custom.js'; ?>"></script>
    /App JS files -->
 
-    <link href="<?php echo base_url(); ?>assets/css/theme.css?v=<?php echo $this->config->item('curr_ver')?>" rel="stylesheet" type="text/css">
+    <link href="<?php echo base_url(); ?>assets/css/theme.css?v=<?php echo filemtime(FCPATH . 'assets/css/theme.css'); ?>" rel="stylesheet" type="text/css">
 
     <!-- jQuery UI start -->
     <!-- <link href="<?php echo base_url() . 'assets/css/jquery-ui.css'; ?>" rel="stylesheet" type="text/css">
@@ -204,14 +204,14 @@ $(document).on('click', "#redirect-link", function(e) {
 
     <div class="navbar-collapse collapse" id="navbar-mobile">
         <ul class="nav navbar-nav navbar-right">
-				<li> 
+				<!-- <li> 
                     <div class="btn p-0 flex items-center justify-center">
                     <a id="redirect-link" href="#">
                         <img src="<?php echo base_url() . 'assets/images/go_to_pms.gif'; ?>" alt="PMS" style="height: 30px; width: auto;">
                     </a>
                     </div>
-                </li>
-            <li class="grade-icon"><i title="I Grade" class="grade-icon-<?=get_user_grade($current_user['uacc_id'])?>"></i> &nbsp;</li>
+                </li> -->
+            <!-- <li class="grade-icon"><i title="I Grade" class="grade-icon-<?=get_user_grade($current_user['uacc_id'])?>"></i> &nbsp;</li> -->
             <li class="dropdown dropdown-user">
                 <a class="dropdown-toggle" data-toggle="dropdown">
                     <span><?php echo ucwords($current_user["first_name"] . " " . $current_user["last_name"]); ?></span>

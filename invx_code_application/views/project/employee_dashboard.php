@@ -385,7 +385,7 @@ $(document).ready(function() {
 
     // Set the initial active tab color
     $('#myTab .nav-link.active').css({
-        'background-color': '#3493b3',
+        'background-color': '#007bffdb',
         'color': 'white'
     });
 
@@ -399,7 +399,7 @@ $(document).ready(function() {
 
         // Set the clicked tab as active
         $(this).css({
-            'background-color': '#3493b3',
+            'background-color': '#007bffdb',
             'color': 'white'
         });
     });
