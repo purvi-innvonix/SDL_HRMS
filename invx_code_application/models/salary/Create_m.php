@@ -2470,17 +2470,20 @@ class Create_m extends CI_Model {
 						$salary_master_data = $temp_salary_master_data1->row_array();
 						$user_documents_path = $this->config->item("user_documents_path");
 	
-						$desination_path = $user_documents_path . $generate_y . "/";
-						if (!file_exists($desination_path)) {
-							mkdir($desination_path);
+						// Always use an absolute local path.  The old code created the
+						// directory relative to PHP's working directory but asked TCPDF
+						// to write under FCPATH, which caused "Unable to create output file".
+						$relative_dir = rtrim($user_documents_path, '/') . '/' . $generate_y . '/' . $generate_m . '/';
+						$absolute_dir = FCPATH . $relative_dir;
+						if (!is_dir($absolute_dir) && !mkdir($absolute_dir, 0775, TRUE) && !is_dir($absolute_dir)) {
+							throw new RuntimeException('Unable to create salary PDF directory: ' . $absolute_dir);
 						}
-						$desination_path = $desination_path . $generate_m . "/";
-						if (!file_exists($desination_path)) {
-							mkdir($desination_path);
+						if (!is_writable($absolute_dir)) {
+							throw new RuntimeException('Salary PDF directory is not writable: ' . $absolute_dir);
 						}
-						$desination_path = $desination_path . $salm_aws_sal_slip;
-						if (file_exists($desination_path)) {
-							unlink($desination_path);
+						$desination_path = $absolute_dir . $salm_aws_sal_slip;
+						if (file_exists($desination_path) && !unlink($desination_path)) {
+							throw new RuntimeException('Unable to replace salary PDF: ' . $desination_path);
 						}
 						$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 						$pdf->SetPrintHeader(false);
@@ -2498,41 +2501,11 @@ class Create_m extends CI_Model {
 						$html = $this->load->view('templates/salary_tpl', $salary_master_data, TRUE);
 						// output the HTML content
 						$pdf->writeHTML($html, true, false, true, false, '');
-						$pdf->Output(FCPATH . $desination_path, 'F');
+						$pdf->Output($desination_path, 'F');
 						$return_value = true;
 
-						//If ENVIRONMENT is production, then upload on Aws s3 bucket
-						if(ENVIRONMENT == "production"){
-							$aws_s3_response = $this->uploadSalSlipAwsBucket($salm_aws_folder, $salm_aws_sal_slip, $desination_path);
-							if($aws_s3_response){
-								//Update aws folder and file name
-								$awsSalRecord = array(
-									"salm_aws_folder" => $salm_aws_folder,
-									"salm_aws_sal_slip" => $salm_aws_sal_slip,
-								);
-								$this->db->where('uacc_id', $uacc_id);
-								$this->db->where('salm_year_id', $generate_y);
-								$this->db->where('salm_month_id', $generate_m);
-								$this->db->update("salary_master", $awsSalRecord);
-								if (file_exists($desination_path)) {
-									unlink($desination_path);
-								}
-								// if($number == 3){
-								// 	break;
-								// }
-							}else{
-								$this->auth->set_error_message("Salary slip uploading failed on Aws s3 bucket " . $generate_m ."-". $generate_y);
-								//Update aws folder and file name as NULL
-								$awsSalRecord = array(
-									"salm_aws_folder" => NULL,
-									"salm_aws_sal_slip" => NULL,
-								);
-								$this->db->where('salm_year_id', $generate_y);
-								$this->db->where('salm_month_id', $generate_m);
-								$this->db->update("salary_master", $awsSalRecord);
-								return FALSE;
-							}
-						}
+						// Local HRMS mode deliberately retains the PDF; no S3 upload is
+						// required for Pay Slip view or download.
 					}
 					//$number++;
 				}

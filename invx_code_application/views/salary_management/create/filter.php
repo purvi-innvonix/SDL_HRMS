@@ -234,21 +234,14 @@
                 
                         $desination_path = $this->config->item("user_documents_path") . $value["salm_year_id"] . "/" . $value["salm_month_id"] . "/" . $value["uacc_id"] . "-" . $first_name . "-" . $last_name . ".pdf";
 
-                        if($salm_aws_folder && $salm_aws_sal_slip){
-                            $aws_path = $get_aws_file.$sal_id;
-                        }
-
-                        if (file_exists($desination_path) || $aws_path) {
+                        // A payslip row must remain visible even before its
+                        // local PDF exists.  The download endpoint creates the
+                        // PDF on first use, so hiding the row here would leave
+                        // the user with no way to generate it.
+                        $aws_path = $get_aws_file . $sal_id;
 
                             if($is_admin || !$allow_insert || ($allow_insert && $value["uacc_id"] == $current_user_id)){
-
-                                if($aws_path){
-                                    $view_link_td = "<li><a title='View' data-popup='tooltip' class='pdfUrlPass' data-link='" . $aws_path . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
-                                }else{
-                                    
-                                    $view_link = base_url() . $desination_path;
-                                    $view_link_td = "<li><a title='View' data-popup='tooltip' class='pdfUrlPass' data-link='" . $view_link . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
-                                }
+                                $view_link_td = "<li><a title='View / Download' data-popup='tooltip' class='pdfUrlPass' data-link='" . $aws_path . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
                             }
 
                             if($allow_insert || $allow_update){
@@ -261,7 +254,6 @@
                             echo "<td>" . $value["salm_month_year_title"] . "</td>";
                             echo "<td class='text-center'><ul class='icons-list'>" . $view_link_td . $send_email_td. "</ul></td>";
                             echo '</tr>';
-                        }
                     }
                 }
                 ?>

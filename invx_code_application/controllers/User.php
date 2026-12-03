@@ -60,6 +60,181 @@ class User extends My_CI_controller {
 		$this->load->view('templates/template', $data);
 	}
 
+	/**
+	 * Server-side DataTables JSON source for the user list.
+	 * Returns only one page of rows so the page stays fast even with
+	 * 1500+ employees (no client-side rendering of the full table).
+	 */
+	public function ajax_user_list() {
+		if (!$this->auth->is_logged_in()) {
+			return $this->output->set_content_type('application/json')->set_output(json_encode(array(
+				"draw" => 0, "recordsTotal" => 0, "recordsFiltered" => 0, "data" => array(),
+			)));
+		}
+
+		$cnt = $this->user_m->cnt;
+		$cnt_child = $cnt["childs"];
+		$is_admin = $this->auth->is_admin();
+
+		$can_update = $this->auth->is_privileged($this->config->item("key_user_management_"), $this->load->get_var("can_update"));
+		$can_delete = $this->auth->is_privileged($this->config->item("key_user_management_"), $this->load->get_var("can_delete"));
+
+		$status_view = $status_edit = false;
+		if (isset($cnt_child["cnt_10_9"])) {
+			$child_status = $cnt_child["cnt_10_9"];
+			$child_status_view = $child_status['childs']['cnt_10_9_1'];
+			$child_status_edit = $child_status['childs']['cnt_10_9_3'];
+			$status_view = $this->auth->is_privileged($child_status_view["privilege_key"], $child_status_view["privilege_require"]);
+			$status_edit = $this->auth->is_privileged($child_status_edit["privilege_key"], $child_status_edit["privilege_require"]);
+		}
+
+		$user_status_get = ($this->input->post("user_status") == "inactive") ? "inactive" : NULL;
+		$user_suspend_get = ($this->input->post("user_suspend") == "block") ? "block" : NULL;
+
+		$put_link = $cnt["url"] . "newput/";
+
+		$list = $this->user_m->get_datatables_users($user_status_get, $user_suspend_get);
+		$filtered = $this->user_m->count_filtered_users($user_status_get, $user_suspend_get);
+
+		/* Preload lookup maps once per request (no per-row queries). */
+		$reporting_name_map = get_all_active_users_name_map();
+		$salary_class_map = get_all_salary_class_name_map();
+		$app_settings_9 = $this->config->item("app_settings_9");
+
+		/* Bulk-load groups only for the users on this page. */
+		$page_ids = array();
+		foreach ($list as $row) {
+			$page_ids[] = $row["uacc_id"];
+		}
+		$groups_map = $this->user_m->get_groups_for_users($page_ids);
+
+		$data = array();
+		$no = intval($this->input->post("start"));
+
+		foreach ($list as $value) {
+			$no++;
+			$id = $value["uacc_id"];
+			$title = implode(' ', array($value["first_name"], $value["last_name"]));
+
+			$user_group_str = NULL;
+			if (!empty($groups_map[$id])) {
+				foreach ($groups_map[$id] as $group_value) {
+					$user_group_str .= "<label class='label label-primary margin-tb-0 margin-lr-2'>" . $group_value["ugrp_name"] . "</label>";
+				}
+			}
+
+			$edit_str = NULL;
+			$delete_str = NULL;
+			$active_str = NULL;
+			$suspend_str = NULL;
+			$temp_put_link = "javascript:;";
+
+			if ($can_update) {
+				$temp_put_link = $put_link . $id . "/emp_edit";
+				$edit_str = "<li><a title='Edit' data-popup='tooltip' class='' href='" . $temp_put_link . "'><i class='icon-pencil7 theme-color font-lg'></i></a></li>";
+			}
+
+			if ($is_admin || $status_edit) {
+				if ($value["uacc_suspend"] || is_null($value["uacc_suspend"])) {
+					$suspend_str = "<li><input type='checkbox' class='switch user_unblock' data-on-text='Unblock' data-off-text='Block' id='user_unblock_" . $id . "' data-on-color='success' data-off-color='default'></li>";
+				} else {
+					$suspend_str = "<li><input type='checkbox' class='switch user_block' data-on-text='Unblock' data-off-text='Block' id='user_block_" . $id . "' data-on-color='success' data-off-color='default' checked='checked'></li>";
+				}
+
+				if ($value["uacc_active"]) {
+					$active_str = "<li class='user_status_checkbox'><input type='checkbox' class='switch user_inactive' data-on-text='Active' data-off-text='Inactive' id='user_inactive_" . $id . "' data-on-color='success' data-off-color='default' checked='checked'></li>";
+				} else {
+					$active_str = "<li class='user_status_checkbox'><input type='checkbox' class='switch user_active' data-on-text='Active' data-off-text='Inactive' id='user_active_" . $id . "' data-on-color='success' data-off-color='default'></li>";
+				}
+			} else if ($status_view) {
+				if ($value["uacc_suspend"] || is_null($value["uacc_suspend"])) {
+					$suspend_str = "<li><span class='label label-default' style='min-width: 60px;display: inline-block;'>Block</span></li>";
+				} else {
+					$suspend_str = "<li><span class='label label-success' style='min-width: 60px;display: inline-block;'>Unblock</span></li>";
+				}
+
+				if ($value["uacc_active"]) {
+					$active_str = "<li><span class='label label-success' style='min-width: 60px;display: inline-block;'>Active</span></li>";
+				} else {
+					$active_str = "<li><span class='label label-default' style='min-width: 60px;display: inline-block;'>Inactive</span></li>";
+				}
+			}
+
+			if ($can_delete) {
+				$delete_str = "<li><a href='' data-toggle='modal' data-target='#priv_delete_modal' title='Delete' data-popup='tooltip' class='list_delete_btn text-danger'><i class='icon-bin font-lg'></i></a></li>";
+			}
+
+			$getEmpStatus = NULL;
+			if (!empty($app_settings_9)) {
+				foreach ($app_settings_9 as $setting_value) {
+					if ($setting_value['key'] == $value["uacc_ext_join_status"]) {
+						$getEmpStatus = $setting_value['value'];
+					}
+				}
+			}
+
+			$reporting_name = isset($reporting_name_map[$value["uacc_ext_report_to_uacc_fk"]]) ? $reporting_name_map[$value["uacc_ext_report_to_uacc_fk"]] : NULL;
+			$salary_class = isset($salary_class_map[$value["uacc_ext_salary_classes"]]) ? $salary_class_map[$value["uacc_ext_salary_classes"]] : NULL;
+
+			$joining_date = $value["uacc_ext_join_date"];
+			$current_date = date("jS F Y");
+			$date_diff = abs(strtotime($joining_date) - strtotime($current_date));
+			$years = floor($date_diff / (365 * 60 * 60 * 24));
+			$months = floor(($date_diff - $years * 365 * 60 * 60 * 24) / (30 * 60 * 60 * 24));
+			$date_difference = $years . ".$months";
+
+			$AnniversaryDate = $value["uacc_anniversary_dt"];
+			$Anniversary = $AnniversaryDate ? date('d F, Y', strtotime($AnniversaryDate)) : "NA";
+
+			$BirthDate = $value["uacc_dob"];
+			$birthdate = $BirthDate ? date('d F, Y', strtotime($BirthDate)) : NULL;
+
+			$uacc_ext_designation_list = $value['uacc_ext_designation_list'];
+			$dignDecodeList = json_decode($uacc_ext_designation_list, true);
+			$get_desig_date = !empty($dignDecodeList) ? $dignDecodeList[0]['desig_date'] : $joining_date;
+
+			$CurrenDate = date('Y-m-d');
+			$month = date("d F, Y", strtotime($get_desig_date));
+			$month_1 = new DateTime($get_desig_date);
+			$month_2 = new DateTime($CurrenDate);
+			$interval = $month_1->diff($month_2);
+			$diff_in_months = $interval->y * 12 + $interval->m;
+
+			$employeeInfo = "<table>
+<tr><td><b> User name <b></td><td>: " . ucwords($title) . "</td></tr>
+<tr><td><b> Reporting Manager </b></td><td>: " . $reporting_name . "</td></tr>
+<tr><td><b> Employee Status </b></td><td>: " . $getEmpStatus . "</td></tr>
+<tr><td><b> Department Name </b></td><td>: " . $value["dept_name"] . "</td></tr>
+<tr><td><b> Current Experience </b></td><td>: " . $value["current_experience"] . " Years" . "</td></tr>
+<tr><td><b> Experience in Org. </b></td><td>: " . $date_difference . " Years" . "</td></tr>
+<tr><td><b> Last Designation Upgrade </b></td><td>: " . $month . "<b> / </b>" . $diff_in_months . " Months" . "</td></tr></tr>
+<tr><td><b> Salary Class </b></td><td>: " . $salary_class . "</td></tr>
+<tr><td><b> HRM Card Id </b></td><td>: " . $value["hrm_card_id"] . "</td></tr>
+<tr><td><b> BirthDate / Marriage Anniversary Date </b></td><td>: " . $birthdate . " <b> / </b> " . $Anniversary . " </td></tr>
+</table>";
+
+			$row = array();
+			$row[] = "<td><a data-id='" . $id . "' class='custom-arrow-link' href='javascript:void(0)'><i class='custom-arrow-report icon-arrow-right22'></i></a>" . $no . "</td>";
+			$row[] = "<td><a href='" . $temp_put_link . "'>" . $value["uacc_email"] . "</a></td>";
+			$row[] = "<td><span data-popup='popover' title='<b>User Detail</b>' data-html='true' data-trigger='hover' data-placement='right' data-content=' " . $employeeInfo . " '>" . ucwords($title) . "<span></td>";
+			$row[] = "<td>" . $value['desg_name'] . "</td>";
+			$row[] = "<td>" . $user_group_str . "</td>";
+			$row[] = "<td class='emp_join_date_display' data-order='" . strtotime($value["uacc_ext_join_date"]) . "'>" . date("M j,Y", strtotime($value["uacc_ext_join_date"])) . "</td>";
+			$row[] = "<td class='text-left'><ul class='icons-list list_lcons_emp_list'>" . $active_str . $suspend_str . $edit_str . $delete_str . "</ul></td>";
+
+			$data[] = $row;
+		}
+
+		$output = array(
+			"draw" => intval($this->input->post("draw")),
+			"recordsTotal" => $filtered,
+			"recordsFiltered" => $filtered,
+			"data" => $data,
+		);
+
+		return $this->output->set_content_type('application/json')->set_output(json_encode($output));
+	}
+
 	public function date_check($val) {
 		$return_value = FALSE;
 		$this->form_validation->set_message('date_check', 'The {field} field contain invalid date');

@@ -429,13 +429,18 @@ class Salary_filter extends My_CI_controller {
 		$is_success = FALSE;
 		if($this->auth->is_privileged($child["privilege_key"], $child["privilege_require"])){
 			if(isset($_SERVER['HTTP_REFERER'])){
-				$getSalaryAwsData = $this->salary_filter_m->get_generated_salary_short_detail($sal_id);
-				$salm_aws_folder = $getSalaryAwsData['salm_aws_folder'];
-				$s3File = $getSalaryAwsData['salm_aws_sal_slip'];
-				$s3FullPath = $salm_aws_folder.$s3File;
-				$object = $this->s3_upload->get_file($s3FullPath);
-				header('Content-Type: */*');
-				echo $object->body;exit;
+				$local_pdf = $this->salary_filter_m->get_or_create_local_salary_pdf($sal_id);
+				if ($local_pdf) {
+					header('Content-Type: application/pdf');
+					header('Content-Length: ' . filesize($local_pdf['path']));
+					header('Content-Disposition: inline; filename="' . $local_pdf['filename'] . '"');
+					readfile($local_pdf['path']);
+					exit;
+				}
+				$this->auth->set_error_message('Unable to create the local payslip PDF. Please contact the administrator to check the salary folder permissions.');
+				$this->session->set_flashdata($this->auth->get_messages_array());
+				redirect($cnt_url);
+				return;
 			}else{
 				$this->auth->set_error_message("You can't access link directly");
 				$this->session->set_flashdata($this->auth->get_messages_array());
@@ -467,17 +472,22 @@ class Salary_filter extends My_CI_controller {
 					if($getSalaryAwsData){
 						$uacc_id = $getSalaryAwsData['uacc_id'];
 						if($uacc_id == $current_user_id || $is_admin){
-							$salm_aws_folder = $getSalaryAwsData['salm_aws_folder'];
-							$s3File = $getSalaryAwsData['salm_aws_sal_slip'];
-							$s3FullPath = $salm_aws_folder.$s3File;
-							$object = $this->s3_upload->get_file($s3FullPath);
-							header('Content-Description: File Transfer');
-							header('Content-Type: ' . $object->ContentType);
-							header('Content-Disposition: attachment; filename=' . $s3File);
-							header('Expires: 0');
-							header('Cache-Control: must-revalidate');
-							header('Pragma: public');
-							echo $object->body;exit;
+							$local_pdf = $this->salary_filter_m->get_or_create_local_salary_pdf($sal_id);
+							if ($local_pdf) {
+								header('Content-Description: File Transfer');
+								header('Content-Type: application/pdf');
+								header('Content-Length: ' . filesize($local_pdf['path']));
+								header('Content-Disposition: inline; filename="' . $local_pdf['filename'] . '"');
+								header('Expires: 0');
+								header('Cache-Control: must-revalidate');
+								header('Pragma: public');
+								readfile($local_pdf['path']);
+								exit;
+							}
+							$this->auth->set_error_message('Unable to create the local payslip PDF. Please contact the administrator to check the salary folder permissions.');
+							$this->session->set_flashdata($this->auth->get_messages_array());
+							redirect($cnt_url);
+							return;
 						}else{
 							$this->auth->set_error_message($this->config->item("access_right_msg"));
 							$this->session->set_flashdata($this->auth->get_messages_array());

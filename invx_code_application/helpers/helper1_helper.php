@@ -5470,6 +5470,37 @@ function get_user_used_comp_leave($id = NULL, $month = NULL, $year = NULL)
 ///return $CI->db->last_query();
 }
 
+function get_all_active_users_name_map()
+{
+	$CI = & get_instance();
+	$return_data = array();
+	$CI->db->select("t1.uacc_id", "t1.first_name", "t1.last_name");
+	$CI->db->from('user_accounts t1');
+	$CI->db->where('t1.uacc_active', TRUE);
+	$sql_query = $CI->db->get();
+	if ($sql_query->num_rows() > 0) {
+		foreach ($sql_query->result_array() as $row) {
+			$return_data[$row["uacc_id"]] = $row["first_name"] . " " . $row["last_name"];
+		}
+	}
+	return $return_data;
+}
+
+function get_all_salary_class_name_map()
+{
+	$CI = & get_instance();
+	$return_data = array();
+	$CI->db->select("t1.scls_id", "t1.scls_title");
+	$CI->db->from('salary_classes t1');
+	$sql_query = $CI->db->get();
+	if ($sql_query->num_rows() > 0) {
+		foreach ($sql_query->result_array() as $row) {
+			$return_data[$row["scls_id"]] = $row["scls_title"];
+		}
+	}
+	return $return_data;
+}
+
 function get_user_active_list($id = NULL, $isReporting = false)
 {
 	$CI = & get_instance();

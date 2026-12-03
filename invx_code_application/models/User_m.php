@@ -15,6 +15,126 @@ class User_m extends CI_Model {
 		$this->message = NULL;
 	}
 
+	/* ---- Server-side DataTables support for the user list (avoids rendering
+	       1500+ rows client-side; only one page is fetched per request). ---- */
+
+	var $user_dt_column_order = array(
+		0 => 't1.first_name',
+		1 => 't1.uacc_email',
+		2 => 't1.first_name',
+		3 => 't4.desg_name',
+		4 => 't1.first_name',
+		5 => 't2.uacc_ext_join_date',
+		6 => 't1.first_name',
+	);
+
+	var $user_dt_column_search = array(
+		't1.uacc_email',
+		't1.first_name',
+		't1.last_name',
+		't4.desg_name',
+		't3.dept_name',
+	);
+
+	private function _get_datatables_query_users($user_status_get = NULL, $user_suspend_get = NULL) {
+		$this->db->select(
+			"t1.*, t2.uacc_ext_join_date, t2.uacc_dob, t2.uacc_anniversary_dt,
+			t2.uacc_ext_report_to_uacc_fk, t2.uacc_ext_salary_classes,
+			t2.uacc_ext_join_status, t2.uacc_ext_designation_list,
+			t3.dept_id, t3.dept_name, t4.desg_id, t4.desg_name,
+			t4.updated_date, t5.current_experience",
+			FALSE
+		);
+		$this->db->from("user_accounts t1");
+		$this->db->join('user_accounts_extrainfo t2', 't1.uacc_id = t2.uacc_id', "inner");
+		$this->db->join('user_dept t3', 't2.uacc_ext_dept_id = t3.dept_id', "left");
+		$this->db->join('user_desg t4', 't2.uacc_ext_designation = t4.desg_id', "left");
+		$this->db->join('user_account_view t5', 't1.uacc_id = t5.uacc_id', "inner");
+
+		/* Active / Inactive filter */
+		if (!empty($user_status_get)) {
+			$this->db->where('t1.uacc_active', 0);
+		} else {
+			$this->db->where('t1.uacc_active', 1);
+		}
+
+		/* Block / Unblock filter */
+		if (!empty($user_suspend_get)) {
+			$this->db->group_start();
+			$this->db->where('t1.uacc_suspend', 1);
+			$this->db->or_where('t1.uacc_suspend', NULL);
+			$this->db->group_end();
+		} else {
+			$this->db->where('t1.uacc_suspend', 0);
+		}
+
+		$this->db->where("t1.uacc_id <>", $this->auth->get_user_id());
+
+		/* Global search */
+		$search = isset($_POST['search']['value']) ? $_POST['search']['value'] : '';
+		if (!empty($search)) {
+			$this->db->group_start();
+			$first = TRUE;
+			foreach ($this->user_dt_column_search as $item) {
+				if ($first) {
+					$this->db->like($item, $search);
+					$first = FALSE;
+				} else {
+					$this->db->or_like($item, $search);
+				}
+			}
+			$this->db->group_end();
+		}
+
+		/* Ordering */
+		if (isset($_POST['order']) && isset($_POST['order']['0']['column'])) {
+			$col_index = intval($_POST['order']['0']['column']);
+			$dir = (isset($_POST['order']['0']['dir']) && $_POST['order']['0']['dir'] === 'desc') ? 'desc' : 'asc';
+			$order_col = isset($this->user_dt_column_order[$col_index]) ? $this->user_dt_column_order[$col_index] : 'first_name';
+			$this->db->order_by($order_col, $dir);
+		} else {
+			$this->db->order_by('t1.first_name', 'asc');
+		}
+	}
+
+	function get_datatables_users($user_status_get = NULL, $user_suspend_get = NULL) {
+		$this->_get_datatables_query_users($user_status_get, $user_suspend_get);
+		if (isset($_POST['length']) && intval($_POST['length']) != -1) {
+			$this->db->limit(intval($_POST['length']), intval($_POST['start']));
+		}
+		return $this->db->get()->result_array();
+	}
+
+	function count_filtered_users($user_status_get = NULL, $user_suspend_get = NULL) {
+		$this->_get_datatables_query_users($user_status_get, $user_suspend_get);
+		return $this->db->get()->num_rows();
+	}
+
+	/* Bulk-load groups for a specific set of user ids (one query per page). */
+	function get_groups_for_users($user_ids = array()) {
+		$return_data = array();
+		if (empty($user_ids) || !is_array($user_ids)) {
+			return $return_data;
+		}
+		$this->db->select("t1.ugrp_id, t1.ugrp_name, t1.ugrp_admin, t2.ugrpu_uacc_fk");
+		$this->db->from('user_groups t1');
+		$this->db->join('user_group_users t2', 't1.ugrp_id = t2.ugrpu_ugrp_fk', 'inner');
+		$this->db->where("t1.is_delete", FALSE);
+		$this->db->where_in("t2.ugrpu_uacc_fk", $user_ids);
+		$this->db->order_by('t1.ugrp_id', 'DESC');
+		$query = $this->db->get();
+		if ($query->num_rows() > 0) {
+			foreach ($query->result_array() as $group_value) {
+				$return_data[$group_value["ugrpu_uacc_fk"]][$group_value["ugrp_id"]] = array(
+					"ugrp_id" => $group_value["ugrp_id"],
+					"ugrp_name" => $group_value["ugrp_name"],
+					"ugrp_admin" => $group_value["ugrp_admin"],
+				);
+			}
+		}
+		return $return_data;
+	}
+
 	function post($modal_data = NULL) {
 		$return_value = FALSE;
 		$user_id = $this->current_user["uacc_id"];

@@ -59,8 +59,8 @@
                 margin: 10px 0 20px;
             }
             .btn-invx,  .btn-invx:hover, .btn-invx:focus, .btn-invx.focus{
-                background-color: #ff1946;
-                border-color: #ff1946;
+                background-color: #007bffdb;
+                border-color: #007bffdb;
                 color: #ffffff;
                 border-radius: 0;
             }

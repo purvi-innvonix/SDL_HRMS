@@ -1337,10 +1337,30 @@ class Auth_m extends CI_Model {
 
 		if ($query_result->num_rows() > 0) {
 			$query_result = $query_result->result_array();
+
+			/* Bulk-load all user groups in a single query and index them by user id,
+			   instead of running one get_user_groups() query per user (N+1). */
+			$groups_map = array();
+			$group_query = $this->db->select("t1.ugrp_id", "t1.ugrp_name", "t1.ugrp_admin", "t2.ugrpu_uacc_fk")
+				->from('user_groups t1')
+				->join('user_group_users t2', 't1.ugrp_id = t2.ugrpu_ugrp_fk', 'inner')
+				->where("t1.is_delete", FALSE)
+				->order_by('t1.ugrp_id', 'DESC')
+				->get();
+			if ($group_query->num_rows() > 0) {
+				foreach ($group_query->result_array() as $group_value) {
+					$groups_map[$group_value["ugrpu_uacc_fk"]][$group_value["ugrp_id"]] = array(
+						"ugrp_id" => $group_value["ugrp_id"],
+						"ugrp_name" => $group_value["ugrp_name"],
+						"ugrp_admin" => $group_value["ugrp_admin"],
+					);
+				}
+			}
+
 			foreach ($query_result as $key => $value) {
 				$return_data[] = array(
 					"user_accounts" => $value,
-					"uacc_group" => $this->get_user_groups($value["uacc_id"]),
+					"uacc_group" => isset($groups_map[$value["uacc_id"]]) ? $groups_map[$value["uacc_id"]] : array(),
 				);
 			}
 		}

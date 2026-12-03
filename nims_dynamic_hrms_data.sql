@@ -1,21 +1,24 @@
 -- ============================================================================
--- NIMS DYNAMIC EMPLOYEE ONBOARDING LOADER (PURE SQL - 100 EMPLOYEES)
+-- SDL DYNAMIC EMPLOYEE ONBOARDING LOADER (PURE SQL - 1000 EMPLOYEES)
 -- ============================================================================
 -- Realistic organisational history for functional testing / internal demo.
 -- Employee emails use first.last@gmail.com (no demo-prefix addresses).
 --
--- Local / demo load (SQL + payslip PDF stubs). Refuses production APP_ENV:
---   php tools/load_nims_hrms_data.php
+-- Local / demo load (employee and salary data). Run this file through the
+-- approved database-import workflow; it must not be run against production.
 --
--- Production: do NOT run this. Real payslips are created by Salary Management.
--- SQL alone cannot write PDF files; stubs are only for local View-icon demos.
+-- MySQL creates the payroll records; the HRMS Salary Management PDF generator
+-- renders the employee-wise PDFs from those records after the import.  Do not
+-- use the illustrative US sample PDF supplied with this task as a payroll
+-- document: it is deliberately labelled as a sample and is not this system's
+-- Indian payslip format.
 --
 -- Initial-import scope only:
 --   1. Required master references (departments, designations, careers, roles, skills)
 --   2. Candidate/onboarding records required to link an employee account
 --   3. Employee account, profile/KYC, department/reporting manager, group, role, and skills
 --
--- Deliberately excluded: attendance, working days, leave, payroll, projects,
+-- Deliberately excluded: attendance, working days, leave, projects,
 -- tasks, timesheets, KRA, assets, resignation, and extra recruitment pipeline.
 -- ============================================================================
 
@@ -27,11 +30,11 @@ SET SESSION collation_connection = utf8mb4_unicode_ci;
 SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION';
 -- This loader is append-only.  It never deletes, truncates, or resets data.
 -- The procedure obtains a named lock before calculating its next batch.
-SET @nims_data_end = DATE('2025-12-31');
-SET @nims_batch_base = (
+SET @sdl_data_end = DATE('2025-12-31');
+SET @sdl_batch_base = (
     SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 6) AS UNSIGNED)), 0)
     FROM user_accounts
-    WHERE emp_id REGEXP '^NIMS-[0-9]+$'
+    WHERE emp_id REGEXP '^SDL-[0-9]+$'
 );
 START TRANSACTION;
 
@@ -59,7 +62,8 @@ SET @hr_group_id = COALESCE(
     @mgr_group_id
 );
 
--- Ensure application roles exist (Employee / Manager / HR / Team Lead)
+-- Ensure SDL HRMS roles exist.  The current new_roles table has no separate
+-- scope/privilege columns, so their intended access is documented below.
 INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
 SELECT UUID(), 'Employee', 'Standard employee access', 1, 0, @admin_uuid, NOW(), NOW()
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND deleted_at IS NULL);
@@ -75,6 +79,23 @@ FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_nam
 INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
 SELECT UUID(), 'Team Lead', 'Delivery team lead access', 1, 0, @admin_uuid, NOW(), NOW()
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci IN ('team lead', 'teamlead') AND deleted_at IS NULL);
+
+INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
+SELECT UUID(), r.role_name, r.role_description, 1, r.is_default, @admin_uuid, NOW(), NOW()
+FROM (
+    SELECT 'Primary HRMS Admin' role_name, 'Organization-wide HRMS control, including admins, roles and settings.' role_description, 0 is_default UNION ALL
+    SELECT 'HRMS Admin', 'Organization-wide settings, master-data and employee management.', 0 UNION ALL
+    SELECT 'HR Manager', 'Organization-wide HR operations, recruitment, leave, attendance, performance and documents.', 1 UNION ALL
+    SELECT 'HR Executive', 'Day-to-day HR operations without delete, salary, or setup access.', 1 UNION ALL
+    SELECT 'Payroll Manager', 'Organization-wide payroll, payslips, deductions and payroll reporting.', 1 UNION ALL
+    SELECT 'Department Head', 'Approvals and employee visibility limited to headed departments.', 1 UNION ALL
+    SELECT 'HRMS Auditor', 'Read-only access to authorized organization records and reports.', 1
+) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM new_roles nr
+    WHERE CONVERT(LOWER(nr.role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(r.role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+      AND nr.deleted_at IS NULL
+);
 
 SET @emp_role_uuid = COALESCE(
     (SELECT uuid FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND deleted_at IS NULL ORDER BY id ASC LIMIT 1),
@@ -104,40 +125,41 @@ SET @sal_class_id = COALESCE(
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_depts;
 CREATE TEMPORARY TABLE tmp_hrms_depts (dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_desc VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_depts VALUES
-('Software Development',   'Application engineering across web, mobile and backend'),
-('Quality Assurance',      'Manual and automated software testing'),
-('Project Management',     'Delivery management and business analysis'),
-('UI/UX Design',           'Product design, interaction and visual design'),
-('DevOps',                 'Build, release, infrastructure and reliability'),
-('HR and Administration',  'Human resources, facilities and administration');
+('Leadership & Administration', 'Code: ADM | Executive leadership, strategic planning, operations and overall administration of the sports organization.'),
+('People & Culture', 'Code: HR | Recruitment, staff records, training, employee engagement and workplace culture.'),
+('Sports & Technical', 'Code: SPT | Coaching, team management, player development, events, tournaments and match officials.'),
+('Medical & Performance', 'Code: MED | Athlete health, injury prevention, rehabilitation, fitness, nutrition and performance.'),
+('Finance', 'Code: FIN | Budgeting, accounting, payroll, financial reporting and audits.');
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_desgs;
 CREATE TEMPORARY TABLE tmp_hrms_desgs (dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_desgs VALUES
-('Software Development',  'Technical Lead',           'DEV-L4'),
-('Software Development',  'Senior Software Engineer', 'DEV-L5'),
-('Software Development',  'Software Engineer',        'DEV-L6'),
-('Quality Assurance',     'QA Lead',                  'QA-L4'),
-('Quality Assurance',     'Senior QA Engineer',       'QA-L5'),
-('Project Management',    'Project Manager',          'PM-L4'),
-('UI/UX Design',          'Senior UI/UX Designer',    'UI-L5'),
-('DevOps',                'DevOps Engineer',          'OPS-L5'),
-('HR and Administration', 'HR Manager',               'HR-L3');
+('Leadership & Administration', 'CEO / Managing Director', 'CEO'),
+('Leadership & Administration', 'General Manager', 'GM'),
+('Leadership & Administration', 'Operations Manager', 'OPMGR'),
+('People & Culture', 'HR Manager', 'HRMGR'),
+('People & Culture', 'HR Executive', 'HREXEC'),
+('Sports & Technical', 'Head Coach', 'HEADCOACH'),
+('Sports & Technical', 'Coach', 'COACH'),
+('Sports & Technical', 'Team Manager', 'TEAMMGR'),
+('Sports & Technical', 'Event Manager', 'EVTMGR'),
+('Sports & Technical', 'Referee', 'REFEREE'),
+('Medical & Performance', 'Sports Doctor', 'SPORTDOC'),
+('Medical & Performance', 'Physiotherapist', 'PHYSIO'),
+('Medical & Performance', 'Strength & Conditioning Coach', 'SCCOACH'),
+('Finance', 'Finance Manager', 'FINMGR'),
+('Finance', 'Payroll Executive', 'PAYEXEC');
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_skills;
 CREATE TEMPORARY TABLE tmp_hrms_skills (skill_name VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_skills VALUES
-('PHP / CodeIgniter', 'Software Development'),
-('MySQL', 'Software Development'),
-('React / JavaScript', 'Software Development'),
-('Selenium Automation', 'Quality Assurance'),
-('API Testing', 'Quality Assurance'),
-('Agile & Scrum', 'Project Management'),
-('Figma & UI Design', 'UI/UX Design'),
-('AWS & Docker', 'DevOps'),
-('HR Operations & Payroll', 'HR and Administration');
+('Strategic Leadership', 'Leadership & Administration'),
+('HR Operations & Compliance', 'People & Culture'),
+('Coaching & Competition Management', 'Sports & Technical'),
+('Sports Medicine & Rehabilitation', 'Medical & Performance'),
+('Budgeting & Payroll', 'Finance');
 
--- 1D. 100 Employees Master List (edit any name/salary here — updates everywhere)
+-- 1D. 1000 Employees Master List (edit any name/salary here — updates everywhere)
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_users;
 CREATE TEMPORARY TABLE tmp_hrms_users (
     emp_code      VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
@@ -159,117 +181,117 @@ CREATE TEMPORARY TABLE tmp_hrms_users (
 );
 
 /* Legacy static fixture retained for reference only; it is intentionally not executed.
-('NIMS-0001', 'Ayaan', 'Shah', 'Male', '1998-02-01', '9825010001', 'Software Development', 'Technical Lead', '2022-01-16', 103000, 'ICICI Bank', 'ICIC0004567', 'ABCAS1001B', 6, 1, 0),
-('NIMS-0002', 'Myra', 'Gajjar', 'Female', '1990-12-04', '9825010002', 'Quality Assurance', 'QA Lead', '2022-01-12', 92000, 'HDFC Bank', 'HDFC0001234', 'ABCMG1002C', 8, 1, 0),
-('NIMS-0003', 'Amit', 'Bansal', 'Male', '1988-01-03', '9825010003', 'Project Management', 'Project Manager', '2021-12-13', 124000, 'Kotak Bank', 'KKBK0007890', 'ABCAB1003D', 11, 1, 0),
-('NIMS-0004', 'Kirti', 'Das', 'Female', '1988-09-07', '9825010004', 'UI/UX Design', 'Senior UI/UX Designer', '2022-01-14', 80000, 'Kotak Bank', 'KKBK0007890', 'ABCKD1004E', 6, 1, 0),
-('NIMS-0005', 'Mihir', 'Desai', 'Male', '1991-08-19', '9825010005', 'DevOps', 'DevOps Engineer', '2021-12-17', 100000, 'HDFC Bank', 'HDFC0001234', 'ABCMD1005F', 4, 1, 0),
-('NIMS-0006', 'Ishita', 'Parekh', 'Female', '1999-07-11', '9825010006', 'HR and Administration', 'HR Manager', '2021-12-17', 79000, 'ICICI Bank', 'ICIC0004567', 'ABCIP1006G', 7, 1, 0),
-('NIMS-0007', 'Nitin', 'Rathod', 'Male', '1989-02-13', '9825010007', 'Software Development', 'Senior Software Engineer', '2022-01-23', 76000, 'Kotak Bank', 'KKBK0007890', 'ABCNR1007H', 5, 0, 0),
-('NIMS-0008', 'Riya', 'Pandey', 'Female', '2000-01-24', '9825010008', 'Software Development', 'Software Engineer', '2021-12-07', 50000, 'HDFC Bank', 'HDFC0001234', 'ABCRP1008I', 3, 0, 0),
-('NIMS-0009', 'Pranav', 'Dutta', 'Male', '1992-11-20', '9825010009', 'DevOps', 'DevOps Engineer', '2021-12-23', 93000, 'ICICI Bank', 'ICIC0004567', 'ABCPD1009J', 3, 0, 0),
-('NIMS-0010', 'Komal', 'Kapoor', 'Female', '1988-11-08', '9825010010', 'UI/UX Design', 'Senior UI/UX Designer', '2021-12-05', 67000, 'HDFC Bank', 'HDFC0001234', 'ABCKK1010K', 6, 0, 0),
-('NIMS-0011', 'Deepak', 'Panchal', 'Male', '1992-08-21', '9825010011', 'UI/UX Design', 'Senior UI/UX Designer', '2021-12-10', 71000, 'Axis Bank', 'UTIB0000890', 'ABCDP1011L', 4, 0, 0),
-('NIMS-0012', 'Payal', 'Gupta', 'Female', '1998-05-23', '9825010012', 'DevOps', 'DevOps Engineer', '2022-01-10', 77000, 'Kotak Bank', 'KKBK0007890', 'ABCPG1012M', 4, 0, 0),
-('NIMS-0013', 'Ankit', 'Sen', 'Male', '1996-12-08', '9825010013', 'Software Development', 'Senior Software Engineer', '2021-12-24', 73000, 'Kotak Bank', 'KKBK0007890', 'ABCAS1013N', 4, 0, 0),
-('NIMS-0014', 'Vanshika', 'Mehta', 'Female', '1998-06-27', '9825010014', 'UI/UX Design', 'Senior UI/UX Designer', '2021-12-03', 67000, 'HDFC Bank', 'HDFC0001234', 'ABCVM1014O', 5, 0, 0),
-('NIMS-0015', 'Sai', 'Chauhan', 'Male', '1994-05-03', '9825010015', 'Software Development', 'Senior Software Engineer', '2022-01-29', 83000, 'Axis Bank', 'UTIB0000890', 'ABCSC1015P', 4, 0, 0),
-('NIMS-0016', 'Ira', 'Chaudhary', 'Female', '1998-08-13', '9825010016', 'DevOps', 'DevOps Engineer', '2025-09-07', 89000, 'ICICI Bank', 'ICIC0004567', 'ABCIC1016Q', 5, 0, 0),
-('NIMS-0017', 'Devansh', 'Tiwari', 'Male', '1990-04-24', '9825010017', 'Quality Assurance', 'Senior QA Engineer', '2023-07-22', 68000, 'SBI', 'SBIN0003456', 'ABCDT1017R', 5, 0, 0),
-('NIMS-0018', 'Megha', 'Saha', 'Female', '1993-04-05', '9825010018', 'Quality Assurance', 'QA Lead', '2022-08-04', 76000, 'HDFC Bank', 'HDFC0001234', 'ABCMS1018S', 6, 1, 0),
-('NIMS-0019', 'Dhruv', 'Reddy', 'Male', '1998-03-26', '9825010019', 'Quality Assurance', 'Senior QA Engineer', '2025-06-04', 52000, 'SBI', 'SBIN0003456', 'ABCDR1019T', 5, 0, 0),
-('NIMS-0020', 'Sakshi', 'Solanki', 'Female', '1997-08-17', '9825010020', 'Software Development', 'Software Engineer', '2025-03-08', 38000, 'HDFC Bank', 'HDFC0001234', 'ABCSS1020U', 3, 0, 0),
-('NIMS-0021', 'Tarun', 'Agarwal', 'Male', '1996-05-25', '9825010021', 'Quality Assurance', 'Senior QA Engineer', '2022-09-15', 59000, 'SBI', 'SBIN0003456', 'ABCTA1021V', 3, 0, 0),
-('NIMS-0022', 'Kavya', 'Mukherjee', 'Female', '1995-01-24', '9825010022', 'DevOps', 'DevOps Engineer', '2023-07-23', 91000, 'ICICI Bank', 'ICIC0004567', 'ABCKM1022W', 7, 0, 0),
-('NIMS-0023', 'Atharv', 'Iyer', 'Male', '1989-11-10', '9825010023', 'UI/UX Design', 'Senior UI/UX Designer', '2024-12-04', 79000, 'ICICI Bank', 'ICIC0004567', 'ABCAI1023X', 4, 0, 0),
-('NIMS-0024', 'Tanvi', 'Trivedi', 'Female', '1993-03-18', '9825010024', 'HR and Administration', 'HR Manager', '2025-01-20', 75000, 'Kotak Bank', 'KKBK0007890', 'ABCTT1024Y', 7, 1, 0),
-('NIMS-0025', 'Suresh', 'Vaghela', 'Male', '1995-01-04', '9825010025', 'DevOps', 'DevOps Engineer', '2023-10-21', 82000, 'HDFC Bank', 'HDFC0001234', 'ABCSV1025Z', 4, 0, 0),
-('NIMS-0026', 'Mansi', 'Srivastava', 'Female', '1997-02-03', '9825010026', 'Project Management', 'Project Manager', '2022-06-20', 144000, 'ICICI Bank', 'ICIC0004567', 'ABCMS1026A', 8, 1, 0),
-('NIMS-0027', 'Mayank', 'Roy', 'Male', '1998-08-18', '9825010027', 'Software Development', 'Senior Software Engineer', '2025-01-14', 84000, 'SBI', 'SBIN0003456', 'ABCMR1027B', 4, 0, 0),
-('NIMS-0028', 'Tanya', 'Nair', 'Female', '1996-12-23', '9825010028', 'Software Development', 'Senior Software Engineer', '2023-10-30', 77000, 'Axis Bank', 'UTIB0000890', 'ABCTN1028C', 6, 0, 0),
-('NIMS-0029', 'Vihaan', 'Raval', 'Male', '1996-08-04', '9825010029', 'Software Development', 'Senior Software Engineer', '2022-06-10', 75000, 'HDFC Bank', 'HDFC0001234', 'ABCVR1029D', 4, 0, 0),
-('NIMS-0030', 'Saanvi', 'Bhatia', 'Female', '1997-04-01', '9825010030', 'Software Development', 'Senior Software Engineer', '2025-08-14', 66000, 'ICICI Bank', 'ICIC0004567', 'ABCSB1030E', 3, 0, 0),
-('NIMS-0031', 'Karan', 'Banerjee', 'Male', '1988-06-03', '9825010031', 'Quality Assurance', 'QA Lead', '2023-08-23', 90000, 'ICICI Bank', 'ICIC0004567', 'ABCKB1031F', 6, 1, 0),
-('NIMS-0032', 'Rashmi', 'Verma', 'Female', '1999-10-19', '9825010032', 'Software Development', 'Software Engineer', '2024-09-24', 51000, 'ICICI Bank', 'ICIC0004567', 'ABCRV1032G', 1, 0, 0),
-('NIMS-0033', 'Kunal', 'Bhatt', 'Male', '1989-11-14', '9825010033', 'Software Development', 'Software Engineer', '2024-05-20', 52000, 'HDFC Bank', 'HDFC0001234', 'ABCKB1033H', 3, 0, 0),
-('NIMS-0034', 'Shreya', 'Parmar', 'Female', '1998-11-04', '9825010034', 'Software Development', 'Senior Software Engineer', '2026-03-01', 75000, 'HDFC Bank', 'HDFC0001234', 'ABCSP1034I', 4, 0, 0),
-('NIMS-0035', 'Sumit', 'Saxena', 'Male', '1991-04-18', '9825010035', 'Software Development', 'Software Engineer', '2024-06-12', 43000, 'Axis Bank', 'UTIB0000890', 'ABCSS1035J', 2, 0, 0),
-('NIMS-0036', 'Neha', 'Ghosh', 'Female', '1991-02-15', '9825010036', 'UI/UX Design', 'Senior UI/UX Designer', '2025-03-02', 63000, 'HDFC Bank', 'HDFC0001234', 'ABCNG1036K', 3, 0, 0),
-('NIMS-0037', 'Ishaan', 'Kulkarni', 'Male', '1989-04-06', '9825010037', 'Software Development', 'Software Engineer', '2024-10-11', 44000, 'SBI', 'SBIN0003456', 'ABCIK1037L', 1, 0, 0),
-('NIMS-0038', 'Nisha', 'Gandhi', 'Female', '1990-07-01', '9825010038', 'HR and Administration', 'HR Manager', '2023-07-27', 89000, 'Axis Bank', 'UTIB0000890', 'ABCNG1038M', 8, 1, 0),
-('NIMS-0039', 'Harsh', 'Zala', 'Male', '1999-12-26', '9825010039', 'Quality Assurance', 'Senior QA Engineer', '2026-02-09', 65000, 'ICICI Bank', 'ICIC0004567', 'ABCHZ1039N', 3, 0, 0),
-('NIMS-0040', 'Hetvi', 'Chatterjee', 'Female', '1992-04-02', '9825010040', 'Quality Assurance', 'Senior QA Engineer', '2025-02-13', 51000, 'Axis Bank', 'UTIB0000890', 'ABCHC1040O', 2, 0, 0),
-('NIMS-0041', 'Sagar', 'Patel', 'Male', '1988-10-16', '9825010041', 'Quality Assurance', 'QA Lead', '2025-01-21', 80000, 'HDFC Bank', 'HDFC0001234', 'ABCSP1041P', 5, 1, 0),
-('NIMS-0042', 'Simran', 'Malhotra', 'Female', '1990-02-20', '9825010042', 'Software Development', 'Senior Software Engineer', '2023-05-26', 77000, 'HDFC Bank', 'HDFC0001234', 'ABCSM1042Q', 4, 0, 0),
-('NIMS-0043', 'Vivaan', 'Thakor', 'Male', '1997-10-02', '9825010043', 'Quality Assurance', 'Senior QA Engineer', '2024-06-06', 68000, 'Kotak Bank', 'KKBK0007890', 'ABCVT1043R', 4, 0, 0),
-('NIMS-0044', 'Diya', 'Mittal', 'Female', '1992-04-22', '9825010044', 'Project Management', 'Project Manager', '2023-06-02', 126000, 'SBI', 'SBIN0003456', 'ABCDM1044S', 8, 1, 0),
-('NIMS-0045', 'Rohan', 'Bose', 'Male', '1998-11-10', '9825010045', 'Software Development', 'Software Engineer', '2026-04-18', 40000, 'HDFC Bank', 'HDFC0001234', 'ABCRB1045T', 2, 0, 0),
-('NIMS-0046', 'Divya', 'Joshi', 'Female', '1997-10-04', '9825010046', 'Software Development', 'Senior Software Engineer', '2023-04-11', 81000, 'Axis Bank', 'UTIB0000890', 'ABCDJ1046U', 4, 0, 0),
-('NIMS-0047', 'Varun', 'Modi', 'Male', '1993-02-08', '9825010047', 'Software Development', 'Software Engineer', '2022-12-19', 52000, 'Kotak Bank', 'KKBK0007890', 'ABCVM1047V', 3, 0, 0),
-('NIMS-0048', 'Siddhi', 'Jadeja', 'Female', '1992-10-26', '9825010048', 'Quality Assurance', 'Senior QA Engineer', '2022-02-15', 67000, 'Axis Bank', 'UTIB0000890', 'ABCSJ1048W', 2, 0, 0),
-('NIMS-0049', 'Shubham', 'Mishra', 'Male', '1990-05-04', '9825010049', 'DevOps', 'DevOps Engineer', '2026-03-30', 92000, 'ICICI Bank', 'ICIC0004567', 'ABCSM1049X', 5, 0, 0),
-('NIMS-0050', 'Priya', 'Sharma', 'Female', '1992-10-07', '9825010050', 'Project Management', 'Project Manager', '2023-03-22', 126000, 'Kotak Bank', 'KKBK0007890', 'ABCPS1050Y', 10, 1, 0),
-('NIMS-0051', 'Krishna', 'Malhotra', 'Male', '1992-01-03', '9825010051', 'Quality Assurance', 'Senior QA Engineer', '2023-08-19', 51000, 'HDFC Bank', 'HDFC0001234', 'ABCKM1051Z', 4, 0, 0),
-('NIMS-0052', 'Sara', 'Thakor', 'Female', '2000-03-21', '9825010052', 'HR and Administration', 'HR Manager', '2022-12-26', 89000, 'Kotak Bank', 'KKBK0007890', 'ABCST1052A', 8, 1, 0),
-('NIMS-0053', 'Nikhil', 'Mittal', 'Male', '1996-01-04', '9825010053', 'Software Development', 'Senior Software Engineer', '2025-12-15', 69000, 'Kotak Bank', 'KKBK0007890', 'ABCNM1053B', 3, 0, 0),
-('NIMS-0054', 'Jinal', 'Bose', 'Female', '1993-10-18', '9825010054', 'Software Development', 'Senior Software Engineer', '2022-10-18', 66000, 'Axis Bank', 'UTIB0000890', 'ABCJB1054C', 5, 0, 0),
-('NIMS-0055', 'Chirag', 'Joshi', 'Male', '2000-01-12', '9825010055', 'Software Development', 'Senior Software Engineer', '2023-06-25', 86000, 'HDFC Bank', 'HDFC0001234', 'ABCCJ1055D', 5, 0, 0),
-('NIMS-0056', 'Muskan', 'Modi', 'Female', '2000-09-28', '9825010056', 'Software Development', 'Software Engineer', '2025-07-24', 42000, 'ICICI Bank', 'ICIC0004567', 'ABCMM1056E', 1, 0, 0),
-('NIMS-0057', 'Aarav', 'Jadeja', 'Male', '2000-03-14', '9825010057', 'Software Development', 'Technical Lead', '2026-03-18', 124000, 'Axis Bank', 'UTIB0000890', 'ABCAJ1057F', 8, 1, 0),
-('NIMS-0058', 'Pooja', 'Mishra', 'Female', '2000-11-28', '9825010058', 'Project Management', 'Project Manager', '2023-06-22', 127000, 'ICICI Bank', 'ICIC0004567', 'ABCPM1058G', 7, 1, 0),
-('NIMS-0059', 'Kabir', 'Sharma', 'Male', '1994-01-28', '9825010059', 'Software Development', 'Software Engineer', '2023-03-14', 52000, 'Axis Bank', 'UTIB0000890', 'ABCKS1059H', 2, 0, 0),
-('NIMS-0060', 'Swati', 'Shah', 'Female', '2000-04-08', '9825010060', 'Software Development', 'Technical Lead', '2023-03-01', 107000, 'Axis Bank', 'UTIB0000890', 'ABCSS1060I', 7, 1, 0),
-('NIMS-0061', 'Gaurav', 'Gajjar', 'Male', '1989-05-12', '9825010061', 'Quality Assurance', 'Senior QA Engineer', '2024-04-27', 67000, 'Axis Bank', 'UTIB0000890', 'ABCGG1061J', 2, 0, 0),
-('NIMS-0062', 'Riddhi', 'Bansal', 'Female', '1989-05-06', '9825010062', 'Quality Assurance', 'Senior QA Engineer', '2023-07-27', 51000, 'HDFC Bank', 'HDFC0001234', 'ABCRB1062K', 5, 0, 0),
-('NIMS-0063', 'Rishabh', 'Das', 'Male', '1993-12-26', '9825010063', 'Software Development', 'Software Engineer', '2025-06-24', 54000, 'HDFC Bank', 'HDFC0001234', 'ABCRD1063L', 2, 0, 0),
-('NIMS-0064', 'Disha', 'Desai', 'Female', '1997-04-09', '9825010064', 'Software Development', 'Technical Lead', '2024-07-11', 95000, 'Kotak Bank', 'KKBK0007890', 'ABCDD1064M', 9, 1, 0),
-('NIMS-0065', 'Reyansh', 'Parekh', 'Male', '1998-12-24', '9825010065', 'Project Management', 'Project Manager', '2023-03-09', 133000, 'SBI', 'SBIN0003456', 'ABCRP1065N', 7, 1, 0),
-('NIMS-0066', 'Navya', 'Rathod', 'Female', '1998-06-20', '9825010066', 'Software Development', 'Software Engineer', '2022-10-12', 47000, 'Kotak Bank', 'KKBK0007890', 'ABCNR1066O', 2, 0, 0),
-('NIMS-0067', 'Rahul', 'Pandey', 'Male', '1998-07-11', '9825010067', 'Software Development', 'Software Engineer', '2023-09-27', 55000, 'ICICI Bank', 'ICIC0004567', 'ABCRP1067P', 1, 0, 0),
-('NIMS-0068', 'Bhavna', 'Dutta', 'Female', '1994-11-13', '9825010068', 'Quality Assurance', 'Senior QA Engineer', '2023-01-21', 69000, 'Kotak Bank', 'KKBK0007890', 'ABCBD1068Q', 4, 0, 0),
-('NIMS-0069', 'Parth', 'Kapoor', 'Male', '1994-09-27', '9825010069', 'Software Development', 'Technical Lead', '2023-09-09', 101000, 'SBI', 'SBIN0003456', 'ABCPK1069R', 9, 1, 0),
-('NIMS-0070', 'Nandini', 'Panchal', 'Female', '1997-11-11', '9825010070', 'Software Development', 'Software Engineer', '2024-07-23', 59000, 'ICICI Bank', 'ICIC0004567', 'ABCNP1070S', 3, 0, 0),
-('NIMS-0071', 'Mohit', 'Gupta', 'Male', '1995-12-06', '9825010071', 'Quality Assurance', 'Senior QA Engineer', '2023-09-03', 66000, 'Kotak Bank', 'KKBK0007890', 'ABCMG1071T', 4, 0, 0),
-('NIMS-0072', 'Meera', 'Sen', 'Female', '1989-04-22', '9825010072', 'Software Development', 'Software Engineer', '2023-03-13', 42000, 'HDFC Bank', 'HDFC0001234', 'ABCMS1072U', 1, 0, 0),
-('NIMS-0073', 'Advik', 'Mehta', 'Male', '1991-08-20', '9825010073', 'UI/UX Design', 'Senior UI/UX Designer', '2022-06-28', 74000, 'SBI', 'SBIN0003456', 'ABCAM1073V', 4, 0, 0),
-('NIMS-0074', 'Charvi', 'Chauhan', 'Female', '1999-12-13', '9825010074', 'Software Development', 'Software Engineer', '2023-06-13', 42000, 'HDFC Bank', 'HDFC0001234', 'ABCCC1074W', 1, 0, 0),
-('NIMS-0075', 'Rajesh', 'Chaudhary', 'Male', '2000-07-08', '9825010075', 'Software Development', 'Senior Software Engineer', '2025-12-25', 81000, 'SBI', 'SBIN0003456', 'ABCRC1075X', 3, 0, 0),
-('NIMS-0076', 'Hinal', 'Tiwari', 'Female', '1996-04-28', '9825010076', 'Software Development', 'Senior Software Engineer', '2022-10-30', 90000, 'SBI', 'SBIN0003456', 'ABCHT1076Y', 5, 0, 0),
-('NIMS-0077', 'Pratik', 'Saha', 'Male', '2000-08-20', '9825010077', 'UI/UX Design', 'Senior UI/UX Designer', '2024-11-28', 73000, 'Kotak Bank', 'KKBK0007890', 'ABCPS1077Z', 6, 0, 0),
-('NIMS-0078', 'Palak', 'Reddy', 'Female', '1990-12-28', '9825010078', 'Software Development', 'Software Engineer', '2023-07-14', 45000, 'Axis Bank', 'UTIB0000890', 'ABCPR1078A', 3, 0, 0),
-('NIMS-0079', 'Arjun', 'Solanki', 'Male', '1995-11-08', '9825010079', 'Software Development', 'Software Engineer', '2022-07-07', 60000, 'Axis Bank', 'UTIB0000890', 'ABCAS1079B', 1, 0, 0),
-('NIMS-0080', 'Anika', 'Agarwal', 'Female', '1992-06-11', '9825010080', 'DevOps', 'DevOps Engineer', '2022-07-14', 79000, 'ICICI Bank', 'ICIC0004567', 'ABCAA1080C', 4, 0, 0),
-('NIMS-0081', 'Siddharth', 'Mukherjee', 'Male', '1994-12-05', '9825010081', 'Project Management', 'Project Manager', '2022-06-10', 136000, 'SBI', 'SBIN0003456', 'ABCSM1081D', 9, 1, 0),
-('NIMS-0082', 'Pallavi', 'Iyer', 'Female', '1996-08-14', '9825010082', 'Software Development', 'Senior Software Engineer', '2024-06-08', 77000, 'Kotak Bank', 'KKBK0007890', 'ABCPI1082E', 3, 0, 0),
-('NIMS-0083', 'Yash', 'Trivedi', 'Male', '2000-10-13', '9825010083', 'Software Development', 'Software Engineer', '2024-01-20', 47000, 'SBI', 'SBIN0003456', 'ABCYT1083F', 2, 0, 0),
-('NIMS-0084', 'Aditi', 'Vaghela', 'Female', '1996-12-24', '9825010084', 'Quality Assurance', 'QA Lead', '2025-06-18', 82000, 'SBI', 'SBIN0003456', 'ABCAV1084G', 6, 1, 0),
-('NIMS-0085', 'Pankaj', 'Srivastava', 'Male', '1992-07-16', '9825010085', 'Software Development', 'Technical Lead', '2023-12-19', 116000, 'SBI', 'SBIN0003456', 'ABCPS1085H', 6, 1, 0),
-('NIMS-0086', 'Sneha', 'Roy', 'Female', '1995-03-20', '9825010086', 'Quality Assurance', 'QA Lead', '2024-04-15', 93000, 'Kotak Bank', 'KKBK0007890', 'ABCSR1086I', 5, 1, 0),
-('NIMS-0087', 'Shaurya', 'Nair', 'Male', '1989-11-14', '9825010087', 'Software Development', 'Senior Software Engineer', '2024-09-01', 70000, 'HDFC Bank', 'HDFC0001234', 'ABCSN1087J', 5, 0, 0),
-('NIMS-0088', 'Shruti', 'Raval', 'Female', '1994-06-07', '9825010088', 'Software Development', 'Software Engineer', '2023-12-22', 50000, 'Axis Bank', 'UTIB0000890', 'ABCSR1088K', 2, 0, 0),
-('NIMS-0089', 'Manish', 'Bhatia', 'Male', '1992-02-16', '9825010089', 'Software Development', 'Technical Lead', '2025-02-07', 96000, 'Axis Bank', 'UTIB0000890', 'ABCMB1089L', 6, 1, 0),
-('NIMS-0090', 'Kruti', 'Banerjee', 'Female', '1998-02-25', '9825010090', 'HR and Administration', 'HR Manager', '2022-04-22', 75000, 'ICICI Bank', 'ICIC0004567', 'ABCKB1090M', 6, 1, 0),
-('NIMS-0091', 'Akash', 'Verma', 'Male', '1988-10-05', '9825010091', 'Software Development', 'Senior Software Engineer', '2024-09-25', 86000, 'HDFC Bank', 'HDFC0001234', 'ABCAV1091N', 4, 0, 0),
-('NIMS-0092', 'Khushi', 'Bhatt', 'Female', '1995-12-09', '9825010092', 'UI/UX Design', 'Senior UI/UX Designer', '2023-01-08', 79000, 'Kotak Bank', 'KKBK0007890', 'ABCKB1092O', 3, 0, 0),
-('NIMS-0093', 'Aditya', 'Parmar', 'Male', '2000-03-10', '9825010093', 'Software Development', 'Senior Software Engineer', '2022-03-23', 74000, 'Kotak Bank', 'KKBK0007890', 'ABCAP1093P', 6, 0, 0),
-('NIMS-0094', 'Aadhya', 'Saxena', 'Female', '1994-12-07', '9825010094', 'Software Development', 'Senior Software Engineer', '2025-12-14', 85000, 'ICICI Bank', 'ICIC0004567', 'ABCAS1094Q', 3, 0, 0),
-('NIMS-0095', 'Vikram', 'Ghosh', 'Male', '1999-05-28', '9825010095', 'Quality Assurance', 'Senior QA Engineer', '2022-10-04', 68000, 'HDFC Bank', 'HDFC0001234', 'ABCVG1095R', 4, 0, 0),
-('NIMS-0096', 'Aarti', 'Kulkarni', 'Female', '1996-07-22', '9825010096', 'Software Development', 'Software Engineer', '2024-12-01', 58000, 'Axis Bank', 'UTIB0000890', 'ABCAK1096S', 1, 0, 0),
-('NIMS-0097', 'Tushar', 'Gandhi', 'Male', '1994-08-04', '9825010097', 'Software Development', 'Software Engineer', '2024-02-10', 58000, 'SBI', 'SBIN0003456', 'ABCTG1097T', 3, 0, 1),
-('NIMS-0098', 'Aishwarya', 'Zala', 'Female', '1990-07-06', '9825010098', 'Project Management', 'Project Manager', '2025-09-23', 127000, 'Kotak Bank', 'KKBK0007890', 'ABCAZ1098U', 11, 1, 0),
-('NIMS-0099', 'Abhishek', 'Chatterjee', 'Male', '2000-08-15', '9825010099', 'Software Development', 'Software Engineer', '2026-03-07', 56000, 'Axis Bank', 'UTIB0000890', 'ABCAC1099V', 2, 0, 0),
-('NIMS-0100', 'Ananya', 'Patel', 'Female', '1991-02-09', '9825010100', 'DevOps', 'DevOps Engineer', '2023-06-13', 99000, 'SBI', 'SBIN0003456', 'ABCAP1100W', 7, 0, 1),('NIMS-0101', 'Shaurya', 'Soni', 'Male', '1991-09-20', NULL, 'Software Development', 'Technical Lead', '2024-12-01', 49000, 'ICICI Bank', NULL, NULL, 8.8, 1, 0);
+('SDL-0001', 'Ayaan', 'Shah', 'Male', '1998-02-01', '9825010001', 'Software Development', 'Technical Lead', '2022-01-16', 103000, 'ICICI Bank', 'ICIC0004567', 'ABCAS1001B', 6, 1, 0),
+('SDL-0002', 'Myra', 'Gajjar', 'Female', '1990-12-04', '9825010002', 'Quality Assurance', 'QA Lead', '2022-01-12', 92000, 'HDFC Bank', 'HDFC0001234', 'ABCMG1002C', 8, 1, 0),
+('SDL-0003', 'Amit', 'Bansal', 'Male', '1988-01-03', '9825010003', 'Project Management', 'Project Manager', '2021-12-13', 124000, 'Kotak Bank', 'KKBK0007890', 'ABCAB1003D', 11, 1, 0),
+('SDL-0004', 'Kirti', 'Das', 'Female', '1988-09-07', '9825010004', 'UI/UX Design', 'Senior UI/UX Designer', '2022-01-14', 80000, 'Kotak Bank', 'KKBK0007890', 'ABCKD1004E', 6, 1, 0),
+('SDL-0005', 'Mihir', 'Desai', 'Male', '1991-08-19', '9825010005', 'DevOps', 'DevOps Engineer', '2021-12-17', 100000, 'HDFC Bank', 'HDFC0001234', 'ABCMD1005F', 4, 1, 0),
+('SDL-0006', 'Ishita', 'Parekh', 'Female', '1999-07-11', '9825010006', 'HR and Administration', 'HR Manager', '2021-12-17', 79000, 'ICICI Bank', 'ICIC0004567', 'ABCIP1006G', 7, 1, 0),
+('SDL-0007', 'Nitin', 'Rathod', 'Male', '1989-02-13', '9825010007', 'Software Development', 'Senior Software Engineer', '2022-01-23', 76000, 'Kotak Bank', 'KKBK0007890', 'ABCNR1007H', 5, 0, 0),
+('SDL-0008', 'Riya', 'Pandey', 'Female', '2000-01-24', '9825010008', 'Software Development', 'Software Engineer', '2021-12-07', 50000, 'HDFC Bank', 'HDFC0001234', 'ABCRP1008I', 3, 0, 0),
+('SDL-0009', 'Pranav', 'Dutta', 'Male', '1992-11-20', '9825010009', 'DevOps', 'DevOps Engineer', '2021-12-23', 93000, 'ICICI Bank', 'ICIC0004567', 'ABCPD1009J', 3, 0, 0),
+('SDL-0010', 'Komal', 'Kapoor', 'Female', '1988-11-08', '9825010010', 'UI/UX Design', 'Senior UI/UX Designer', '2021-12-05', 67000, 'HDFC Bank', 'HDFC0001234', 'ABCKK1010K', 6, 0, 0),
+('SDL-0011', 'Deepak', 'Panchal', 'Male', '1992-08-21', '9825010011', 'UI/UX Design', 'Senior UI/UX Designer', '2021-12-10', 71000, 'Axis Bank', 'UTIB0000890', 'ABCDP1011L', 4, 0, 0),
+('SDL-0012', 'Payal', 'Gupta', 'Female', '1998-05-23', '9825010012', 'DevOps', 'DevOps Engineer', '2022-01-10', 77000, 'Kotak Bank', 'KKBK0007890', 'ABCPG1012M', 4, 0, 0),
+('SDL-0013', 'Ankit', 'Sen', 'Male', '1996-12-08', '9825010013', 'Software Development', 'Senior Software Engineer', '2021-12-24', 73000, 'Kotak Bank', 'KKBK0007890', 'ABCAS1013N', 4, 0, 0),
+('SDL-0014', 'Vanshika', 'Mehta', 'Female', '1998-06-27', '9825010014', 'UI/UX Design', 'Senior UI/UX Designer', '2021-12-03', 67000, 'HDFC Bank', 'HDFC0001234', 'ABCVM1014O', 5, 0, 0),
+('SDL-0015', 'Sai', 'Chauhan', 'Male', '1994-05-03', '9825010015', 'Software Development', 'Senior Software Engineer', '2022-01-29', 83000, 'Axis Bank', 'UTIB0000890', 'ABCSC1015P', 4, 0, 0),
+('SDL-0016', 'Ira', 'Chaudhary', 'Female', '1998-08-13', '9825010016', 'DevOps', 'DevOps Engineer', '2025-09-07', 89000, 'ICICI Bank', 'ICIC0004567', 'ABCIC1016Q', 5, 0, 0),
+('SDL-0017', 'Devansh', 'Tiwari', 'Male', '1990-04-24', '9825010017', 'Quality Assurance', 'Senior QA Engineer', '2023-07-22', 68000, 'SBI', 'SBIN0003456', 'ABCDT1017R', 5, 0, 0),
+('SDL-0018', 'Megha', 'Saha', 'Female', '1993-04-05', '9825010018', 'Quality Assurance', 'QA Lead', '2022-08-04', 76000, 'HDFC Bank', 'HDFC0001234', 'ABCMS1018S', 6, 1, 0),
+('SDL-0019', 'Dhruv', 'Reddy', 'Male', '1998-03-26', '9825010019', 'Quality Assurance', 'Senior QA Engineer', '2025-06-04', 52000, 'SBI', 'SBIN0003456', 'ABCDR1019T', 5, 0, 0),
+('SDL-0020', 'Sakshi', 'Solanki', 'Female', '1997-08-17', '9825010020', 'Software Development', 'Software Engineer', '2025-03-08', 38000, 'HDFC Bank', 'HDFC0001234', 'ABCSS1020U', 3, 0, 0),
+('SDL-0021', 'Tarun', 'Agarwal', 'Male', '1996-05-25', '9825010021', 'Quality Assurance', 'Senior QA Engineer', '2022-09-15', 59000, 'SBI', 'SBIN0003456', 'ABCTA1021V', 3, 0, 0),
+('SDL-0022', 'Kavya', 'Mukherjee', 'Female', '1995-01-24', '9825010022', 'DevOps', 'DevOps Engineer', '2023-07-23', 91000, 'ICICI Bank', 'ICIC0004567', 'ABCKM1022W', 7, 0, 0),
+('SDL-0023', 'Atharv', 'Iyer', 'Male', '1989-11-10', '9825010023', 'UI/UX Design', 'Senior UI/UX Designer', '2024-12-04', 79000, 'ICICI Bank', 'ICIC0004567', 'ABCAI1023X', 4, 0, 0),
+('SDL-0024', 'Tanvi', 'Trivedi', 'Female', '1993-03-18', '9825010024', 'HR and Administration', 'HR Manager', '2025-01-20', 75000, 'Kotak Bank', 'KKBK0007890', 'ABCTT1024Y', 7, 1, 0),
+('SDL-0025', 'Suresh', 'Vaghela', 'Male', '1995-01-04', '9825010025', 'DevOps', 'DevOps Engineer', '2023-10-21', 82000, 'HDFC Bank', 'HDFC0001234', 'ABCSV1025Z', 4, 0, 0),
+('SDL-0026', 'Mansi', 'Srivastava', 'Female', '1997-02-03', '9825010026', 'Project Management', 'Project Manager', '2022-06-20', 144000, 'ICICI Bank', 'ICIC0004567', 'ABCMS1026A', 8, 1, 0),
+('SDL-0027', 'Mayank', 'Roy', 'Male', '1998-08-18', '9825010027', 'Software Development', 'Senior Software Engineer', '2025-01-14', 84000, 'SBI', 'SBIN0003456', 'ABCMR1027B', 4, 0, 0),
+('SDL-0028', 'Tanya', 'Nair', 'Female', '1996-12-23', '9825010028', 'Software Development', 'Senior Software Engineer', '2023-10-30', 77000, 'Axis Bank', 'UTIB0000890', 'ABCTN1028C', 6, 0, 0),
+('SDL-0029', 'Vihaan', 'Raval', 'Male', '1996-08-04', '9825010029', 'Software Development', 'Senior Software Engineer', '2022-06-10', 75000, 'HDFC Bank', 'HDFC0001234', 'ABCVR1029D', 4, 0, 0),
+('SDL-0030', 'Saanvi', 'Bhatia', 'Female', '1997-04-01', '9825010030', 'Software Development', 'Senior Software Engineer', '2025-08-14', 66000, 'ICICI Bank', 'ICIC0004567', 'ABCSB1030E', 3, 0, 0),
+('SDL-0031', 'Karan', 'Banerjee', 'Male', '1988-06-03', '9825010031', 'Quality Assurance', 'QA Lead', '2023-08-23', 90000, 'ICICI Bank', 'ICIC0004567', 'ABCKB1031F', 6, 1, 0),
+('SDL-0032', 'Rashmi', 'Verma', 'Female', '1999-10-19', '9825010032', 'Software Development', 'Software Engineer', '2024-09-24', 51000, 'ICICI Bank', 'ICIC0004567', 'ABCRV1032G', 1, 0, 0),
+('SDL-0033', 'Kunal', 'Bhatt', 'Male', '1989-11-14', '9825010033', 'Software Development', 'Software Engineer', '2024-05-20', 52000, 'HDFC Bank', 'HDFC0001234', 'ABCKB1033H', 3, 0, 0),
+('SDL-0034', 'Shreya', 'Parmar', 'Female', '1998-11-04', '9825010034', 'Software Development', 'Senior Software Engineer', '2026-03-01', 75000, 'HDFC Bank', 'HDFC0001234', 'ABCSP1034I', 4, 0, 0),
+('SDL-0035', 'Sumit', 'Saxena', 'Male', '1991-04-18', '9825010035', 'Software Development', 'Software Engineer', '2024-06-12', 43000, 'Axis Bank', 'UTIB0000890', 'ABCSS1035J', 2, 0, 0),
+('SDL-0036', 'Neha', 'Ghosh', 'Female', '1991-02-15', '9825010036', 'UI/UX Design', 'Senior UI/UX Designer', '2025-03-02', 63000, 'HDFC Bank', 'HDFC0001234', 'ABCNG1036K', 3, 0, 0),
+('SDL-0037', 'Ishaan', 'Kulkarni', 'Male', '1989-04-06', '9825010037', 'Software Development', 'Software Engineer', '2024-10-11', 44000, 'SBI', 'SBIN0003456', 'ABCIK1037L', 1, 0, 0),
+('SDL-0038', 'Nisha', 'Gandhi', 'Female', '1990-07-01', '9825010038', 'HR and Administration', 'HR Manager', '2023-07-27', 89000, 'Axis Bank', 'UTIB0000890', 'ABCNG1038M', 8, 1, 0),
+('SDL-0039', 'Harsh', 'Zala', 'Male', '1999-12-26', '9825010039', 'Quality Assurance', 'Senior QA Engineer', '2026-02-09', 65000, 'ICICI Bank', 'ICIC0004567', 'ABCHZ1039N', 3, 0, 0),
+('SDL-0040', 'Hetvi', 'Chatterjee', 'Female', '1992-04-02', '9825010040', 'Quality Assurance', 'Senior QA Engineer', '2025-02-13', 51000, 'Axis Bank', 'UTIB0000890', 'ABCHC1040O', 2, 0, 0),
+('SDL-0041', 'Sagar', 'Patel', 'Male', '1988-10-16', '9825010041', 'Quality Assurance', 'QA Lead', '2025-01-21', 80000, 'HDFC Bank', 'HDFC0001234', 'ABCSP1041P', 5, 1, 0),
+('SDL-0042', 'Simran', 'Malhotra', 'Female', '1990-02-20', '9825010042', 'Software Development', 'Senior Software Engineer', '2023-05-26', 77000, 'HDFC Bank', 'HDFC0001234', 'ABCSM1042Q', 4, 0, 0),
+('SDL-0043', 'Vivaan', 'Thakor', 'Male', '1997-10-02', '9825010043', 'Quality Assurance', 'Senior QA Engineer', '2024-06-06', 68000, 'Kotak Bank', 'KKBK0007890', 'ABCVT1043R', 4, 0, 0),
+('SDL-0044', 'Diya', 'Mittal', 'Female', '1992-04-22', '9825010044', 'Project Management', 'Project Manager', '2023-06-02', 126000, 'SBI', 'SBIN0003456', 'ABCDM1044S', 8, 1, 0),
+('SDL-0045', 'Rohan', 'Bose', 'Male', '1998-11-10', '9825010045', 'Software Development', 'Software Engineer', '2026-04-18', 40000, 'HDFC Bank', 'HDFC0001234', 'ABCRB1045T', 2, 0, 0),
+('SDL-0046', 'Divya', 'Joshi', 'Female', '1997-10-04', '9825010046', 'Software Development', 'Senior Software Engineer', '2023-04-11', 81000, 'Axis Bank', 'UTIB0000890', 'ABCDJ1046U', 4, 0, 0),
+('SDL-0047', 'Varun', 'Modi', 'Male', '1993-02-08', '9825010047', 'Software Development', 'Software Engineer', '2022-12-19', 52000, 'Kotak Bank', 'KKBK0007890', 'ABCVM1047V', 3, 0, 0),
+('SDL-0048', 'Siddhi', 'Jadeja', 'Female', '1992-10-26', '9825010048', 'Quality Assurance', 'Senior QA Engineer', '2022-02-15', 67000, 'Axis Bank', 'UTIB0000890', 'ABCSJ1048W', 2, 0, 0),
+('SDL-0049', 'Shubham', 'Mishra', 'Male', '1990-05-04', '9825010049', 'DevOps', 'DevOps Engineer', '2026-03-30', 92000, 'ICICI Bank', 'ICIC0004567', 'ABCSM1049X', 5, 0, 0),
+('SDL-0050', 'Priya', 'Sharma', 'Female', '1992-10-07', '9825010050', 'Project Management', 'Project Manager', '2023-03-22', 126000, 'Kotak Bank', 'KKBK0007890', 'ABCPS1050Y', 10, 1, 0),
+('SDL-0051', 'Krishna', 'Malhotra', 'Male', '1992-01-03', '9825010051', 'Quality Assurance', 'Senior QA Engineer', '2023-08-19', 51000, 'HDFC Bank', 'HDFC0001234', 'ABCKM1051Z', 4, 0, 0),
+('SDL-0052', 'Sara', 'Thakor', 'Female', '2000-03-21', '9825010052', 'HR and Administration', 'HR Manager', '2022-12-26', 89000, 'Kotak Bank', 'KKBK0007890', 'ABCST1052A', 8, 1, 0),
+('SDL-0053', 'Nikhil', 'Mittal', 'Male', '1996-01-04', '9825010053', 'Software Development', 'Senior Software Engineer', '2025-12-15', 69000, 'Kotak Bank', 'KKBK0007890', 'ABCNM1053B', 3, 0, 0),
+('SDL-0054', 'Jinal', 'Bose', 'Female', '1993-10-18', '9825010054', 'Software Development', 'Senior Software Engineer', '2022-10-18', 66000, 'Axis Bank', 'UTIB0000890', 'ABCJB1054C', 5, 0, 0),
+('SDL-0055', 'Chirag', 'Joshi', 'Male', '2000-01-12', '9825010055', 'Software Development', 'Senior Software Engineer', '2023-06-25', 86000, 'HDFC Bank', 'HDFC0001234', 'ABCCJ1055D', 5, 0, 0),
+('SDL-0056', 'Muskan', 'Modi', 'Female', '2000-09-28', '9825010056', 'Software Development', 'Software Engineer', '2025-07-24', 42000, 'ICICI Bank', 'ICIC0004567', 'ABCMM1056E', 1, 0, 0),
+('SDL-0057', 'Aarav', 'Jadeja', 'Male', '2000-03-14', '9825010057', 'Software Development', 'Technical Lead', '2026-03-18', 124000, 'Axis Bank', 'UTIB0000890', 'ABCAJ1057F', 8, 1, 0),
+('SDL-0058', 'Pooja', 'Mishra', 'Female', '2000-11-28', '9825010058', 'Project Management', 'Project Manager', '2023-06-22', 127000, 'ICICI Bank', 'ICIC0004567', 'ABCPM1058G', 7, 1, 0),
+('SDL-0059', 'Kabir', 'Sharma', 'Male', '1994-01-28', '9825010059', 'Software Development', 'Software Engineer', '2023-03-14', 52000, 'Axis Bank', 'UTIB0000890', 'ABCKS1059H', 2, 0, 0),
+('SDL-0060', 'Swati', 'Shah', 'Female', '2000-04-08', '9825010060', 'Software Development', 'Technical Lead', '2023-03-01', 107000, 'Axis Bank', 'UTIB0000890', 'ABCSS1060I', 7, 1, 0),
+('SDL-0061', 'Gaurav', 'Gajjar', 'Male', '1989-05-12', '9825010061', 'Quality Assurance', 'Senior QA Engineer', '2024-04-27', 67000, 'Axis Bank', 'UTIB0000890', 'ABCGG1061J', 2, 0, 0),
+('SDL-0062', 'Riddhi', 'Bansal', 'Female', '1989-05-06', '9825010062', 'Quality Assurance', 'Senior QA Engineer', '2023-07-27', 51000, 'HDFC Bank', 'HDFC0001234', 'ABCRB1062K', 5, 0, 0),
+('SDL-0063', 'Rishabh', 'Das', 'Male', '1993-12-26', '9825010063', 'Software Development', 'Software Engineer', '2025-06-24', 54000, 'HDFC Bank', 'HDFC0001234', 'ABCRD1063L', 2, 0, 0),
+('SDL-0064', 'Disha', 'Desai', 'Female', '1997-04-09', '9825010064', 'Software Development', 'Technical Lead', '2024-07-11', 95000, 'Kotak Bank', 'KKBK0007890', 'ABCDD1064M', 9, 1, 0),
+('SDL-0065', 'Reyansh', 'Parekh', 'Male', '1998-12-24', '9825010065', 'Project Management', 'Project Manager', '2023-03-09', 133000, 'SBI', 'SBIN0003456', 'ABCRP1065N', 7, 1, 0),
+('SDL-0066', 'Navya', 'Rathod', 'Female', '1998-06-20', '9825010066', 'Software Development', 'Software Engineer', '2022-10-12', 47000, 'Kotak Bank', 'KKBK0007890', 'ABCNR1066O', 2, 0, 0),
+('SDL-0067', 'Rahul', 'Pandey', 'Male', '1998-07-11', '9825010067', 'Software Development', 'Software Engineer', '2023-09-27', 55000, 'ICICI Bank', 'ICIC0004567', 'ABCRP1067P', 1, 0, 0),
+('SDL-0068', 'Bhavna', 'Dutta', 'Female', '1994-11-13', '9825010068', 'Quality Assurance', 'Senior QA Engineer', '2023-01-21', 69000, 'Kotak Bank', 'KKBK0007890', 'ABCBD1068Q', 4, 0, 0),
+('SDL-0069', 'Parth', 'Kapoor', 'Male', '1994-09-27', '9825010069', 'Software Development', 'Technical Lead', '2023-09-09', 101000, 'SBI', 'SBIN0003456', 'ABCPK1069R', 9, 1, 0),
+('SDL-0070', 'Nandini', 'Panchal', 'Female', '1997-11-11', '9825010070', 'Software Development', 'Software Engineer', '2024-07-23', 59000, 'ICICI Bank', 'ICIC0004567', 'ABCNP1070S', 3, 0, 0),
+('SDL-0071', 'Mohit', 'Gupta', 'Male', '1995-12-06', '9825010071', 'Quality Assurance', 'Senior QA Engineer', '2023-09-03', 66000, 'Kotak Bank', 'KKBK0007890', 'ABCMG1071T', 4, 0, 0),
+('SDL-0072', 'Meera', 'Sen', 'Female', '1989-04-22', '9825010072', 'Software Development', 'Software Engineer', '2023-03-13', 42000, 'HDFC Bank', 'HDFC0001234', 'ABCMS1072U', 1, 0, 0),
+('SDL-0073', 'Advik', 'Mehta', 'Male', '1991-08-20', '9825010073', 'UI/UX Design', 'Senior UI/UX Designer', '2022-06-28', 74000, 'SBI', 'SBIN0003456', 'ABCAM1073V', 4, 0, 0),
+('SDL-0074', 'Charvi', 'Chauhan', 'Female', '1999-12-13', '9825010074', 'Software Development', 'Software Engineer', '2023-06-13', 42000, 'HDFC Bank', 'HDFC0001234', 'ABCCC1074W', 1, 0, 0),
+('SDL-0075', 'Rajesh', 'Chaudhary', 'Male', '2000-07-08', '9825010075', 'Software Development', 'Senior Software Engineer', '2025-12-25', 81000, 'SBI', 'SBIN0003456', 'ABCRC1075X', 3, 0, 0),
+('SDL-0076', 'Hinal', 'Tiwari', 'Female', '1996-04-28', '9825010076', 'Software Development', 'Senior Software Engineer', '2022-10-30', 90000, 'SBI', 'SBIN0003456', 'ABCHT1076Y', 5, 0, 0),
+('SDL-0077', 'Pratik', 'Saha', 'Male', '2000-08-20', '9825010077', 'UI/UX Design', 'Senior UI/UX Designer', '2024-11-28', 73000, 'Kotak Bank', 'KKBK0007890', 'ABCPS1077Z', 6, 0, 0),
+('SDL-0078', 'Palak', 'Reddy', 'Female', '1990-12-28', '9825010078', 'Software Development', 'Software Engineer', '2023-07-14', 45000, 'Axis Bank', 'UTIB0000890', 'ABCPR1078A', 3, 0, 0),
+('SDL-0079', 'Arjun', 'Solanki', 'Male', '1995-11-08', '9825010079', 'Software Development', 'Software Engineer', '2022-07-07', 60000, 'Axis Bank', 'UTIB0000890', 'ABCAS1079B', 1, 0, 0),
+('SDL-0080', 'Anika', 'Agarwal', 'Female', '1992-06-11', '9825010080', 'DevOps', 'DevOps Engineer', '2022-07-14', 79000, 'ICICI Bank', 'ICIC0004567', 'ABCAA1080C', 4, 0, 0),
+('SDL-0081', 'Siddharth', 'Mukherjee', 'Male', '1994-12-05', '9825010081', 'Project Management', 'Project Manager', '2022-06-10', 136000, 'SBI', 'SBIN0003456', 'ABCSM1081D', 9, 1, 0),
+('SDL-0082', 'Pallavi', 'Iyer', 'Female', '1996-08-14', '9825010082', 'Software Development', 'Senior Software Engineer', '2024-06-08', 77000, 'Kotak Bank', 'KKBK0007890', 'ABCPI1082E', 3, 0, 0),
+('SDL-0083', 'Yash', 'Trivedi', 'Male', '2000-10-13', '9825010083', 'Software Development', 'Software Engineer', '2024-01-20', 47000, 'SBI', 'SBIN0003456', 'ABCYT1083F', 2, 0, 0),
+('SDL-0084', 'Aditi', 'Vaghela', 'Female', '1996-12-24', '9825010084', 'Quality Assurance', 'QA Lead', '2025-06-18', 82000, 'SBI', 'SBIN0003456', 'ABCAV1084G', 6, 1, 0),
+('SDL-0085', 'Pankaj', 'Srivastava', 'Male', '1992-07-16', '9825010085', 'Software Development', 'Technical Lead', '2023-12-19', 116000, 'SBI', 'SBIN0003456', 'ABCPS1085H', 6, 1, 0),
+('SDL-0086', 'Sneha', 'Roy', 'Female', '1995-03-20', '9825010086', 'Quality Assurance', 'QA Lead', '2024-04-15', 93000, 'Kotak Bank', 'KKBK0007890', 'ABCSR1086I', 5, 1, 0),
+('SDL-0087', 'Shaurya', 'Nair', 'Male', '1989-11-14', '9825010087', 'Software Development', 'Senior Software Engineer', '2024-09-01', 70000, 'HDFC Bank', 'HDFC0001234', 'ABCSN1087J', 5, 0, 0),
+('SDL-0088', 'Shruti', 'Raval', 'Female', '1994-06-07', '9825010088', 'Software Development', 'Software Engineer', '2023-12-22', 50000, 'Axis Bank', 'UTIB0000890', 'ABCSR1088K', 2, 0, 0),
+('SDL-0089', 'Manish', 'Bhatia', 'Male', '1992-02-16', '9825010089', 'Software Development', 'Technical Lead', '2025-02-07', 96000, 'Axis Bank', 'UTIB0000890', 'ABCMB1089L', 6, 1, 0),
+('SDL-0090', 'Kruti', 'Banerjee', 'Female', '1998-02-25', '9825010090', 'HR and Administration', 'HR Manager', '2022-04-22', 75000, 'ICICI Bank', 'ICIC0004567', 'ABCKB1090M', 6, 1, 0),
+('SDL-0091', 'Akash', 'Verma', 'Male', '1988-10-05', '9825010091', 'Software Development', 'Senior Software Engineer', '2024-09-25', 86000, 'HDFC Bank', 'HDFC0001234', 'ABCAV1091N', 4, 0, 0),
+('SDL-0092', 'Khushi', 'Bhatt', 'Female', '1995-12-09', '9825010092', 'UI/UX Design', 'Senior UI/UX Designer', '2023-01-08', 79000, 'Kotak Bank', 'KKBK0007890', 'ABCKB1092O', 3, 0, 0),
+('SDL-0093', 'Aditya', 'Parmar', 'Male', '2000-03-10', '9825010093', 'Software Development', 'Senior Software Engineer', '2022-03-23', 74000, 'Kotak Bank', 'KKBK0007890', 'ABCAP1093P', 6, 0, 0),
+('SDL-0094', 'Aadhya', 'Saxena', 'Female', '1994-12-07', '9825010094', 'Software Development', 'Senior Software Engineer', '2025-12-14', 85000, 'ICICI Bank', 'ICIC0004567', 'ABCAS1094Q', 3, 0, 0),
+('SDL-0095', 'Vikram', 'Ghosh', 'Male', '1999-05-28', '9825010095', 'Quality Assurance', 'Senior QA Engineer', '2022-10-04', 68000, 'HDFC Bank', 'HDFC0001234', 'ABCVG1095R', 4, 0, 0),
+('SDL-0096', 'Aarti', 'Kulkarni', 'Female', '1996-07-22', '9825010096', 'Software Development', 'Software Engineer', '2024-12-01', 58000, 'Axis Bank', 'UTIB0000890', 'ABCAK1096S', 1, 0, 0),
+('SDL-0097', 'Tushar', 'Gandhi', 'Male', '1994-08-04', '9825010097', 'Software Development', 'Software Engineer', '2024-02-10', 58000, 'SBI', 'SBIN0003456', 'ABCTG1097T', 3, 0, 1),
+('SDL-0098', 'Aishwarya', 'Zala', 'Female', '1990-07-06', '9825010098', 'Project Management', 'Project Manager', '2025-09-23', 127000, 'Kotak Bank', 'KKBK0007890', 'ABCAZ1098U', 11, 1, 0),
+('SDL-0099', 'Abhishek', 'Chatterjee', 'Male', '2000-08-15', '9825010099', 'Software Development', 'Software Engineer', '2026-03-07', 56000, 'Axis Bank', 'UTIB0000890', 'ABCAC1099V', 2, 0, 0),
+('SDL-0100', 'Ananya', 'Patel', 'Female', '1991-02-09', '9825010100', 'DevOps', 'DevOps Engineer', '2023-06-13', 99000, 'SBI', 'SBIN0003456', 'ABCAP1100W', 7, 0, 1),('SDL-0101', 'Shaurya', 'Soni', 'Male', '1991-09-20', NULL, 'Software Development', 'Technical Lead', '2024-12-01', 49000, 'ICICI Bank', NULL, NULL, 8.8, 1, 0);
 */
 
 -- The legacy list above is retained only as a readable field template.  It is
--- deliberately cleared before use; each execution builds a fresh 100-row batch.
+-- deliberately cleared before use; each execution builds a fresh 1000-row batch.
 DELETE FROM tmp_hrms_users;
 INSERT INTO tmp_hrms_users
     (emp_code, first_name, last_name, gender, dob, contact_no, dept_name,
      desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
      exp_years, is_manager, is_resigned)
 SELECT
-    CONCAT('NIMS-', LPAD(s.seq, GREATEST(4, CHAR_LENGTH(CAST(s.seq AS CHAR))), '0')),
+    CONCAT('SDL-', LPAD(s.seq, GREATEST(4, CHAR_LENGTH(CAST(s.seq AS CHAR))), '0')),
     ELT(1 + MOD(s.seq, 20), 'Aarav','Vivaan','Aditya','Arjun','Kabir','Rohan','Vihaan','Ishaan','Kunal','Rahul','Dev','Amit','Raj','Karan','Siddharth','Ananya','Diya','Kavya','Meera','Priya'),
     ELT(1 + MOD(s.seq * 7, 20), 'Shah','Patel','Desai','Mehta','Sharma','Gupta','Iyer','Nair','Reddy','Bose','Kapoor','Das','Joshi','Singh','Verma','Bhatia','Pandey','Rathod','Saxena','Gandhi'),
     IF(MOD(s.seq, 2) = 0, 'Female', 'Male'),
@@ -293,9 +315,10 @@ SELECT
     IF(MOD(s.seq, 9) = 0, 1, 0),
     0
 FROM (
-    SELECT @nims_batch_base + (ones.n + tens.n * 10) + 1 AS seq
+    SELECT @sdl_batch_base + (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS seq
     FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
     CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
+    CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
 ) s;
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_projects;
@@ -319,11 +342,11 @@ CREATE TEMPORARY TABLE tmp_hrms_extra_applicants (
     location VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, canda_status TINYINT, all_rounds_clear TINYINT, comments VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 );
 INSERT INTO tmp_hrms_extra_applicants VALUES
-('Riya',    'Bhatt',   'Female', '9876500104', 'Senior UI/UX Designer',    3, 720000,  900000,  'Surat',     3, 1, 'Cleared all rounds, offer letter pending'),
-('Devansh', 'Trivedi', 'Male',   '9876500105', 'Software Engineer',        2, 420000,  580000,  'Vadodara',  3, 1, 'Cleared technical, practical & HR rounds'),
-('Nidhi',   'Parikh',  'Female', '9876500106', 'Senior QA Engineer',       4, 650000,  850000,  'Ahmedabad', 3, 1, 'Strong automation skills, ready to join'),
-('Manav',   'Gajjar',  'Male',   '9876500107', 'DevOps Engineer',          5, 980000,  1250000, 'Pune',      2, 0, 'Applied via website, interview scheduled'),
-('Pooja',   'Chauhan', 'Female', '9876500108', 'HR Manager',               6, 850000,  1100000, 'Ahmedabad', 4, 0, 'Salary expectations above budget');
+('Lauren', 'Bennett', 'Female', '+1-202-555-0104', 'HR Executive', 3, 72000, 90000, 'Washington, DC', 3, 1, 'Cleared all rounds; offer letter pending'),
+('Ethan', 'Walker', 'Male', '+1-202-555-0105', 'Coach', 2, 42000, 58000, 'Arlington, VA', 3, 1, 'Cleared technical, practical and HR rounds'),
+('Natalie', 'Brooks', 'Female', '+1-202-555-0106', 'Physiotherapist', 4, 65000, 85000, 'Bethesda, MD', 3, 1, 'Strong rehabilitation experience; ready to join'),
+('Caleb', 'Reed', 'Male', '+1-202-555-0107', 'Event Manager', 5, 98000, 125000, 'Alexandria, VA', 2, 0, 'Applied through the organization website; interview scheduled'),
+('Morgan', 'Hayes', 'Female', '+1-202-555-0108', 'Payroll Executive', 6, 85000, 110000, 'Silver Spring, MD', 4, 0, 'Salary expectations above budget');
 
 
 -- ============================================================================
@@ -350,26 +373,148 @@ WHERE NOT EXISTS (SELECT 1 FROM user_career uc WHERE CONVERT(uc.car_name USING u
 INSERT INTO question_category_mstr (category_name, cat_type, is_active)
 SELECT c.cat_name, c.cat_type, 1
 FROM (
-    SELECT 'PHP & CodeIgniter' AS cat_name, 'Technical' AS cat_type UNION ALL
-    SELECT 'MySQL & Database',  'Technical' UNION ALL
-    SELECT 'QA & Automation',   'Technical' UNION ALL
-    SELECT 'DevOps & Cloud',    'Technical' UNION ALL
-    SELECT 'Logical Aptitude',  'Aptitude'
+    SELECT 'Sports Knowledge & Rules' AS cat_name, 'Aptitude' AS cat_type UNION ALL
+    SELECT 'Quantitative Ability', 'Aptitude' UNION ALL
+    SELECT 'Logical Reasoning', 'Aptitude' UNION ALL
+    SELECT 'Data Interpretation', 'Aptitude' UNION ALL
+    SELECT 'Verbal & Communication', 'Aptitude' UNION ALL
+    SELECT 'Situational Judgement', 'Behavioural' UNION ALL
+    SELECT 'Sports Science & Medical Basics', 'Technical' UNION ALL
+    SELECT 'Finance & Payroll Aptitude', 'Technical' UNION ALL
+    SELECT 'HR & Compliance Awareness', 'Technical' UNION ALL
+    SELECT 'Event & Operations Planning', 'Technical'
 ) c
 WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = c.cat_name);
 
-SET @qcat_id = COALESCE((SELECT cat_id FROM question_category_mstr WHERE is_active = 1 ORDER BY cat_id ASC LIMIT 1), 1);
+SET @qcat_id = COALESCE(
+    (SELECT cat_id FROM question_category_mstr
+     WHERE CONVERT(category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'Sports Knowledge & Rules'
+       AND is_active = 1
+     ORDER BY cat_id ASC LIMIT 1),
+    (SELECT cat_id FROM question_category_mstr WHERE is_active = 1 ORDER BY cat_id ASC LIMIT 1),
+    1
+);
 
 INSERT INTO questions_mstr (question_text, question_type, technology, state, true_ans)
-SELECT q.q_text, 'MCQ', q.tech, 1, q.ans
+SELECT q.q_text, q.q_type, q.tech, 1, q.ans
 FROM (
-    SELECT 'What is the default session driver in CodeIgniter 3?' AS q_text, 'PHP & CodeIgniter' AS tech, 'files' AS ans UNION ALL
-    SELECT 'Which SQL clause filters grouped records?', 'MySQL & Database', 'HAVING' UNION ALL
-    SELECT 'Which HTTP status code represents Created?', 'QA & Automation', '201' UNION ALL
-    SELECT 'Which command builds a Docker image from a Dockerfile?', 'DevOps & Cloud', 'docker build' UNION ALL
-    SELECT 'What is the time complexity of binary search?', 'Logical Aptitude', 'O(log n)'
+    SELECT 'How many players from one team are on the field in standard soccer, including the goalkeeper? A) 9 B) 10 C) 11 D) 12' q_text, 'MCQ - Single Choice' q_type, 'Sports Knowledge & Rules' tech, 'C' ans UNION ALL
+    SELECT 'In basketball, a successful shot beyond the three-point line is worth: A) 2 B) 3 C) 4 D) 1', 'MCQ - Single Choice', 'Sports Knowledge & Rules', 'B' UNION ALL
+    SELECT 'What is the length of an Olympic-size swimming pool? A) 25 metres B) 50 metres C) 33 metres D) 100 metres', 'MCQ - Single Choice', 'Sports Knowledge & Rules', 'B' UNION ALL
+    SELECT 'Which are team sports? A) Basketball B) Boxing C) Volleyball D) Marathon E) Hockey', 'MCQ - Multiple Choice', 'Sports Knowledge & Rules', 'A, C, E' UNION ALL
+    SELECT 'How many legal deliveries are in a cricket over? A) 4 B) 5 C) 8 D) 6', 'MCQ - Single Choice', 'Sports Knowledge & Rules', 'D' UNION ALL
+    SELECT 'A $50,000 monthly budget allocates 18% to equipment. How much? A) $8,000 B) $9,000 C) $9,500 D) $10,000', 'MCQ - Single Choice', 'Quantitative Ability', 'B' UNION ALL
+    SELECT 'A team won 18 of 30 matches. What is its win percentage? A) 50% B) 55% C) 60% D) 70%', 'MCQ - Single Choice', 'Quantitative Ability', 'C' UNION ALL
+    SELECT 'Six courts host eight matches daily for five days. Total matches? A) 200 B) 280 C) 240 D) 300', 'MCQ - Single Choice', 'Quantitative Ability', 'C' UNION ALL
+    SELECT 'An athlete runs 400 m in 50 seconds. Average speed? A) 6 m/s B) 7 m/s C) 9 m/s D) 8 m/s', 'MCQ - Single Choice', 'Quantitative Ability', 'D' UNION ALL
+    SELECT 'Training four days at 45 minutes each gives what weekly total? A) 180 B) 150 C) 160 D) 200 minutes', 'MCQ - Single Choice', 'Quantitative Ability', 'A' UNION ALL
+    SELECT 'Find the next number: 2, 6, 12, 20, 30, ? A) 44 B) 46 C) 42 D) 40', 'MCQ - Single Choice', 'Logical Reasoning', 'C' UNION ALL
+    SELECT 'Every team manager is an employee. No employee is unpaid. What must be true? A) Some managers unpaid B) No manager unpaid C) All employees managers D) Some unpaid employees', 'MCQ - Single Choice', 'Logical Reasoning', 'B' UNION ALL
+    SELECT 'Five teams play every other team once. How many matches? A) 15 B) 20 C) 5 D) 10', 'MCQ - Single Choice', 'Logical Reasoning', 'D' UNION ALL
+    SELECT 'Find the odd one out: A) Physiotherapist B) Payroll Executive C) Sports Doctor D) Strength & Conditioning Coach', 'MCQ - Single Choice', 'Logical Reasoning', 'B' UNION ALL
+    SELECT 'Setup begins 6:00 AM and takes 3 hours; briefing 45 minutes; doors open 15 minutes later. When? A) 9:30 B) 9:45 C) 10:15 D) 10:00 AM', 'MCQ - Single Choice', 'Logical Reasoning', 'D' UNION ALL
+    SELECT 'Goals in five matches are 2, 3, 0, 4, 1. Average goals? A) 2.5 B) 3 C) 1.5 D) 2', 'MCQ - Single Choice', 'Data Interpretation', 'D' UNION ALL
+    SELECT 'Camp attendance Mon-Fri: 40, 45, 35, 50, 30. Total? A) 210 B) 190 C) 200 D) 220', 'MCQ - Single Choice', 'Data Interpretation', 'C' UNION ALL
+    SELECT 'Revenue grows from $120,000 in Q1 to $150,000 in Q2. Percentage increase? A) 20% B) 30% C) 35% D) 25%', 'MCQ - Single Choice', 'Data Interpretation', 'D' UNION ALL
+    SELECT 'Of 40 injured athletes, 12 recover in under 4 weeks. What percentage? A) 25% B) 35% C) 30% D) 40%', 'MCQ - Single Choice', 'Data Interpretation', 'C' UNION ALL
+    SELECT 'Ticket sales D1 800, D2 1200, D3 1000, D4 1500. Which are true? A) D4 highest B) Total 4500 C) D1 lowest D) Average 1000 E) D3 above D2', 'MCQ - Multiple Choice', 'Data Interpretation', 'A, B, C' UNION ALL
+    SELECT 'Choose the correct sentence. A) Coach and physiotherapist has reviewed. B) Coach and physiotherapist have reviewed. C) is reviewing yesterday. D) reviewing.', 'MCQ - Single Choice', 'Verbal & Communication', 'B' UNION ALL
+    SELECT 'Closest meaning of mitigate: A) Worsen B) Ignore C) Reduce D) Delay', 'MCQ - Single Choice', 'Verbal & Communication', 'C' UNION ALL
+    SELECT 'Antonym of amateur: A) Professional B) Novice C) Beginner D) Rookie', 'MCQ - Single Choice', 'Verbal & Communication', 'A' UNION ALL
+    SELECT 'Examples of active listening: A) Eye contact B) Interrupt immediately C) Paraphrase D) Check phone E) Clarifying questions', 'MCQ - Multiple Choice', 'Verbal & Communication', 'A, C, E' UNION ALL
+    SELECT 'The tournament was postponed ____ heavy rain. A) due of B) owing for C) due to D) because', 'MCQ - Single Choice', 'Verbal & Communication', 'C' UNION ALL
+    SELECT 'A key player repeatedly arrives late. Best coaching response? A) Ignore B) Publicly criticize C) Drop without discussion D) Private discussion, reset expectations and document', 'MCQ - Single Choice', 'Situational Judgement', 'D' UNION ALL
+    SELECT 'An injured athlete insists on returning before medical clearance. What should the doctor do? A) Allow B) Explain risks and follow clearance protocol C) Let coach decide D) Clear after painkillers', 'MCQ - Single Choice', 'Situational Judgement', 'B' UNION ALL
+    SELECT 'A team official aggressively disputes a decision. Referee should: A) Change decision B) Walk away C) Remain calm, apply rules and warn D) Argue back', 'MCQ - Single Choice', 'Situational Judgement', 'C' UNION ALL
+    SELECT 'An employee reports harassment. HR should first: A) Tell them to resolve it B) Wait C) Share with team D) Take seriously, keep confidential and follow procedure', 'MCQ - Single Choice', 'Situational Judgement', 'D' UNION ALL
+    SELECT 'Payroll finds an overpayment. Appropriate actions? A) Ignore B) Verify C) Inform supervisor D) Recover per policy after informing employee E) Delete record', 'MCQ - Multiple Choice', 'Situational Judgement', 'B, C, D' UNION ALL
+    SELECT 'RICE in sports injury care means: A) Rest, Ice, Compression, Elevation B) Run, Ice, Cool, Exercise C) Rest, Injection, Cast, Exercise D) Relax, Insulate, Compress, Extend', 'MCQ - Single Choice', 'Sports Science & Medical Basics', 'A' UNION ALL
+    SELECT 'A common sign of dehydration is: A) Pale urine B) Slow breathing C) Dark urine and dizziness D) Lower temperature', 'MCQ - Single Choice', 'Sports Science & Medical Basics', 'C' UNION ALL
+    SELECT 'Energy system mainly used in a 100 m sprint: A) Aerobic B) ATP-PC C) Fat oxidation D) Protein metabolism', 'MCQ - Single Choice', 'Sports Science & Medical Basics', 'B' UNION ALL
+    SELECT 'Proper warm-up components: A) Dynamic stretching B) Gradual intensity C) Maximal lifting first D) Sport-specific movements E) Skip it', 'MCQ - Multiple Choice', 'Sports Science & Medical Basics', 'A, B, D' UNION ALL
+    SELECT 'Normal healthy adult resting heart-rate range: A) 30-50 B) 110-130 C) 60-100 D) 140-160 bpm', 'MCQ - Single Choice', 'Sports Science & Medical Basics', 'C' UNION ALL
+    SELECT 'Budget $200,000; actual $210,000. Variance? A) $10,000 under B) $10,000 over C) $20,000 over D) $5,000 over', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'B' UNION ALL
+    SELECT 'Gross pay $4,000; deductions $900. Net pay? A) $3,000 B) $3,200 C) $3,100 D) $3,900', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'C' UNION ALL
+    SELECT 'At $20/hour, 45 hours worked, overtime above 40 at 1.5x. Total pay? A) $900 B) $950 C) $975 D) $1,000', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'B' UNION ALL
+    SELECT 'Typical operating expenses: A) Coach salaries B) Venue rental C) Land purchase D) Equipment maintenance E) New stadium construction', 'MCQ - Multiple Choice', 'Finance & Payroll Aptitude', 'A, B, D' UNION ALL
+    SELECT 'Income greater than expenses is called: A) Deficit B) Liability C) Depreciation D) Surplus', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'D' UNION ALL
+    SELECT 'Main purpose of a job description: A) Attendance B) Define duties, responsibilities and requirements C) Payroll tax D) Assets', 'MCQ - Single Choice', 'HR & Compliance Awareness', 'B' UNION ALL
+    SELECT 'Best indicator of effective recruitment: A) Applications only B) HR team size C) Quality of hire and time to fill D) Interview rooms', 'MCQ - Single Choice', 'HR & Compliance Awareness', 'C' UNION ALL
+    SELECT 'HRMS confidential data: A) Salary B) Medical records C) Public job postings D) Disciplinary records E) Holiday calendar', 'MCQ - Multiple Choice', 'HR & Compliance Awareness', 'A, B, D' UNION ALL
+    SELECT 'A coach asks to give athlete medical information to a sponsor. Correct approach? A) Share freely B) Verbal details C) Social media D) Do not share without authorization and privacy-policy basis', 'MCQ - Single Choice', 'HR & Compliance Awareness', 'D' UNION ALL
+    SELECT 'Purpose of probation: A) Assess suitability before confirmation B) Delay salary C) Permanently reduce leave D) Avoid contract', 'MCQ - Single Choice', 'HR & Compliance Awareness', 'A' UNION ALL
+    SELECT 'When planning a tournament, finalize first: A) Souvenir B) Date, venue and budget approval C) Survey D) Posts', 'MCQ - Single Choice', 'Event & Operations Planning', 'B' UNION ALL
+    SELECT 'Main purpose of an outdoor-event contingency plan: A) Higher tickets B) Fewer staff C) Avoid ads D) Alternate actions for disruptions', 'MCQ - Single Choice', 'Event & Operations Planning', 'D' UNION ALL
+    SELECT 'Stadium crowd-safety essentials: A) Emergency exits B) Trained security C) Oversell tickets D) First aid E) No PA system', 'MCQ - Multiple Choice', 'Event & Operations Planning', 'A, B, D' UNION ALL
+    SELECT '46 people travel; each bus seats 20. Buses required? A) 2 B) 3 C) 4 D) 5', 'MCQ - Single Choice', 'Event & Operations Planning', 'B' UNION ALL
+    SELECT 'Two departments request the same limited budget. Best CEO approach? A) Loudest wins B) Equal split C) Cancel both D) Prioritize strategic goals and measurable impact', 'MCQ - Single Choice', 'Event & Operations Planning', 'D'
 ) q
 WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.q_text);
+
+-- The legacy exam UI reads choices from options and expects these exact type
+-- values.  The prompt retains the choices for backwards-compatible reporting,
+-- while the rows below make every choice selectable in the exam screen.
+UPDATE questions_mstr
+SET question_type = REPLACE(question_type, 'MCQ - ', 'MCQ ')
+WHERE technology IN (
+    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
+    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
+    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
+    'HR & Compliance Awareness', 'Event & Operations Planning'
+) AND question_type IN ('MCQ - Single Choice', 'MCQ - Multiple Choice');
+
+INSERT INTO options (question_id, option_text, state)
+SELECT q.id, x.option_text, 1
+FROM questions_mstr q
+JOIN (
+    SELECT id, 1 option_no, TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(question_text, ' B) ', 1), ' A) ', -1)) option_text FROM questions_mstr
+    UNION ALL SELECT id, 2, TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(question_text, ' C) ', 1), ' B) ', -1)) FROM questions_mstr
+    UNION ALL SELECT id, 3, TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(question_text, ' D) ', 1), ' C) ', -1)) FROM questions_mstr
+    UNION ALL SELECT id, 4, TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(question_text, ' E) ', 1), ' D) ', -1)) FROM questions_mstr
+    UNION ALL SELECT id, 5, TRIM(SUBSTRING_INDEX(question_text, ' E) ', -1)) FROM questions_mstr WHERE LOCATE(' E) ', question_text) > 0
+) x ON x.id = q.id
+WHERE q.technology IN (
+    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
+    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
+    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
+    'HR & Compliance Awareness', 'Event & Operations Planning'
+)
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*$'
+  AND x.option_text <> ''
+  AND NOT EXISTS (
+      SELECT 1 FROM options o
+      WHERE o.question_id = q.id AND o.option_text = x.option_text AND o.state = 1
+  );
+
+INSERT INTO answers_mstr (question_id, answer_id)
+SELECT q.id,
+       GROUP_CONCAT(o.id ORDER BY o.id SEPARATOR ',')
+FROM questions_mstr q
+JOIN options o ON o.question_id = q.id AND o.state = 1
+WHERE q.technology IN (
+    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
+    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
+    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
+    'HR & Compliance Awareness', 'Event & Operations Planning'
+)
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*$'
+  AND FIND_IN_SET(
+      CHAR(64 + (SELECT COUNT(*) FROM options o2 WHERE o2.question_id = q.id AND o2.state = 1 AND o2.id <= o.id)),
+      REPLACE(q.true_ans, ' ', '')
+  ) > 0
+  AND NOT EXISTS (SELECT 1 FROM answers_mstr a WHERE a.question_id = q.id)
+GROUP BY q.id;
+
+UPDATE questions_mstr q
+JOIN answers_mstr a ON a.question_id = q.id
+SET q.true_ans = a.answer_id
+WHERE q.technology IN (
+    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
+    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
+    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
+    'HR & Compliance Awareness', 'Event & Operations Planning'
+)
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*$';
 
 -- Skills
 INSERT INTO skill_masters (name, description, status, is_delete, is_skill_added, dep_id, created_by, updated_by, created_date, updated_date)
@@ -398,32 +543,37 @@ FROM kra_master km
 WHERE km.is_delete = 0
   AND NOT EXISTS (SELECT 1 FROM kra_details kd WHERE kd.fk_kra_sheet_id = km.kra_sheet_id AND kd.functions = 'Team Collaboration & Documentation');
 
--- Holidays (2018 - 2025)
+-- United States federal holidays (2018 - 2026), using the supplied observed
+-- dates where a federal holiday falls on a weekend.
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_holidays;
 CREATE TEMPORARY TABLE tmp_hrms_holidays (h_date DATE, h_title VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_holidays VALUES
-('2022-01-26','Republic Day'),('2022-03-18','Holi'),('2022-08-15','Independence Day'),('2022-10-24','Diwali'),('2022-12-25','Christmas'),
-('2023-01-26','Republic Day'),('2023-03-08','Holi'),('2023-08-15','Independence Day'),('2023-11-12','Diwali'),('2023-12-25','Christmas'),
-('2024-01-26','Republic Day'),('2024-03-25','Holi'),('2024-08-15','Independence Day'),('2024-11-01','Diwali'),('2024-12-25','Christmas'),
-('2025-01-26','Republic Day'),('2025-03-14','Holi'),('2025-08-15','Independence Day'),('2025-10-20','Diwali'),('2025-12-25','Christmas'),
-('2018-01-26','Republic Day'),('2018-03-02','Holi'),('2018-08-15','Independence Day'),('2018-11-07','Diwali'),('2018-12-25','Christmas'),
-('2019-01-26','Republic Day'),('2019-03-21','Holi'),('2019-08-15','Independence Day'),('2019-10-27','Diwali'),('2019-12-25','Christmas'),
-('2020-01-26','Republic Day'),('2020-03-10','Holi'),('2020-08-15','Independence Day'),('2020-11-14','Diwali'),('2020-12-25','Christmas'),
-('2021-01-26','Republic Day'),('2021-03-29','Holi'),('2021-08-15','Independence Day'),('2021-11-04','Diwali'),('2021-12-25','Christmas');
+('2018-01-01','New Year''s Day'),('2018-01-15','Martin Luther King Jr. Day'),('2018-02-19','Washington''s Birthday'),('2018-05-28','Memorial Day'),('2018-07-04','Independence Day'),('2018-09-03','Labor Day'),('2018-10-08','Columbus Day'),('2018-11-12','Veterans Day (Observed)'),('2018-11-22','Thanksgiving Day'),('2018-12-25','Christmas Day'),
+('2019-01-01','New Year''s Day'),('2019-01-21','Martin Luther King Jr. Day'),('2019-02-18','Washington''s Birthday'),('2019-05-27','Memorial Day'),('2019-07-04','Independence Day'),('2019-09-02','Labor Day'),('2019-10-14','Columbus Day'),('2019-11-11','Veterans Day'),('2019-11-28','Thanksgiving Day'),('2019-12-25','Christmas Day'),
+('2020-01-01','New Year''s Day'),('2020-01-20','Martin Luther King Jr. Day'),('2020-02-17','Washington''s Birthday'),('2020-05-25','Memorial Day'),('2020-07-03','Independence Day (Observed)'),('2020-09-07','Labor Day'),('2020-10-12','Columbus Day'),('2020-11-11','Veterans Day'),('2020-11-26','Thanksgiving Day'),('2020-12-25','Christmas Day'),
+('2021-01-01','New Year''s Day'),('2021-01-18','Martin Luther King Jr. Day'),('2021-01-20','Inauguration Day'),('2021-02-15','Washington''s Birthday'),('2021-05-31','Memorial Day'),('2021-06-18','Juneteenth (Observed)'),('2021-07-05','Independence Day (Observed)'),('2021-09-06','Labor Day'),('2021-10-11','Columbus Day'),('2021-11-11','Veterans Day'),('2021-11-25','Thanksgiving Day'),('2021-12-24','Christmas Day (Observed)'),
+('2021-12-31','New Year''s Day (Observed for 2022)'),('2022-01-17','Martin Luther King Jr. Day'),('2022-02-21','Washington''s Birthday'),('2022-05-30','Memorial Day'),('2022-06-20','Juneteenth (Observed)'),('2022-07-04','Independence Day'),('2022-09-05','Labor Day'),('2022-10-10','Columbus Day'),('2022-11-11','Veterans Day'),('2022-11-24','Thanksgiving Day'),('2022-12-26','Christmas Day (Observed)'),
+('2023-01-02','New Year''s Day (Observed)'),('2023-01-16','Martin Luther King Jr. Day'),('2023-02-20','Washington''s Birthday'),('2023-05-29','Memorial Day'),('2023-06-19','Juneteenth'),('2023-07-04','Independence Day'),('2023-09-04','Labor Day'),('2023-10-09','Columbus Day'),('2023-11-10','Veterans Day (Observed)'),('2023-11-23','Thanksgiving Day'),('2023-12-25','Christmas Day'),
+('2024-01-01','New Year''s Day'),('2024-01-15','Martin Luther King Jr. Day'),('2024-02-19','Washington''s Birthday'),('2024-05-27','Memorial Day'),('2024-06-19','Juneteenth'),('2024-07-04','Independence Day'),('2024-09-02','Labor Day'),('2024-10-14','Columbus Day'),('2024-11-11','Veterans Day'),('2024-11-28','Thanksgiving Day'),('2024-12-25','Christmas Day'),
+('2025-01-01','New Year''s Day'),('2025-01-20','Martin Luther King Jr. Day'),('2025-01-20','Inauguration Day'),('2025-02-17','Washington''s Birthday'),('2025-05-26','Memorial Day'),('2025-06-19','Juneteenth'),('2025-07-04','Independence Day'),('2025-09-01','Labor Day'),('2025-10-13','Columbus Day'),('2025-11-11','Veterans Day'),('2025-11-27','Thanksgiving Day'),('2025-12-25','Christmas Day'),
+('2026-01-01','New Year''s Day'),('2026-01-19','Martin Luther King Jr. Day'),('2026-02-16','Washington''s Birthday'),('2026-05-25','Memorial Day'),('2026-06-19','Juneteenth'),('2026-07-03','Independence Day (Observed)'),('2026-09-07','Labor Day'),('2026-10-12','Columbus Day'),('2026-11-11','Veterans Day'),('2026-11-26','Thanksgiving Day'),('2026-12-25','Christmas Day');
 
 INSERT INTO holiday_master (hldm_date, hldm_title, hldm_message, hldm_created_date, hldm_created_by, hldm_updated_by, hldm_is_active)
-SELECT h.h_date, h.h_title, CONCAT(h.h_title, ' - Office Closed'), '2021-12-01 10:00:00', @admin_id, @admin_id, 1
+SELECT h.h_date, GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '),
+       CONCAT(GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '), ' - Office Closed'),
+       '2021-12-01 10:00:00', @admin_id, @admin_id, 1
 FROM tmp_hrms_holidays h
-WHERE NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = h.h_date);
+WHERE NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = h.h_date)
+GROUP BY h.h_date;
 
 
 -- ============================================================================
 -- SECTION 3: MAIN DYNAMIC DATA LOAD PROCEDURE
 -- ============================================================================
-DROP PROCEDURE IF EXISTS sp_load_nims_hrms_data;
+DROP PROCEDURE IF EXISTS sp_load_sdl_hrms_data;
 DELIMITER $$
 
-CREATE PROCEDURE sp_load_nims_hrms_data()
+CREATE PROCEDURE sp_load_sdl_hrms_data()
 BEGIN
     DECLARE v_done INT DEFAULT 0;
     DECLARE v_emp_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -450,7 +600,12 @@ BEGIN
     DECLARE v_desg_id INT;
     DECLARE v_car_id INT;
     DECLARE v_email VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_candidate_pwd VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     DECLARE v_uuid VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_interview_time TIME;
+    DECLARE v_written_time TIME;
+    DECLARE v_practical_time TIME;
+    DECLARE v_hr_time TIME;
     DECLARE v_prob_end DATE;
     DECLARE v_conf_date DATE;
     DECLARE v_cand_id INT;
@@ -481,9 +636,10 @@ BEGIN
     DECLARE v_pf INT;
     DECLARE v_pt INT;
     DECLARE v_tds DECIMAL(10,2);
-    DECLARE v_net INT;
+    DECLARE v_net DECIMAL(12,2);
     DECLARE v_ctc INT;
     DECLARE v_years_completed INT;
+    DECLARE v_ytd_months INT;
     DECLARE v_salm_id INT;
     DECLARE v_cred_id INT;
 
@@ -507,22 +663,22 @@ BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
-        DO RELEASE_LOCK('nims_hrms_data_loader');
+        DO RELEASE_LOCK('sdl_hrms_data_loader');
         RESIGNAL;
     END;
 
-    SELECT GET_LOCK('nims_hrms_data_loader', 30) INTO @nims_loader_lock;
-    IF COALESCE(@nims_loader_lock, 0) <> 1 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'NIMS loader is already running in another session';
+    SELECT GET_LOCK('sdl_hrms_data_loader', 30) INTO @sdl_loader_lock;
+    IF COALESCE(@sdl_loader_lock, 0) <> 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SDL loader is already running in another session';
     END IF;
 
     -- Rebuild the batch on every CALL. This is deliberately inside the
-    -- procedure: calling only CALL sp_load_nims_hrms_data() a second time
-    -- must create the next 100 employees, not reuse the prior temp rows.
-    SET @nims_batch_base = (
+    -- procedure: calling only CALL sp_load_sdl_hrms_data() a second time
+    -- must create the next 1000 employees, not reuse the prior temp rows.
+    SET @sdl_batch_base = (
         SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 6) AS UNSIGNED)), 0)
         FROM user_accounts
-        WHERE emp_id REGEXP '^NIMS-[0-9]+$'
+        WHERE emp_id REGEXP '^SDL-[0-9]+$'
     );
     DELETE FROM tmp_hrms_users;
     INSERT INTO tmp_hrms_users
@@ -530,31 +686,55 @@ BEGIN
          desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
          exp_years, is_manager, is_resigned)
     SELECT
-        CONCAT('NIMS-', LPAD(s.seq, GREATEST(4, CHAR_LENGTH(CAST(s.seq AS CHAR))), '0')),
-        ELT(1 + MOD(s.seq, 20), 'Aarav','Vivaan','Aditya','Arjun','Kabir','Rohan','Vihaan','Ishaan','Kunal','Rahul','Dev','Amit','Raj','Karan','Siddharth','Ananya','Diya','Kavya','Meera','Priya'),
-        ELT(1 + MOD(s.seq * 7, 20), 'Shah','Patel','Desai','Mehta','Sharma','Gupta','Iyer','Nair','Reddy','Bose','Kapoor','Das','Joshi','Singh','Verma','Bhatia','Pandey','Rathod','Saxena','Gandhi'),
-        IF(MOD(s.seq, 2) = 0, 'Female', 'Male'),
+        CONCAT('SDL-', LPAD(s.seq, GREATEST(4, CHAR_LENGTH(CAST(s.seq AS CHAR))), '0')),
+        ELT(1 + MOD(s.seq, 100),
+            'James','Michael','Robert','David','Daniel','Matthew','Andrew','Christopher','Joshua','Anthony',
+            'Emily','Olivia','Sophia','Ava','Mia','Charlotte','Amelia','Harper','Evelyn','Abigail',
+            'William','Joseph','Thomas','Charles','Benjamin','Samuel','Alexander','Henry','Sebastian',
+            'Emma','Elizabeth','Victoria','Grace','Lily','Chloe','Zoey','Penelope','Nora',
+            'Ryan','Nathan','Ethan','Lucas','Owen','Caleb','Isaac','Gabriel','Julian',
+            'Sofia','Isabella','Mia','Layla','Aria','Ella','Aaliyah','Scarlett','Nova',
+            'Jackson','Levi','Mateo','Jack','Leo','Luca','Ezra','Miles','Axel',
+            'Aria','Aurora','Luna','Stella','Ivy','Willow','Juniper','Sage','Hazel',
+            'Liam','Noah','Elijah','Oliver','Aiden','Grayson','Wyatt','Jameson','Rowan',
+            'Camila','Valentina','Gianna','Elena','Ariana','Milan','Remi','Elara','Kaia',
+            'Felix','Arthur','Jasper','Theodore','Silas','Caspian','Orion','Atlas','Phoenix',
+            'Maya','Zara','Lyra','Freya','Dahlia','Ember','Wren','Iris','Clover'
+        ),
+        ELT(1 + MOD(FLOOR((s.seq - 1) / 10), 100),
+            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
+            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
+            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
+            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
+            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
+            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
+            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
+            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
+            'Watson','Brooks','Chavez','Wood','Bennett','Gray','Mendoza','Ruiz','Hughes','Price',
+            'Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez','Powell'
+        ),
+        IF(MOD(s.seq, 2) = 0, 'Male', 'Female'),
         DATE_ADD('1978-01-01', INTERVAL MOD(s.seq * 137, 7300) DAY),
-        CONCAT('9', LPAD(MOD(810000000 + s.seq * 7919, 1000000000), 9, '0')),
-        ELT(1 + MOD(s.seq, 6), 'Software Development','Quality Assurance','Project Management','UI/UX Design','DevOps','HR and Administration'),
-        CASE MOD(s.seq, 6)
-            WHEN 0 THEN ELT(1 + MOD(s.seq, 3), 'Technical Lead','Senior Software Engineer','Software Engineer')
-            WHEN 1 THEN ELT(1 + MOD(s.seq, 2), 'QA Lead','Senior QA Engineer')
-            WHEN 2 THEN 'Project Manager'
-            WHEN 3 THEN 'Senior UI/UX Designer'
-            WHEN 4 THEN 'DevOps Engineer'
-            ELSE 'HR Manager'
+        CONCAT('+1-202-555-', LPAD(MOD(1000 + s.seq * 37, 10000), 4, '0')),
+        ELT(1 + MOD(s.seq, 5), 'Leadership & Administration','People & Culture','Sports & Technical','Medical & Performance','Finance'),
+        CASE MOD(s.seq, 5)
+            WHEN 0 THEN ELT(1 + MOD(s.seq, 3), 'CEO / Managing Director','General Manager','Operations Manager')
+            WHEN 1 THEN ELT(1 + MOD(s.seq, 2), 'HR Manager','HR Executive')
+            WHEN 2 THEN ELT(1 + MOD(s.seq, 5), 'Head Coach','Coach','Team Manager','Event Manager','Referee')
+            WHEN 3 THEN ELT(1 + MOD(s.seq, 3), 'Sports Doctor','Physiotherapist','Strength & Conditioning Coach')
+            ELSE ELT(1 + MOD(s.seq, 2), 'Finance Manager','Payroll Executive')
         END,
         DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 2860) DAY),
-        45000 + MOD(s.seq * 3700, 85000),
-        ELT(1 + MOD(s.seq, 5), 'HDFC Bank','ICICI Bank','Axis Bank','SBI','Kotak Bank'),
-        ELT(1 + MOD(s.seq, 5), 'HDFC0001234','ICIC0004567','UTIB0000890','SBIN0003456','KKBK0007890'),
-        CONCAT(CHAR(65 + MOD(s.seq, 26)), CHAR(65 + MOD(s.seq * 3, 26)), CHAR(65 + MOD(s.seq * 7, 26)), 'P', CHAR(65 + MOD(s.seq * 11, 26)), LPAD(MOD(s.seq, 10000), 4, '0'), CHAR(65 + MOD(s.seq * 13, 26))),
+        4500 + MOD(s.seq * 370, 8500),
+        ELT(1 + MOD(s.seq, 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','Capital One'),
+        CONCAT('US', LPAD(MOD(100000000 + s.seq * 7919, 1000000000), 9, '0')),
+        CONCAT('9', LPAD(MOD(100000000 + s.seq * 7919, 1000000000), 9, '0')),
         2 + MOD(s.seq, 10), IF(MOD(s.seq, 9) = 0, 1, 0), 0
     FROM (
-        SELECT @nims_batch_base + (ones.n + tens.n * 10) + 1 AS seq
+        SELECT @sdl_batch_base + (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS seq
         FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
         CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
+        CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
     ) s;
 
     OPEN cur_users;
@@ -566,7 +746,7 @@ BEGIN
             LEAVE user_loop;
         END IF;
 
-        SET v_email     = LOWER(CONCAT(REPLACE(v_first, ' ', ''), '.', REPLACE(v_last, ' ', ''), '.', v_emp_code, '@gmail.com'));
+        SET v_email     = LOWER(CONCAT(REPLACE(v_first, ' ', ''), '.', REPLACE(v_last, ' ', ''), '@gmail.com'));
         SET v_uuid      = UUID();
         SET v_conf_date = DATE_ADD(v_join_date, INTERVAL 6 MONTH);
         SET v_prob_end  = DATE_SUB(v_conf_date, INTERVAL 1 DAY);
@@ -578,6 +758,13 @@ BEGIN
         -- A. APPLICANT MODULE -> CANDIDATE -> INVITE -> ALL 3 ROUNDS CLEARED (3)
         -- --------------------------------------------------------------------
         SET v_canda_id = (SELECT COALESCE(MAX(canda_id), 900000) + 1 FROM candidate_apply);
+        -- Deterministic, unique temporary credentials and varied schedules make
+        -- each generated record believable while keeping re-runs reproducible.
+        SET v_candidate_pwd = CONCAT(UPPER(LEFT(v_first, 1)), LOWER(LEFT(v_last, 3)), '!', LPAD(MOD(v_canda_id * 7919 + LENGTH(v_first), 10000), 4, '0'), '#', CHAR(65 + MOD(v_canda_id, 26)));
+        SET v_interview_time = ADDTIME('08:30:00', SEC_TO_TIME(MOD(v_canda_id * 37, 510) * 60));
+        SET v_written_time = ADDTIME(v_interview_time, '00:30:00');
+        SET v_practical_time = ADDTIME(v_interview_time, '1:00:00');
+        SET v_hr_time = ADDTIME(v_interview_time, '2:30:00');
         INSERT INTO candidate_apply (
             canda_id, canda_first_name, canda_last_name, canda_email, canda_contact_number,
             canda_gender, canda_apply_for, canda_interview_date, canda_interview_time,
@@ -587,12 +774,12 @@ BEGIN
             canda_is_website, canda_created_date, canda_updated_date, canda_is_delete
         ) VALUES (
             v_canda_id, v_first, v_last, v_email, v_contact,
-            v_gender, v_car_id, DATE_SUB(v_join_date, INTERVAL 20 DAY), '11:00:00',
-            'Vadodara', v_exp, 0,
-            (v_gross * 10), (v_gross * 12), CONCAT('Applying for ', v_desg_name),
+            v_gender, v_car_id, DATE_SUB(v_join_date, INTERVAL (18 + MOD(v_canda_id, 12)) DAY), v_interview_time,
+            ELT(1 + MOD(v_canda_id, 5), 'Washington, DC', 'Arlington, VA', 'Bethesda, MD', 'Alexandria, VA', 'Silver Spring, MD'), v_exp, MOD(v_canda_id, 12),
+            (v_gross * 10), (v_gross * 12), CONCAT('Interested in contributing to athlete and organization outcomes as ', v_desg_name, '.'),
             CONCAT(LOWER(v_first), '_', LOWER(v_last), '_resume.pdf'),
-            30, 'Shortlisted & Hired after clearing all interview rounds', 3, 1,
-            1, CONCAT(DATE_SUB(v_join_date, INTERVAL 25 DAY), ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+            ELT(1 + MOD(v_canda_id, 3), 14, 21, 30), CONCAT('Shortlisted after role-specific screening; references and eligibility verified for ', v_desg_name, '.'), 3, 1,
+            1, CONCAT(DATE_SUB(v_join_date, INTERVAL (24 + MOD(v_canda_id, 8)) DAY), ' ', v_interview_time), CONCAT(DATE_SUB(v_join_date, INTERVAL 4 DAY), ' ', v_hr_time), 0
         );
 
         SET v_cand_id = (SELECT COALESCE(MAX(cand_id), 900000) + 1 FROM candidate);
@@ -604,20 +791,20 @@ BEGIN
             created_by, updated_by, cand_created_date, cand_updated_date, cand_is_delete,
             candidate_score, cand_marital_status, cand_gender, cand_dob, cand_notice_period, cand_address
         ) VALUES (
-            v_cand_id, LOWER(CONCAT(v_first, '_', v_last, '_', v_emp_code)), v_first, v_last, 'CAND_TEMP_PWD',
+            v_cand_id, LOWER(CONCAT(v_first, '_', v_last, '_', v_emp_code)), v_first, v_last, v_candidate_pwd,
             v_car_id, CONCAT(LOWER(v_first), '_', LOWER(v_last), '_resume.pdf'), 'Experienced', v_exp, 0,
             (v_gross * 10), v_email, v_contact, (v_gross * 12),
-            CONCAT(DATE_SUB(v_join_date, INTERVAL 20 DAY), ' 11:00:00'), @admin_id, @admin_id,
-            'Cleared Written, Technical, Practical and HR rounds. Offer accepted.',
-            @admin_id, @admin_id, CONCAT(DATE_SUB(v_join_date, INTERVAL 22 DAY), ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0,
-            88, 'Single', v_gender, v_dob, '30 Days', 'Vadodara, Gujarat'
+            CONCAT(DATE_SUB(v_join_date, INTERVAL (18 + MOD(v_cand_id, 12)) DAY), ' ', v_interview_time), @admin_id, @admin_id,
+            CONCAT('Completed a structured selection process for ', v_desg_name, '; role fit, references and start date confirmed.'),
+            @admin_id, @admin_id, CONCAT(DATE_SUB(v_join_date, INTERVAL (22 + MOD(v_cand_id, 5)) DAY), ' ', v_written_time), CONCAT(DATE_SUB(v_join_date, INTERVAL 4 DAY), ' ', v_hr_time), 0,
+            80 + MOD(v_cand_id, 18), ELT(1 + MOD(v_cand_id, 3), 'Single', 'Married', 'Prefer not to say'), v_gender, v_dob, ELT(1 + MOD(v_cand_id, 3), '2 Weeks', '3 Weeks', '30 Days'), CONCAT(ELT(1 + MOD(v_cand_id, 5), 'Washington, DC', 'Arlington, VA', 'Bethesda, MD', 'Alexandria, VA', 'Silver Spring, MD'), ', USA')
         );
 
         SET v_inv_id = (SELECT COALESCE(MAX(invite_id), 900000) + 1 FROM invite_master);
         INSERT INTO invite_master (invite_id, is_invited, ques_category_id, cand_id, is_attempt)
         VALUES (v_inv_id, 1, @qcat_id, v_cand_id, 1);
 
-        -- Value 3 = Cleared in NIMS candidate_feedback!
+        -- Value 3 = Cleared in SDL candidate_feedback!
         SET v_cfbk_id = (SELECT COALESCE(MAX(cfbk_id), 900000) + 1 FROM candidate_feedback);
         INSERT INTO candidate_feedback (
             cfbk_id, cfbk_basic_skill, cfbk_technical_skill, cfbk_knowledge_deepness,
@@ -629,13 +816,13 @@ BEGIN
             cfbk_is_hr, cfbk_attitude, cfbk_team_lead_ability, cfbk_hr_comment,
             cfbk_is_emp, cfbk_candidate_id, cfbk_created_date, cfbk_is_delete
         ) VALUES (
-            v_cfbk_id, 8, 9, 8, 8, 9, 8, 8,
-            'Round 1 (Technical): Strong core fundamentals & problem solving.', 3,
-            CONCAT(DATE_SUB(v_join_date, INTERVAL 20 DAY), ' 11:30:00'), 3, 1,
-            CONCAT(DATE_SUB(v_join_date, INTERVAL 18 DAY), ' 14:00:00'), 1, 9,
-            '01:15', 'Round 2 (Practical): Clean architecture, all test cases passed.', 3,
-            3, 9, 8, 'Round 3 (HR): Great cultural fit, compensation finalized.',
-            1, v_cand_id, CONCAT(DATE_SUB(v_join_date, INTERVAL 16 DAY), ' 16:00:00'), 0
+            v_cfbk_id, 7 + MOD(v_cand_id, 3), 7 + MOD(v_cand_id * 2, 3), 7 + MOD(v_cand_id * 3, 3), 7 + MOD(v_cand_id * 5, 3), 8 + MOD(v_cand_id, 2), 7 + MOD(v_cand_id * 7, 3), 7 + MOD(v_cand_id * 11, 3),
+            CONCAT('Written round: ', ELT(1 + MOD(v_cand_id, 4), 'demonstrated sound judgment and clear communication.', 'showed strong attention to detail and policy awareness.', 'applied practical knowledge accurately under time limits.', 'presented organized reasoning and relevant experience.'), ' Role: ', v_desg_name, '.'), 3,
+            CONCAT(DATE_SUB(v_join_date, INTERVAL (16 + MOD(v_cand_id, 7)) DAY), ' ', v_written_time), 3, 1,
+            CONCAT(DATE_SUB(v_join_date, INTERVAL (12 + MOD(v_cand_id, 6)) DAY), ' ', v_practical_time), 1, 7 + MOD(v_cand_id * 13, 3),
+            ELT(1 + MOD(v_cand_id, 4), '00:55', '01:10', '01:25', '01:40'), CONCAT('Practical round: ', ELT(1 + MOD(v_cand_id, 4), 'produced a clear, accurate work sample and explained trade-offs.', 'prioritized safety, service quality and timely follow-through.', 'used sound analysis and documented decisions clearly.', 'collaborated effectively and met the assigned scenario requirements.'), ' Task aligned to ', v_desg_name, '.'), 3,
+            3, 7 + MOD(v_cand_id * 17, 3), 7 + MOD(v_cand_id * 19, 3), CONCAT('HR round: ', ELT(1 + MOD(v_cand_id, 4), 'values align with athlete wellbeing and team accountability.', 'compensation, availability and work authorization confirmed.', 'demonstrated a professional, collaborative approach.', 'references support the hiring recommendation.'), ' Offer approved for ', v_desg_name, '.'),
+            1, v_cand_id, CONCAT(DATE_SUB(v_join_date, INTERVAL (8 + MOD(v_cand_id, 4)) DAY), ' ', v_hr_time), 0
         );
 
         -- --------------------------------------------------------------------
@@ -652,13 +839,20 @@ BEGIN
             uacc_username, disp_name, first_name, last_name, contact_no,
             uacc_password, uacc_active, admin_approve, uacc_suspend,
             uacc_fail_login_attempts, uacc_date_added, is_admin, is_verify_profile
-        ) VALUES (
-            v_uacc_id, v_cand_id, v_uuid, v_emp_code, LPAD(v_uacc_id, 5, '0'), v_email,
-            LOWER(CONCAT(REPLACE(v_first, ' ', ''), '.', REPLACE(v_last, ' ', ''), '.', v_emp_code, '.personal@gmail.com')),
+        ) SELECT v_uacc_id, v_cand_id, v_uuid, v_emp_code, LPAD(v_uacc_id, 5, '0'), v_email,
+            LOWER(CONCAT(REPLACE(v_first, ' ', ''), '.', REPLACE(v_last, ' ', ''), '@outlook.com')),
             v_email, CONCAT(v_first, ' ', v_last), v_first, v_last, v_contact,
-            'USE_PASSWORD_RESET_ON_FIRST_LOGIN', IF(v_is_resigned = 1, 0, 1), 1, IF(v_is_resigned = 1, 1, 0),
+            v_candidate_pwd, IF(v_is_resigned = 1, 0, 1), 1, IF(v_is_resigned = 1, 1, 0),
             0, CONCAT(v_join_date, ' 10:00:00'), 0, 1
+        FROM DUAL
+        WHERE NOT EXISTS (
+            SELECT 1 FROM user_accounts WHERE emp_id = v_emp_code OR uacc_email = v_email
         );
+
+        -- Skip this employee if already exists
+        IF ROW_COUNT() = 0 THEN
+            ITERATE user_loop;
+        END IF;
 
         SET v_mgr_uacc_id = COALESCE(
             (SELECT ua.uacc_id FROM user_accounts ua
@@ -698,44 +892,44 @@ BEGIN
             v_resign_date, v_lwd,
             v_gross, v_gross, @sal_class_id,
             UPPER(CONCAT(v_first, ' ', v_last)), v_bank,
-            ELT((MOD(v_uacc_id, 5) + 1), 'Alkapuri', 'Fatehgunj', 'Sayajigunj', 'Manjalpur', 'Gotri'),
-            CONCAT('50100', LPAD(v_uacc_id, 9, '0')), v_ifsc,
-            v_contact, CONCAT('98', LPAD(MOD(v_uacc_id * 17, 100000000), 8, '0')),
+            ELT((MOD(v_uacc_id, 5) + 1), 'Downtown', 'Capitol Hill', 'Dupont Circle', 'Georgetown', 'Navy Yard'),
+            CONCAT('000', LPAD(MOD(v_uacc_id * 7919, 1000000000), 9, '0')), v_ifsc,
+            v_contact, CONCAT('+1-202-555-', LPAD(MOD(v_uacc_id * 17, 10000), 4, '0')),
             v_pan, UPPER(CONCAT(v_first, ' ', v_last)),
-            CONCAT(LPAD(MOD(100000000000 + v_uacc_id * 7919, 1000000000000), 12, '0')),
+            CONCAT('9', LPAD(MOD(v_uacc_id * 7919, 1000000000), 9, '0')),
             UPPER(CONCAT(v_first, ' ', v_last)),
-            CONCAT('GJ/', LPAD(MOD(v_uacc_id * 13, 100000000), 8, '0')),
+            CONCAT('DC-', LPAD(MOD(v_uacc_id * 13, 100000000), 8, '0')),
             UPPER(CONCAT(v_first, ' ', v_last)),
             CONCAT('Z', LPAD(MOD(v_uacc_id * 9973, 10000000), 7, '0')),
             UPPER(CONCAT(v_first, ' ', v_last)),
-            CONCAT('GJ05 ', LPAD(MOD(v_uacc_id * 3331, 100000000), 8, '0')),
+            CONCAT('D', LPAD(MOD(v_uacc_id * 3331, 100000000), 8, '0')),
             UPPER(CONCAT(v_first, ' ', v_last)),
-            CONCAT(LPAD(MOD(100000000000 + v_uacc_id * 3571, 1000000000000), 12, '0')),
-            CONCAT('39', LPAD(MOD(v_uacc_id * 1117, 100000000), 8, '0')),
-            CONCAT(ELT((MOD(v_uacc_id, 6) + 1), 'Ramesh', 'Suresh', 'Mahesh', 'Naresh', 'Dinesh', 'Rajesh'), ' ', v_last),
-            CONCAT('98', LPAD(MOD(v_uacc_id * 19, 100000000), 8, '0')),
-            CONCAT(ELT((MOD(v_uacc_id, 6) + 1), 'Sunita', 'Kavita', 'Meena', 'Lata', 'Anita', 'Geeta'), ' ', v_last),
-            CONCAT('98', LPAD(MOD(v_uacc_id * 23, 100000000), 8, '0')),
-            IF(MOD(v_uacc_id, 4) = 0, CONCAT(ELT((MOD(v_uacc_id, 4) + 1), 'Priya', 'Neha', 'Pooja', 'Anjali'), ' ', v_last), NULL),
+            CONCAT('9', LPAD(MOD(v_uacc_id * 3571, 1000000000), 9, '0')),
+            CONCAT('US-', LPAD(MOD(v_uacc_id * 1117, 100000000), 8, '0')),
+            CONCAT(ELT((MOD(v_uacc_id, 6) + 1), 'Robert', 'William', 'John', 'Thomas', 'Charles', 'George'), ' ', v_last),
+            CONCAT('+1-202-555-', LPAD(MOD(v_uacc_id * 19, 10000), 4, '0')),
+            CONCAT(ELT((MOD(v_uacc_id, 6) + 1), 'Patricia', 'Linda', 'Barbara', 'Susan', 'Karen', 'Nancy'), ' ', v_last),
+            CONCAT('+1-202-555-', LPAD(MOD(v_uacc_id * 23, 10000), 4, '0')),
+            IF(MOD(v_uacc_id, 4) = 0, CONCAT(ELT((MOD(v_uacc_id, 4) + 1), 'Taylor', 'Jordan', 'Casey', 'Riley'), ' ', v_last), NULL),
             IF(MOD(v_uacc_id, 4) = 0, DATE_ADD(v_dob, INTERVAL 2 YEAR), NULL),
             IF(MOD(v_uacc_id, 4) = 0, DATE_ADD(v_dob, INTERVAL 26 YEAR), NULL),
-            CONCAT(10 + MOD(v_uacc_id, 80), ', ', ELT((MOD(v_uacc_id, 5) + 1), 'Park Street', 'Station Road', 'Ring Road', 'Society Lane', 'Lake View'), ', Vadodara, Gujarat - 3900', LPAD(MOD(v_uacc_id, 20) + 1, 2, '0')),
-            CONCAT('Flat ', 100 + MOD(v_uacc_id, 50), ', ', ELT((MOD(v_uacc_id, 5) + 1), 'Alkapuri', 'Fatehgunj', 'Sayajigunj', 'Manjalpur', 'Gotri'), ', Vadodara - 3900', LPAD(MOD(v_uacc_id, 20) + 1, 2, '0')),
+            CONCAT(10 + MOD(v_uacc_id, 80), ' ', ELT((MOD(v_uacc_id, 5) + 1), 'Pennsylvania Ave NW', 'Wisconsin Ave NW', 'Connecticut Ave NW', 'Massachusetts Ave NW', 'New York Ave NE'), ', Washington, DC 20', LPAD(MOD(v_uacc_id, 20) + 1, 3, '0')),
+            CONCAT('Apt ', 100 + MOD(v_uacc_id, 50), ', ', ELT((MOD(v_uacc_id, 5) + 1), 'Capitol Hill', 'Georgetown', 'Dupont Circle', 'Navy Yard', 'Foggy Bottom'), ', Washington, DC 20', LPAD(MOD(v_uacc_id, 20) + 1, 3, '0')),
             v_desg_id, v_dept_id, v_mgr_uacc_id,
             v_dob, v_gender,
             DATE_SUB(v_join_date, INTERVAL 15 DAY), 1, DATE_ADD(v_join_date, INTERVAL 2 DAY),
-            'Aadhaar card, PAN card, Degree certificate, Previous employer relieving letter',
+            'Social Security card, government photo ID, degree certificate, previous-employer documentation',
             1, CONCAT(v_join_date, ' 10:00:00')
         );
 
         -- Role / group: HR, Team Lead, Manager, or Employee
-        IF v_dept_name = 'HR and Administration' THEN
+        IF v_dept_name = 'People & Culture' THEN
             SET v_grp_id    = @hr_group_id;
             SET v_role_uuid = @hr_role_uuid;
-        ELSEIF v_desg_name IN ('Technical Lead', 'QA Lead') THEN
+        ELSEIF v_desg_name IN ('Head Coach', 'General Manager', 'Operations Manager', 'Sports Doctor', 'Finance Manager') THEN
             SET v_grp_id    = @mgr_group_id;
             SET v_role_uuid = @lead_role_uuid;
-        ELSEIF v_is_mgr = 1 OR v_desg_name IN ('Project Manager', 'HR Manager') THEN
+        ELSEIF v_is_mgr = 1 OR v_desg_name IN ('CEO / Managing Director', 'HR Manager') THEN
             SET v_grp_id    = @mgr_group_id;
             SET v_role_uuid = @mgr_role_uuid;
         ELSE
@@ -755,9 +949,6 @@ BEGIN
         INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
         SELECT sm.id, v_uacc_id, v_exp, '4', 'Verified during technical assessment', 1, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), NOW(), 0
         FROM skill_masters sm WHERE sm.dep_id = v_dept_id AND sm.is_delete = 0 LIMIT 2;
-
-        /* Optional employee lifecycle, leave, and payroll modules are disabled
-           for the initial employee-only import.
 
         -- Resignation + Snowflake handover
         IF v_is_resigned = 1 THEN
@@ -812,7 +1003,7 @@ BEGIN
         END WHILE;
 
         -- --------------------------------------------------------------------
-        -- D. SALARY, APPRAISALS, 5 YEARS OF PAYSLIPS & MONTHLY TDS
+        -- D. SALARY, APPRAISALS, 5 YEARS OF PAYSLIP DATA & MONTHLY TDS
         -- --------------------------------------------------------------------
         SET v_prev_gross = v_gross;
         SET v_appr_year  = YEAR(v_join_date) + 1;
@@ -869,7 +1060,12 @@ BEGIN
             SET v_year_str    = DATE_FORMAT(v_loop_date, '%Y');
             SET v_month_title = DATE_FORMAT(v_loop_date, '%M-%Y');
 
-            SET v_years_completed = GREATEST(0, TIMESTAMPDIFF(YEAR, v_join_date, v_loop_date));
+            -- Appraisals take effect each April, matching the appraisal rows
+            -- inserted above.  Do not use the employee's joining anniversary
+            -- here or the payslip amount would disagree with the salary history.
+            SET v_years_completed = GREATEST(0,
+                YEAR(v_loop_date) - YEAR(v_join_date) - IF(MONTH(v_loop_date) < 4, 1, 0)
+            );
             SET v_cur_gross = ROUND(v_gross * POW(1.10, v_years_completed));
             SET v_basic = ROUND(v_cur_gross * 0.50);
             SET v_hra   = ROUND(v_cur_gross * 0.20);
@@ -881,6 +1077,16 @@ BEGIN
             SET v_pt    = 200;
             SET v_tds   = IF(v_cur_gross > 65000, ROUND((v_cur_gross - 60000) * 0.10, 2), 0.00);
             SET v_net   = v_cur_gross - (v_pf + v_pt + v_tds);
+            -- Payslips display financial-year-to-date totals (April to the
+            -- selected month).  An employee who joined during that financial
+            -- year only accrues totals from the joining month onward.
+            SET v_ytd_months = PERIOD_DIFF(
+                EXTRACT(YEAR_MONTH FROM v_loop_date),
+                EXTRACT(YEAR_MONTH FROM GREATEST(
+                    v_join_date,
+                    MAKEDATE(YEAR(v_loop_date) - IF(MONTH(v_loop_date) < 4, 1, 0), 91)
+                ))
+            ) + 1;
 
             SET v_salm_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM salary_master);
             INSERT INTO salary_master (
@@ -917,10 +1123,10 @@ BEGIN
                 '0', v_pt, v_pf,
                 v_pf, '0', '0',
                 v_tds, (v_pf + v_pt + v_tds), v_net,
-                v_net, v_cur_gross, v_cur_gross,
-                v_net, v_basic, v_hra, v_lta,
-                v_conv, v_med, v_spec,
-                v_pt, v_pf, v_tds,
+                v_net, (v_basic + v_hra + v_lta + v_conv + v_med + v_spec), v_cur_gross,
+                (v_net * v_ytd_months), (v_basic * v_ytd_months), (v_hra * v_ytd_months), (v_lta * v_ytd_months),
+                (v_conv * v_ytd_months), (v_med * v_ytd_months), (v_spec * v_ytd_months),
+                (v_pt * v_ytd_months), (v_pf * v_ytd_months), (v_tds * v_ytd_months),
                 CONCAT(LAST_DAY(v_loop_date), ' 11:30:00'), 1,
                 CONCAT(LPAD(MOD(100000000000 + v_uacc_id * 3571, 1000000000000), 12, '0')),
                 ((v_cur_gross + v_pf) * 12),
@@ -942,7 +1148,6 @@ BEGIN
 
             SET v_loop_date = DATE_ADD(v_loop_date, INTERVAL 1 MONTH);
         END WHILE;
-        */
     END LOOP;
     CLOSE cur_users;
 
@@ -962,7 +1167,7 @@ BEGIN
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
              (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
     ) m
-    WHERE m.dt <= @nims_data_end
+    WHERE m.dt <= @sdl_data_end
       AND NOT EXISTS (SELECT 1 FROM monthly_working_days mwd WHERE mwd.month_id = MONTH(m.dt) AND mwd.year_id = YEAR(m.dt) AND mwd.is_delete = 0);
 
     SET @uvwd_seq = (SELECT COALESCE(MAX(id), 900000) FROM user_vise_working_days);
@@ -975,7 +1180,7 @@ BEGIN
         SELECT DATE_ADD('2021-12-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
              (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
-    ) m ON m.dt >= DATE_FORMAT(t.join_date, '%Y-%m-01') AND m.dt <= @nims_data_end
+    ) m ON m.dt >= DATE_FORMAT(t.join_date, '%Y-%m-01') AND m.dt <= @sdl_data_end
     WHERE NOT EXISTS (
         SELECT 1 FROM user_vise_working_days uv WHERE uv.uacc_id = ua.uacc_id AND uv.month = MONTH(m.dt) AND uv.year = YEAR(m.dt)
     );
@@ -1004,7 +1209,7 @@ BEGIN
              (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
              (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t3,
              (SELECT 0 i UNION SELECT 1) t4
-    ) d ON d.dt >= GREATEST(t.join_date, '2021-01-01') AND d.dt <= @nims_data_end
+    ) d ON d.dt >= GREATEST(t.join_date, '2021-01-01') AND d.dt <= @sdl_data_end
     JOIN (
         SELECT
             ua2.uacc_id AS uid,
@@ -1019,7 +1224,7 @@ BEGIN
                  (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t3,
                  (SELECT 0 i UNION SELECT 1) t4
         ) d2
-        WHERE ua2.emp_id LIKE 'NIMS-%'
+        WHERE ua2.emp_id LIKE 'SDL-%'
           AND DAYOFWEEK(d2.dt) NOT IN (1, 7)
     ) t_calc ON t_calc.uid = ua.uacc_id AND t_calc.ddt = d.dt
     WHERE DAYOFWEEK(d.dt) NOT IN (1, 7)
@@ -1119,12 +1324,12 @@ BEGIN
     JOIN user_accounts ua ON ua.uacc_id = io.uacc_id
     JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci
     JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci)
-    WHERE io.date <= @nims_data_end;
+    WHERE io.date <= @sdl_data_end;
 
     SET @ta_seq = (SELECT COALESCE(MAX(id), 900000) FROM timesheet_acknowledgements);
     INSERT INTO timesheet_acknowledgements (id, user_uuid, acknowledge_until_date, created_by, updated_by, created_date, updated_date, is_delete)
     SELECT
-        (@ta_seq := @ta_seq + 1), ua.uuid, LAST_DAY(DATE_SUB(@nims_data_end, INTERVAL 1 MONTH)),
+        (@ta_seq := @ta_seq + 1), ua.uuid, LAST_DAY(DATE_SUB(@sdl_data_end, INTERVAL 1 MONTH)),
         ua.uuid, ua.uuid, NOW(), NOW(), 0
     FROM user_accounts ua
     JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
@@ -1133,7 +1338,7 @@ BEGIN
     -- H. KRAs & USER KRA RATINGS
     -- ------------------------------------------------------------------------
     INSERT INTO user_kra (uacc_id, fk_kra_sheet_id, till_user_date, till_manager_date, month_year, status, created_date, updated_date, is_delete)
-    SELECT ua.uacc_id, km.kra_sheet_id, @nims_data_end, @nims_data_end, DATE_FORMAT(@nims_data_end, '%Y-%m-01'), 1, CONCAT(@nims_data_end, ' 12:00:00'), CONCAT(@nims_data_end, ' 12:00:00'), 0
+    SELECT ua.uacc_id, km.kra_sheet_id, @sdl_data_end, @sdl_data_end, DATE_FORMAT(@sdl_data_end, '%Y-%m-01'), 1, CONCAT(@sdl_data_end, ' 12:00:00'), CONCAT(@sdl_data_end, ' 12:00:00'), 0
     FROM user_accounts ua
     JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
     JOIN kra_master km ON km.desg_id = uae.uacc_ext_designation AND km.is_delete = 0
@@ -1154,7 +1359,7 @@ BEGIN
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
              (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
     ) m
-    WHERE m.dt <= @nims_data_end
+    WHERE m.dt <= @sdl_data_end
       AND NOT EXISTS (SELECT 1 FROM cost_settings cs WHERE cs.date = m.dt AND cs.is_delete = 0);
 
     SET @am_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_manage_masters);
@@ -1164,7 +1369,7 @@ BEGIN
     INSERT INTO assets_manage_masters (id, ass_main_master_id, ven_id, unique_code, cat_unique_id, purchase_date, warranty_date, description, is_occupied, status, created_by, updated_by, created_date, updated_date, is_delete)
     SELECT
         (@am_seq := @am_seq + 1), @ass_main_id, @ven_id,
-        CONCAT('LP/NIMS/', t.emp_code), 1, t.join_date, DATE_ADD(t.join_date, INTERVAL 3 YEAR),
+        CONCAT('LP/SDL/', t.emp_code), 1, t.join_date, DATE_ADD(t.join_date, INTERVAL 3 YEAR),
         CONCAT('Workstation laptop issued to ', t.first_name, ' ', t.last_name),
         IF(t.is_resigned = 1, 0, 1), 1, @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), NOW(), 0
     FROM tmp_hrms_users t;
@@ -1177,7 +1382,7 @@ BEGIN
         IF(t.is_resigned = 1, 0, 1), @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), NOW(), 0, t.is_resigned
     FROM tmp_hrms_users t
     JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
-    JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('LP/NIMS/', t.emp_code);
+    JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('LP/SDL/', t.emp_code);
 
     -- ------------------------------------------------------------------------
     -- J. EXTRA APPLICANTS (ALL ROUND CLEAR TAB + WEB APPLICANT PIPELINE)
@@ -1191,11 +1396,11 @@ BEGIN
         canda_is_website, canda_created_date, canda_updated_date, canda_is_delete
     )
     SELECT
-        a.first_name, a.last_name, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @nims_batch_base, '.applicant@gmail.com')),
-        a.contact_no, a.gender, uc.car_id, DATE_SUB(@nims_data_end, INTERVAL 10 DAY), '11:30:00',
+        a.first_name, a.last_name, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
+        a.contact_no, a.gender, uc.car_id, DATE_SUB(@sdl_data_end, INTERVAL 10 DAY), '11:30:00',
         a.location, a.exp_years, 0, a.current_ctc, a.expected_ctc,
         CONCAT('Applying for ', a.desg_name), CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'),
-        30, a.comments, a.canda_status, a.all_rounds_clear, 1, DATE_SUB(@nims_data_end, INTERVAL 15 DAY), CONCAT(@nims_data_end, ' 12:00:00'), 0
+        30, a.comments, a.canda_status, a.all_rounds_clear, 1, DATE_SUB(@sdl_data_end, INTERVAL 15 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0
     FROM tmp_hrms_extra_applicants a
     JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = a.desg_name AND uc.is_delete = 0;
 
@@ -1209,11 +1414,12 @@ BEGIN
         candidate_score, cand_marital_status, cand_gender, cand_notice_period, cand_address
     )
     SELECT
-        LOWER(CONCAT(a.first_name, '_', a.last_name)), a.first_name, a.last_name, 'CAND_TEMP_PWD',
+        LOWER(CONCAT(a.first_name, '_', a.last_name)), a.first_name, a.last_name,
+        CONCAT(UPPER(LEFT(a.first_name, 1)), LOWER(LEFT(a.last_name, 3)), '!', RIGHT(REPLACE(REPLACE(a.contact_no, '-', ''), '+', ''), 4), '#A'),
         uc.car_id, CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'), 'Experienced', a.exp_years, 0,
-        a.current_ctc, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @nims_batch_base, '.applicant@gmail.com')),
-        a.contact_no, a.expected_ctc, DATE_SUB(@nims_data_end, INTERVAL 7 DAY), @admin_id, @admin_id,
-        a.comments, @admin_id, @admin_id, DATE_SUB(@nims_data_end, INTERVAL 12 DAY), CONCAT(@nims_data_end, ' 12:00:00'), 0,
+        a.current_ctc, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
+        a.contact_no, a.expected_ctc, DATE_SUB(@sdl_data_end, INTERVAL 7 DAY), @admin_id, @admin_id,
+        a.comments, @admin_id, @admin_id, DATE_SUB(@sdl_data_end, INTERVAL 12 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0,
         90, 'Single', a.gender, '30 Days', a.location
     FROM tmp_hrms_extra_applicants a
     JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = a.desg_name AND uc.is_delete = 0
@@ -1238,11 +1444,11 @@ BEGIN
     SELECT
         9, 9, 8, 9, 9, 8, 9,
         'All rounds cleared successfully.', 3,
-        DATE_SUB(@nims_data_end, INTERVAL 6 DAY), 3, 1,
-        DATE_SUB(@nims_data_end, INTERVAL 5 DAY), 1, 9, '01:00',
+        DATE_SUB(@sdl_data_end, INTERVAL 6 DAY), 3, 1,
+        DATE_SUB(@sdl_data_end, INTERVAL 5 DAY), 1, 9, '01:00',
         'Practical task completed cleanly.', 3,
         3, 9, 8, 'HR approved, ready for onboarding.',
-        1, c.cand_id, DATE_SUB(@nims_data_end, INTERVAL 4 DAY), 0
+        1, c.cand_id, DATE_SUB(@sdl_data_end, INTERVAL 4 DAY), 0
     FROM candidate c
     WHERE c.cand_email LIKE '%.applicant@gmail.com'
       AND NOT EXISTS (SELECT 1 FROM candidate_feedback cf WHERE cf.cfbk_candidate_id = c.cand_id);
@@ -1252,37 +1458,40 @@ BEGIN
     SELECT COUNT(*) INTO v_created_count
     FROM tmp_hrms_users t
     JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci;
-    IF v_created_count <> 100 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'NIMS loader validation failed: expected exactly 100 employees';
+    IF v_created_count <> 1000 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SDL loader validation failed: expected exactly 1000 employees';
     END IF;
-    DO RELEASE_LOCK('nims_hrms_data_loader');
+    DO RELEASE_LOCK('sdl_hrms_data_loader');
 
 END$$
 DELIMITER ;
 
-CALL sp_load_nims_hrms_data();
-DROP PROCEDURE IF EXISTS sp_load_nims_hrms_data;
+CALL sp_load_sdl_hrms_data();
+DROP PROCEDURE IF EXISTS sp_load_sdl_hrms_data;
 
 COMMIT;
 
 -- ============================================================================
 -- APPLY / VERIFY (local / demo only)
 -- ============================================================================
---   php tools/load_nims_hrms_data.php
+--   php tools/load_sdl_hrms_data.php
 --
 -- Spot-checks:
---   SELECT emp_id, uacc_email FROM user_accounts WHERE emp_id LIKE 'NIMS-%' LIMIT 5;
+--   SELECT emp_id, uacc_email FROM user_accounts WHERE emp_id LIKE 'SDL-%' LIMIT 5;
 --   SELECT uacc_ext_mother_name, uacc_ext_adhaar_card, uacc_ext_add1, uacc_ext_uan_number
 --     FROM user_accounts_extrainfo e JOIN user_accounts ua ON ua.uacc_id=e.uacc_id
---    WHERE ua.emp_id='NIMS-0001';
+--    WHERE ua.emp_id='SDL-0001';
 --   SELECT nr.role_name, COUNT(*) c FROM new_role_users nru
 --     JOIN new_roles nr ON nr.uuid=nru.role_uuid
 --     JOIN user_accounts ua ON ua.uuid=nru.user_uuid
---    WHERE CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE 'NIMS-%' GROUP BY nr.role_name;
---   SELECT COUNT(*) payslips FROM salary_master WHERE salm_employee_code LIKE 'NIMS-%';
+--    WHERE CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE 'SDL-%' GROUP BY nr.role_name;
+--   SELECT COUNT(*) payslips FROM salary_master WHERE salm_employee_code LIKE 'SDL-%';
 --
--- Payslip View: local demo needs PDF stubs AND NULL AWS keys:
+-- Generate the PDFs in Salary Management after importing.  The standard
+-- templates/salary_tpl.php template reads the salary_master row for each
+-- employee and has no sample/illustrative wording.
+-- For local storage, leave AWS keys NULL:
 --   UPDATE salary_master SET salm_aws_folder=NULL, salm_aws_sal_slip=NULL
---    WHERE salm_employee_code LIKE 'NIMS-%';
---   php tools/generate_payslip_stubs.php
+--    WHERE salm_employee_code LIKE 'SDL-%';
+-- Then use Salary Management -> Generate Salary Slip for the required month.
 -- ============================================================================

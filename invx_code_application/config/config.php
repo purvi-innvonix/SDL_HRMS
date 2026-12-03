@@ -529,6 +529,7 @@ $config["default_group_id"] = 3;
 //$config['profile_picture_path'] = 'assets/upload/profile_picture/';
 //$config['profile_thumb_path'] = 'assets/upload/profile_picture/thumb/';
 $config['user_documents_path'] = 'files/salary/';
+$config['salary_template'] = 'salary_tpl_us';
 $config['netbalance_pdf_path'] = 'files/netbalance_pdf/';
 //$config['netbalance_csv_path'] = 'files/netbalance_csv/';
 $config['user_letters_path'] = 'files/letters/';
@@ -541,7 +542,7 @@ $config['candidate_form_path'] = 'files/candidate_form/';
 $config['employee_form_pdf_path'] = 'files/employee_form/';
 $config['excel_payment_sheet_path'] = 'Payment/';
 
-$config['site_title'] = "Innvonix Technologies";
+$config['site_title'] = "Sports Data Labs";
 $config['email']["email_template_directory"] = 'email/';
 //$config['email']['site_title'] = "Innvonix Technologies";
 //$config['email']['reply_email'] = "support@nims.com";

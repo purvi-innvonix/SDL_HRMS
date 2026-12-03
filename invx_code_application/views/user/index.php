@@ -478,170 +478,8 @@ if (isset($user_suspend_get) && !empty($user_suspend_get)) {
                         </tr>
                     </thead>
                     <tbody>
-                        <?php
-
-                        $all_user_detail = $this->auth->get_all_user_detail($user_status_get, $user_suspend_get);
-
-                        if (isset($all_user_detail) && !empty($all_user_detail) && count($all_user_detail) > 0) {
-                            $num = 1;
-                            foreach ($all_user_detail as $key => $value) {
-                                $value_user_accounts = $value["user_accounts"];
-                                $value_uacc_group = $value["uacc_group"];
-                                $user_group_str = NULL;
-                                $id = $value_user_accounts["uacc_id"];
-                                $title = implode(' ', [$value_user_accounts["first_name"], $value_user_accounts["last_name"]]);
-                                if (isset($value_uacc_group) && !empty($value_uacc_group) && count($value_uacc_group) > 0) {
-                                    foreach ($value_uacc_group as $group_key => $group_value) {
-                                        $user_group_str .= "<label class='label label-primary margin-tb-0 margin-lr-2'>" . $group_value["ugrp_name"] . "</label>";
-                                    }
-                                }
-
-                                $edit_str = NULL;
-                                $delete_str = NULL;
-                                $temp_put_link = "javascript:;";
-                                $active_str = NULL;
-                                $suspend_str = NULL;
-
-                                if ($this->auth->is_privileged($this->config->item("key_user_management_"), $this->load->get_var("can_update"))) {
-                                    $temp_put_link = $put_link . $id . "/emp_edit";
-                                    $edit_str = "<li><a title='Edit' data-popup='tooltip' class='' href='" . $temp_put_link . "'><i class='icon-pencil7 theme-color font-lg'></i></a></li>";
-                                }
-
-                                if ($is_admin || $status_edit) {
-                                    if ($value_user_accounts["uacc_suspend"] || is_null($value_user_accounts["uacc_suspend"])) {
-                                        $suspend_str = "<li><input type='checkbox'  class='switch user_unblock' data-on-text='Unblock'  data-off-text='Block' id='user_unblock_" . $id . "' data-on-color='success' data-off-color='default'></li>";
-                                    } else {
-                                        $suspend_str = "<li><input type='checkbox'  class='switch user_block' data-on-text='Unblock'  data-off-text='Block' id='user_block_" . $id . "' data-on-color='success' data-off-color='default' checked='checked'></li>";
-                                    }
-
-                                    if ($value_user_accounts["uacc_active"]) {
-                                        $active_str = "<li class='user_status_checkbox'><input type='checkbox'  class='switch user_inactive' data-on-text='Active'  data-off-text='Inactive' id='user_inactive_" . $id . "' data-on-color='success' data-off-color='default' checked='checked'></li>";
-                                    } else {
-                                        $active_str = "<li class='user_status_checkbox'><input type='checkbox'  class='switch user_active' data-on-text='Active'  data-off-text='Inactive' id='user_active_" . $id . "' data-on-color='success' data-off-color='default'></li>";
-                                    }
-                                } else if($status_view) {
-                                     // Show readonly status or text
-                                     if ($value_user_accounts["uacc_suspend"] || is_null($value_user_accounts["uacc_suspend"])) {
-                                        $suspend_str = "<li><span class='label label-default' style='min-width: 60px;display: inline-block;'>Block</span></li>";
-                                     } else {
-                                        $suspend_str = "<li><span class='label label-success' style='min-width: 60px;display: inline-block;'>Unblock</span></li>";
-                                     }
-
-                                     if ($value_user_accounts["uacc_active"]) {
-                                        $active_str = "<li><span class='label label-success' style='min-width: 60px;display: inline-block;'>Active</span></li>";
-                                     } else {
-                                        $active_str = "<li><span class='label label-default' style='min-width: 60px;display: inline-block;'>Inactive</span></li>";
-                                     }
-                                }
-
-                                if ($this->auth->is_privileged($this->config->item("key_user_management_"), $this->load->get_var("can_delete"))) {
-                                    $delete_str = "<li><a href='' data-toggle='modal' data-target='#priv_delete_modal' title='Delete' data-popup='tooltip' class='list_delete_btn text-danger' ><i class='icon-bin font-lg'></i></a></li>";
-                                }
-
-                               
-                                $app_settings_9 = $this->config->item("app_settings_9");
-                                foreach ($app_settings_9 as $key => $value) {
-                                    if($value['key'] == $value_user_accounts["uacc_ext_join_status"]){
-                                        $getEmpStatus = $value['value'];
-                                    }
-                                }
-                                //get reporting manager id instead of name 
-                                // $reporterId = $value['user_accounts']['uacc_ext_report_to_uacc_fk'];
-                                $reporterId = $value_user_accounts['uacc_ext_report_to_uacc_fk'];
-                                $getReporterName = get_user_active_list($reporterId, true);
-                                if($getReporterName){
-                                    $reporting_name = implode(' ', [$getReporterName[0]["first_name"], $getReporterName[0]["last_name"]]);
-                                }
-                                
-                                //get salary class id instead of salary_class_name
-                                $salary_classId =$value_user_accounts["uacc_ext_salary_classes"];
-                                $getSalaryName = get_salary_class_detail($salary_classId , true);
-                                if($getSalaryName){
-                                    $salary_class =  $getSalaryName["scls_title"];
-                                }
-
-
-                                // Set date between current date to joining date
-                                $joining_date = $value_user_accounts["uacc_ext_join_date"];
-                                $current_date = date("jS F Y");
-                                $ts1 = strtotime($joining_date);
-                                $ts2 = strtotime($current_date);
-
-                                $year1 = date('Y', $ts1);
-                                $year2 = date('Y', $ts2);
-
-                                $month1 = date('m', $ts1);
-                                $month2 = date('m', $ts2);
-
-                                $date_diff = abs(strtotime($joining_date) - strtotime($current_date));
-                                $years = floor($date_diff / (365 * 60 * 60 * 24));
-                                $months = floor(($date_diff - $years * 365 * 60 * 60 * 24) / (30 * 60 * 60 * 24));
-                                $date_difference = $years . ".$months";
-
-                                // Set AnniversaryDate if exist print date otherwise print N/A.
-                                $AnniversaryDate = $value_user_accounts["uacc_anniversary_dt"];
-                                if ($AnniversaryDate) {
-                                    $Anniversary = date('d F, Y', strtotime($AnniversaryDate));
-                                } else {
-                                    $Anniversary = "NA";
-                                }
-                                //birthdate
-                                $BirthDate = $value_user_accounts["uacc_dob"];
-                                if ($BirthDate) {
-                                    $birthdate = date('d F, Y', strtotime($BirthDate));
-                                }
-
-                                //set designation date if exist print date otherwise print joining date.
-                                $uacc_ext_designation_list = $value_user_accounts['uacc_ext_designation_list'];
-                                $dignDecodeList = json_decode($uacc_ext_designation_list, true);
-                                if (!empty($dignDecodeList)) {
-                                    $get_desig_date = $dignDecodeList[0]['desig_date'];
-                                } else {
-                                    $get_desig_date = $joining_date;
-                                }
-
-                                $CurrenDate = date('Y-m-d');
-                                $month = date("d F, Y", strtotime($get_desig_date));
-                                $month_1 = new DateTime($get_desig_date);
-                                $month_2 = new DateTime($CurrenDate);
-                                $interval = $month_1->diff($month_2);
-                                $diff_in_months = $interval->y * 12 + $interval->m;
-
-                                $employeeInfo = "<table>
-        <tr><td><b> User name <b></td><td>: " . ucwords($title) . "</td></tr>
-        <tr><td><b> Reporting Manager </b></td><td>: " . $reporting_name . "</td></tr>
-        <tr><td><b> Employee Status </b></td><td>: " . $getEmpStatus . "</td></tr>
-        <tr><td><b> Department Name </b></td><td>: " . $value_user_accounts["dept_name"] . "</td></tr>
-        <tr><td><b> Current Experience </b></td><td>: " . $value_user_accounts["current_experience"] . " Years" . "</td></tr>
-        <tr><td><b> Experience in Org. </b></td><td>: " . $date_difference . " Years" . "</td></tr>
-        <tr><td><b> Last Designation Upgrade </b></td><td>: " . $month . "<b> / </b>" . $diff_in_months . " Months" . "</td></tr></tr>
-        <tr><td><b> Salary Class </b></td><td>: " . $salary_class . "</td></tr>
-        <tr><td><b> HRM Card Id </b></td><td>: " . $value_user_accounts["hrm_card_id"] . "</td></tr>
-        <tr><td><b> BirthDate / Marriage Anniversary Date </b></td><td>: " . $birthdate . " <b> / </b> " . $Anniversary . " </td></tr>
-        </table>";
-
-                                echo '<tr class="emp_user_tr_cls" data-id="' . $id . '" data-link="' . $temp_put_link . '" >';
-                                echo "<td><a  data-id='" . $id . "' class='custom-arrow-link' href='javascript:void(0)'><i class='custom-arrow-report icon-arrow-right22'></i></a>" . $num . "</td>";
-                                //echo "<td>" . $value_user_accounts["uacc_email"] . "</a></td>";
-                                echo "<td><a href='" . $temp_put_link . "'>" . $value_user_accounts["uacc_email"] . "</a></td>";
-                                // echo "<td>" . ucwords($title) . "</td>";
-                        
-                                echo "<td>" . '<span data-popup="popover" title="<b>User Detail</b>" data-html="true" data-trigger="hover" data-placement="right"  data-content=" ' . $employeeInfo . ' ">' . ucwords($title) . "<span></td>";
-                                // echo "<td><a data-popup='tooltip' class='copy-text ctext uuid' data-type='UUID' data-original-title='Copy UUID'>" . $value_user_accounts['uuid'] . "</a> </td>";
-                                /*echo "<td>" . $value_user_accounts['dept_name'] . "</td>";*/
-                                echo "<td>" . $value_user_accounts['desg_name'] . "</td>";
-                                echo "<td>" . $user_group_str . "</td>";
-
-                                echo "<td class='emp_join_date_display' data-order='" . strtotime($value_user_accounts["uacc_ext_join_date"]) . "'>" . date("M j,Y", strtotime($value_user_accounts["uacc_ext_join_date"])) . "</td>";
-                                //echo "<td  class='text-center'><ul class='icons-list'>" . $suspend_str . "</ul></td>";
-                                //echo "<td  class='text-center'><ul class='icons-list'>" . $active_str . "</ul></td>";
-                                echo "<td class='text-left'><ul class='icons-list list_lcons_emp_list'>" . $active_str . $suspend_str . $edit_str . $delete_str . "</ul></td>";
-                                echo '</tr>';
-                                $num++;
-                            }
-                        }
-                        ?>
-    </tbody>
+                        <!-- Rows are loaded via server-side DataTables (ajax_user_list). -->
+                    </tbody>
 </table>
 </div>
 
@@ -720,35 +558,27 @@ if (isset($user_suspend_get) && !empty($user_suspend_get)) {
         $(".switch").bootstrapSwitch();
 
         var all_user_list = $('#all_user_list').DataTable({
-            dom: '<"datatable-header"flB><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
-            buttons: [
-            // {
-            //     extend: 'excelHtml5',
-            //     bom:true,
-            //     title: 'Employees List',
-            //     text: '<i class="fa fa-file-excel-o"></i>',
-            //     titleAttr: 'Excel',
-            //     exportOptions: {
-            //         columns: [0,1,2,3,4,5],
-            //     },
-                
-            // },
-            
-            // {
-            //     extend: 'pdfHtml5',
-            //     bom:true,
-            //     title: 'Employees List',
-            //     text: '<i class="fa fa-file-pdf-o"></i>',
-            //     titleAttr: 'PDF',
-            //     exportOptions: {
-            //         columns: [0,1,2,3,4,5],
-            //     },
-            // }
-        ],
-            keys: true,
+            "processing": true,
+            "serverSide": true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
+            dom: '<"datatable-header"fl><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
             "order": [[2, "asc"]],
-            'iDisplayLength': 50,
-            columnDefs: [{orderable: false, targets: [0,4,6]},{visible : true, targets : [5]}],
+            "columnDefs": [{orderable: false, targets: [0, 4, 6]}],
+            "ajax": {
+                "url": "<?php echo $cnt["url"]; ?>ajax_user_list",
+                "type": "POST",
+                "data": {
+                    "user_status": "<?php echo isset($user_status_get) ? 'inactive' : ''; ?>",
+                    "user_suspend": "<?php echo isset($user_suspend_get) ? 'block' : ''; ?>"
+                }
+            },
+            "createdRow": function (row, data, dataIndex) {
+                var rowId = $(row).find("td:eq(0) a").attr("data-id");
+                if (rowId) {
+                    $(row).attr("data-id", rowId);
+                }
+            }
         });
 
         //Add serial no. to Data table

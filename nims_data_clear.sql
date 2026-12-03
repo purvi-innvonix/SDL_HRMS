@@ -1,0 +1,214 @@
+-- ============================================================================
+-- NIMS DATA CLEAR SCRIPT
+-- ============================================================================
+-- Purpose: Clear all user data except admin accounts and related content
+-- Safety: Preserves admin users (is_admin = 1) and their roles/privileges
+-- ============================================================================
+
+SET NAMES utf8mb4;
+
+-- Disable foreign key checks temporarily
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- ============================================================================
+-- 1. DELETE NON-ADMIN USER ACCOUNTS AND RELATED DATA
+-- ============================================================================
+
+-- Delete from user_accounts_extrainfo for non-admin users
+DELETE FROM user_accounts_extrainfo
+WHERE uacc_id IN (
+    SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+);
+
+-- Delete from user_accounts for non-admin users
+DELETE FROM user_accounts WHERE is_admin = 0;
+
+-- ============================================================================
+-- 2. DELETE EMPLOYEE-RELATED DATA (except admin)
+-- ============================================================================
+
+-- Delete salary master records (non-admin)
+DELETE FROM salary_master
+WHERE uacc_id IN (
+    SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+);
+
+-- Delete attendance records (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM attendance
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- Delete leave records (non-admin)
+DELETE FROM leave_master
+WHERE leav_uacc_id IN (
+    SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+);
+
+-- Delete timesheet records (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM timesheet
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 3. DELETE PROJECT/TASK DATA (non-admin)
+-- ============================================================================
+
+-- Delete task assignments (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM task_assignments
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- Delete projects created by non-admin users - TABLE MAY NOT EXIST
+-- DELETE FROM projects
+-- WHERE created_by IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 4. DELETE RECRUITMENT DATA (non-admin)
+-- ============================================================================
+
+-- Delete job applications (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM job_applications
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- Delete recruitment records created by non-admin - TABLE MAY NOT EXIST
+-- DELETE FROM recruitment
+-- WHERE created_by IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 5. DELETE ASSET DATA (non-admin)
+-- ============================================================================
+
+-- Delete asset assignments (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM asset_assignments
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- Delete assets created by non-admin - TABLE MAY NOT EXIST
+-- DELETE FROM assets
+-- WHERE created_by IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 6. DELETE FILES/DOCUMENTS (non-admin)
+-- ============================================================================
+
+-- Delete document records created by non-admin - TABLE MAY NOT EXIST
+-- DELETE FROM documents
+-- WHERE uploaded_by IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 7. DELETE RESIGNATION DATA (non-admin)
+-- ============================================================================
+
+-- Delete resignation records (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM resignation
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 8. DELETE TRAINING DATA (non-admin)
+-- ============================================================================
+
+-- Delete training enrollments (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM training_enrollments
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 9. DELETE PERFORMANCE DATA (non-admin)
+-- ============================================================================
+
+-- Delete performance reviews (non-admin) - TABLE MAY NOT EXIST
+-- DELETE FROM performance_reviews
+-- WHERE uacc_id IN (
+--     SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+-- );
+
+-- ============================================================================
+-- 10. DELETE DEPARTMENTS AND DESIGNATIONS (non-admin created)
+-- ============================================================================
+
+-- Note: This is optional - uncomment if you want to clear departments/designations
+-- DELETE FROM user_desg WHERE created_by IN (SELECT uacc_id FROM user_accounts WHERE is_admin = 0);
+-- DELETE FROM user_dept WHERE created_by IN (SELECT uacc_id FROM user_accounts WHERE is_admin = 0);
+
+-- ============================================================================
+-- 11. DELETE CUSTOM ROLES (non-admin created)
+-- ============================================================================
+
+-- Delete custom roles created by non-admin users
+DELETE FROM new_roles
+WHERE created_by IN (
+    SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+);
+
+-- Delete custom groups created by non-admin users
+DELETE FROM user_groups
+WHERE created_by IN (
+    SELECT uacc_id FROM user_accounts WHERE is_admin = 0
+)
+AND ugrp_admin = 0; -- Only delete non-admin groups
+
+-- ============================================================================
+-- 12. CLEANUP ORPHANED RECORDS
+-- ============================================================================
+
+-- Delete orphaned privilege group entries
+DELETE FROM user_privilege_groups
+WHERE upriv_groups_ugrp_fk NOT IN (SELECT ugrp_id FROM user_groups WHERE is_delete = 0);
+
+-- Re-enable foreign key checks
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================================================================
+-- VALIDATION QUERIES
+-- ============================================================================
+
+-- Count remaining users (should only be admin)
+SELECT 'Remaining users' AS check_name, COUNT(*) AS count
+FROM user_accounts WHERE is_admin = 1;
+
+-- Count deleted users
+SELECT 'Deleted users' AS check_name, COUNT(*) AS count
+FROM user_accounts WHERE is_admin = 0;
+
+TRUNCATE TABLE `in_out_time`;
+
+TRUNCATE TABLE `holiday_master`;
+
+TRUNCATE TABLE `salary_master`;
+
+TRUNCATE TABLE `leave_master`;
+
+TRUNCATE TABLE `working_day_master`;
+
+TRUNCATE TABLE `user_dept`;
+
+TRUNCATE TABLE `user_desg`;
+TRUNCATE TABLE `candidate_apply`;
+TRUNCATE TABLE `salary_performance_appraisal`;
+TRUNCATE TABLE `candidate_feedback`;
+
+TRUNCATE TABLE `questions_mstr`;
+
+TRUNCATE TABLE `question_category_mstr`;
+
+
+
+
+

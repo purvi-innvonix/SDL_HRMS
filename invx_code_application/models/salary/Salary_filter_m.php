@@ -125,6 +125,100 @@ class Salary_filter_m extends CI_Model {
 		return $return_data;
 	}
 
+	/**
+	 * Return a locally stored payslip, creating it from the immutable
+	 * salary_master record when it has not been rendered yet.  This keeps the
+	 * Payslip module usable on installations that do not use S3.
+	 */
+	public function get_or_create_local_salary_pdf($id = NULL) {
+		if (!is_numeric($id) || (int) $id <= 0) {
+			return FALSE;
+		}
+
+		$this->db->select('*');
+		$this->db->from('salary_master');
+		$this->db->where('id', (int) $id);
+		$salary_query = $this->db->get();
+		if ($salary_query->num_rows() !== 1) {
+			return FALSE;
+		}
+
+		$salary = $salary_query->row_array();
+		$name_parts = preg_split('/\\s+/', trim($salary['salm_employee_name']));
+		$first_name = isset($name_parts[0]) ? $name_parts[0] : 'Employee';
+		$last_name = isset($name_parts[1]) ? $name_parts[1] : '';
+		$file_part = function ($value) {
+			return trim(preg_replace('/[^A-Za-z0-9_-]+/', '-', $value), '-');
+		};
+		$filename = (int) $salary['uacc_id'] . '-' . $file_part($first_name);
+		if ($file_part($last_name) !== '') {
+			$filename .= '-' . $file_part($last_name);
+		}
+		$filename .= '.pdf';
+
+		$relative_dir = rtrim($this->config->item('user_documents_path'), '/') . '/'
+			. $salary['salm_year_id'] . '/' . $salary['salm_month_id'] . '/';
+		$relative_path = $relative_dir . $filename;
+		$absolute_dir = FCPATH . $relative_dir;
+		$absolute_path = FCPATH . $relative_path;
+		if (is_file($absolute_path)) {
+			return array('path' => $absolute_path, 'filename' => $filename);
+		}
+
+		try {
+			if (!is_dir($absolute_dir) && !mkdir($absolute_dir, 0775, TRUE) && !is_dir($absolute_dir)) {
+				return FALSE;
+			}
+			$this->load->library('Pdf');
+			$this->load->library('numbertowords');
+			$defaults = array(
+				'salm_total_leave_ded' => 0, 'salm_total_employee_esic_ded' => 0,
+				'salm_tds_ded' => 0, 'salm_total_tds_ded' => 0,
+				'salm_ear_deduction_credit' => 0, 'salm_total_deduction_credit' => 0,
+				'salm_ear_el_encash_amount' => 0, 'salm_total_encash_amount' => 0,
+				'salm_birth_opening_bal' => 0, 'salm_birth_availed' => 0,
+				'salm_birth_balance' => 0, 'salm_anni_opening_bal' => 0,
+				'salm_anni_availed' => 0, 'salm_anni_balance' => 0,
+			);
+			foreach ($defaults as $field => $value) {
+				if (!isset($salary[$field]) || $salary[$field] === NULL) {
+					$salary[$field] = $value;
+				}
+			}
+			// Older salary_master schemas call income tax the deduction-policy
+			// amount, while the bundled template uses the shorter TDS aliases.
+			// Map those values at render time so the PDF never hides a deduction.
+			if (empty($salary['salm_tds_ded'])) {
+				$salary['salm_tds_ded'] = isset($salary['salm_ded_deduction_policy_amount']) ? $salary['salm_ded_deduction_policy_amount'] : 0;
+			}
+			if (empty($salary['salm_total_tds_ded'])) {
+				$salary['salm_total_tds_ded'] = isset($salary['salm_total_tds_deduction_policy_amount']) ? $salary['salm_total_tds_deduction_policy_amount'] : 0;
+			}
+			$salary['salm_net_amount_word'] = $this->numbertowords->convert_number($salary['salm_net_amount']);
+
+			$template = $this->config->item('salary_template') ? $this->config->item('salary_template') : 'salary_tpl';
+			$pdf = new Pdf('P', 'mm', 'A4', TRUE, 'UTF-8', FALSE);
+			$pdf->SetPrintHeader(FALSE);
+			$pdf->SetPrintFooter(FALSE);
+			$pdf->SetTitle('Salary Slip');
+			$pdf->SetTopMargin(10);
+			$pdf->setFooterMargin(20);
+			$pdf->SetAutoPageBreak(TRUE);
+			$pdf->SetAuthor('Salary slip ' . $salary['salm_month_year_title']);
+			$pdf->SetDisplayMode('real', 'default');
+			$pdf->SetFont('helvetica', '', 10);
+			$pdf->AddPage();
+			$html = $this->load->view('templates/' . $template, $salary, TRUE);
+			$pdf->writeHTML($html, TRUE, FALSE, TRUE, FALSE, '');
+			$pdf->Output($absolute_path, 'F');
+		} catch (Exception $exception) {
+			log_message('error', 'Unable to generate local salary PDF for salary_master id ' . $id . ': ' . $exception->getMessage());
+			return FALSE;
+		}
+
+		return is_file($absolute_path) ? array('path' => $absolute_path, 'filename' => $filename) : FALSE;
+	}
+
 	//Send Pay slip salary slip on email id
 	public function send_salary_pdf($id = NULL, $company_email = NULL, $personal_email = NULL) {
 		$return_value = FALSE;
