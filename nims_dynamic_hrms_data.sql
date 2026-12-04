@@ -1987,14 +1987,72 @@ BEGIN
     JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
 
     -- ------------------------------------------------------------------------
-    -- H. KRAs & USER KRA RATINGS
+    -- H. KRAs & USER KRA RATINGS (Yearly from joining year through 2025)
     -- ------------------------------------------------------------------------
-    INSERT INTO user_kra (uacc_id, fk_kra_sheet_id, till_user_date, till_manager_date, month_year, status, created_date, updated_date, is_delete)
-    SELECT ua.uacc_id, km.kra_sheet_id, @sdl_data_end, @sdl_data_end, DATE_FORMAT(@sdl_data_end, '%Y-%m-01'), 1, CONCAT(@sdl_data_end, ' 12:00:00'), CONCAT(@sdl_data_end, ' 12:00:00'), 0
+    DROP TEMPORARY TABLE IF EXISTS tmp_kra_user_years;
+    CREATE TEMPORARY TABLE tmp_kra_user_years (
+        uk_year_seq INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        uacc_id     INT NOT NULL,
+        kra_sheet_id INT NOT NULL,
+        kra_year    INT NOT NULL,
+        join_date   DATE NOT NULL,
+        emp_seq     INT NOT NULL,
+        till_user_date DATE NOT NULL,
+        till_manager_date DATE NOT NULL,
+        month_year  DATE NOT NULL,
+        created_date DATETIME NOT NULL
+    );
+
+    INSERT INTO tmp_kra_user_years (uacc_id, kra_sheet_id, kra_year, join_date, emp_seq, till_user_date, till_manager_date, month_year, created_date)
+    SELECT
+        ua.uacc_id,
+        km.kra_sheet_id,
+        y.kra_year,
+        t.join_date,
+        CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED),
+        DATE_ADD(DATE(CONCAT(y.kra_year, '-12-20')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 11) DAY),
+        DATE_ADD(DATE(CONCAT(y.kra_year + 1, '-01-10')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 15) DAY),
+        DATE(CONCAT(y.kra_year, '-12-01')),
+        CONCAT(y.kra_year, '-12-', LPAD(1 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 28), 2, '0'), ' ', LPAD(9 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 4), 2, '0'), ':00:00')
     FROM user_accounts ua
     JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
     JOIN kra_master km ON km.desg_id = uae.uacc_ext_designation AND km.is_delete = 0
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
+    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    JOIN (
+        SELECT 2018 AS kra_year UNION ALL SELECT 2019 UNION ALL SELECT 2020 UNION ALL SELECT 2021
+        UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
+    ) y ON y.kra_year >= YEAR(t.join_date)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM user_kra uk
+        WHERE uk.uacc_id = ua.uacc_id
+          AND uk.fk_kra_sheet_id = km.kra_sheet_id
+          AND YEAR(uk.month_year) = y.kra_year
+          AND uk.is_delete = 0
+    );
+
+    INSERT INTO user_kra (uacc_id, fk_kra_sheet_id, till_user_date, till_manager_date, month_year, status, created_date, updated_date, is_delete)
+    SELECT uacc_id, kra_sheet_id, till_user_date, till_manager_date, month_year, 1, created_date, created_date, 0
+    FROM tmp_kra_user_years;
+
+    -- User KRA Ratings: link each user_kra to all kra_contents of its sheet
+    INSERT INTO user_kra_rating (fk_user_kra_id, fk_kra_content_id, your_rating, your_avg_rating, senior_rating, senior_avg_rating, created_date, updated_date, is_delete)
+    SELECT uk.user_kra_id, kc.kra_content_id,
+        ROUND(1 + RAND() * 4, 1), ROUND(1 + RAND() * 4, 1),
+        ROUND(1 + RAND() * 4, 1), ROUND(1 + RAND() * 4, 1),
+        uk.created_date, uk.created_date, 0
+    FROM user_kra uk
+    JOIN tmp_kra_user_years kuy ON kuy.uacc_id = uk.uacc_id AND kuy.kra_sheet_id = uk.fk_kra_sheet_id AND YEAR(uk.month_year) = kuy.kra_year
+    JOIN kra_details kd ON kd.fk_kra_sheet_id = uk.fk_kra_sheet_id AND kd.is_delete = 0
+    JOIN kra_contents kc ON kc.fk_kra_details_id = kd.kra_details_id AND kc.is_delete = 0
+    WHERE uk.is_delete = 0
+      AND NOT EXISTS (
+          SELECT 1 FROM user_kra_rating ukr
+          WHERE ukr.fk_user_kra_id = uk.user_kra_id
+            AND ukr.fk_kra_content_id = kc.kra_content_id
+            AND ukr.is_delete = 0
+      );
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_kra_user_years;
 
     -- ------------------------------------------------------------------------
     -- I. COST SETTINGS & ASSETS
