@@ -147,7 +147,7 @@
                 <thead>
                     <tr>
                         <th>Full Name</th>
-                        <th>Current CTC ( ₹ )</th>
+                        <th>Current CTC ( \$ )</th>
                         <th>Designation</th>
                         <th>Status</th>
                     </tr>

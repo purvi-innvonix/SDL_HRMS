@@ -217,7 +217,7 @@ class Excel_payment_sheet extends My_CI_controller {
 			} else {
 				$amount = '0.00';
 			}
-			$row[] = '₹ ' . $amount;
+			$row[] = '\$ ' . $amount;
 			
 			$row[] = $status_str;
 			$row[] = "<ul class='icons-list'>" . $vendor_payment_sheet_str . $view_str . $edit_str . $clone_str  .  $delete_str ."</ul>";

@@ -155,7 +155,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_basic_value_2'); ?>
@@ -230,7 +230,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_hra_value_2'); ?>
@@ -306,7 +306,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_lta_value_2'); ?>
@@ -381,7 +381,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_conveyance_value_2'); ?>
@@ -458,7 +458,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_medical_value_2'); ?>
@@ -534,7 +534,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_special_value_2'); ?>
@@ -616,7 +616,7 @@
                             value="<?php echo $field_value_2; ?>"
                             <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                             >
-                          <span class="input-group-addon">&#8377;</span>
+                          <span class="input-group-addon">$</span>
                         </div>
                         <!-- /input-group -->
                         <?php echo form_error('scls_professional_tax_value_2'); ?>
@@ -692,7 +692,7 @@
                             value="<?php echo $field_value_2; ?>"
                             <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                             >
-                          <span class="input-group-addon">&#8377;</span>
+                          <span class="input-group-addon">$</span>
                         </div>
                         <!-- /input-group -->
                         <?php echo form_error('scls_provident_fund_value_2'); ?>
@@ -769,7 +769,7 @@
                             value="<?php echo $field_value_2; ?>"
                             <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                             >
-                          <span class="input-group-addon">&#8377;</span>
+                          <span class="input-group-addon">$</span>
                         </div>
                         <!-- /input-group -->
                         <?php echo form_error('scls_esic_value_2'); ?>
@@ -848,7 +848,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_esic_employer_value_2'); ?>
@@ -923,7 +923,7 @@
                               value="<?php echo $field_value_2; ?>"
                               <?php echo ((isset($field_value) && !is_null($field_value)) ? ((intval($field_value) === intval(2)) ? null : "readonly='readonly'") : "readonly='readonly'"); ?>
                               >
-                            <span class="input-group-addon">&#8377;</span>
+                            <span class="input-group-addon">$</span>
                           </div>
                           <!-- /input-group -->
                           <?php echo form_error('scls_esic_employee_value_2'); ?>

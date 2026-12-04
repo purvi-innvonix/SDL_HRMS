@@ -131,6 +131,14 @@ INSERT INTO tmp_hrms_depts VALUES
 ('Medical & Performance', 'Code: MED | Athlete health, injury prevention, rehabilitation, fitness, nutrition and performance.'),
 ('Finance', 'Code: FIN | Budgeting, accounting, payroll, financial reporting and audits.');
 
+INSERT INTO tmp_hrms_depts VALUES
+('Software Development',   'Application engineering across web, mobile and backend'),
+('Quality Assurance',      'Manual and automated software testing'),
+('Project Management',     'Delivery management and business analysis'),
+('UI/UX Design',           'Product design, interaction and visual design'),
+('DevOps',                 'Build, release, infrastructure and reliability'),
+('HR and Administration',  'Human resources, facilities and administration');
+
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_desgs;
 CREATE TEMPORARY TABLE tmp_hrms_desgs (dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_desgs VALUES
@@ -150,6 +158,17 @@ INSERT INTO tmp_hrms_desgs VALUES
 ('Finance', 'Finance Manager', 'FINMGR'),
 ('Finance', 'Payroll Executive', 'PAYEXEC');
 
+INSERT INTO tmp_hrms_desgs VALUES
+('Software Development',  'Technical Lead',           'DEV-L4'),
+('Software Development',  'Senior Software Engineer', 'DEV-L5'),
+('Software Development',  'Software Engineer',        'DEV-L6'),
+('Quality Assurance',     'QA Lead',                  'QA-L4'),
+('Quality Assurance',     'Senior QA Engineer',       'QA-L5'),
+('Project Management',    'Project Manager',          'PM-L4'),
+('UI/UX Design',          'Senior UI/UX Designer',    'UI-L5'),
+('DevOps',                'DevOps Engineer',          'OPS-L5'),
+('HR and Administration', 'HR Manager',               'HR-L3');
+
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_skills;
 CREATE TEMPORARY TABLE tmp_hrms_skills (skill_name VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_skills VALUES
@@ -158,6 +177,17 @@ INSERT INTO tmp_hrms_skills VALUES
 ('Coaching & Competition Management', 'Sports & Technical'),
 ('Sports Medicine & Rehabilitation', 'Medical & Performance'),
 ('Budgeting & Payroll', 'Finance');
+
+INSERT INTO tmp_hrms_skills VALUES
+('PHP / CodeIgniter', 'Software Development'),
+('MySQL', 'Software Development'),
+('React / JavaScript', 'Software Development'),
+('Selenium Automation', 'Quality Assurance'),
+('API Testing', 'Quality Assurance'),
+('Agile & Scrum', 'Project Management'),
+('Figma & UI Design', 'UI/UX Design'),
+('AWS & Docker', 'DevOps'),
+('HR Operations & Payroll', 'HR and Administration');
 
 -- 1D. 1000 Employees Master List (edit any name/salary here — updates everywhere)
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_users;
@@ -386,6 +416,17 @@ FROM (
 ) c
 WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = c.cat_name);
 
+INSERT INTO question_category_mstr (category_name, cat_type, is_active)
+SELECT c.cat_name, c.cat_type, 1
+FROM (
+    SELECT 'PHP & CodeIgniter' AS cat_name, 'Technical' AS cat_type UNION ALL
+    SELECT 'MySQL & Database',  'Technical' UNION ALL
+    SELECT 'QA & Automation',   'Technical' UNION ALL
+    SELECT 'DevOps & Cloud',    'Technical' UNION ALL
+    SELECT 'Logical Aptitude',  'Aptitude'
+) c
+WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = c.cat_name);
+
 SET @qcat_id = COALESCE(
     (SELECT cat_id FROM question_category_mstr
      WHERE CONVERT(category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'Sports Knowledge & Rules'
@@ -448,6 +489,17 @@ FROM (
     SELECT 'Stadium crowd-safety essentials: A) Emergency exits B) Trained security C) Oversell tickets D) First aid E) No PA system', 'MCQ - Multiple Choice', 'Event & Operations Planning', 'A, B, D' UNION ALL
     SELECT '46 people travel; each bus seats 20. Buses required? A) 2 B) 3 C) 4 D) 5', 'MCQ - Single Choice', 'Event & Operations Planning', 'B' UNION ALL
     SELECT 'Two departments request the same limited budget. Best CEO approach? A) Loudest wins B) Equal split C) Cancel both D) Prioritize strategic goals and measurable impact', 'MCQ - Single Choice', 'Event & Operations Planning', 'D'
+) q
+WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.q_text);
+
+INSERT INTO questions_mstr (question_text, question_type, technology, state, true_ans)
+SELECT q.q_text, 'MCQ', q.tech, 1, q.ans
+FROM (
+    SELECT 'What is the default session driver in CodeIgniter 3?' AS q_text, 'PHP & CodeIgniter' AS tech, 'files' AS ans UNION ALL
+    SELECT 'Which SQL clause filters grouped records?', 'MySQL & Database', 'HAVING' UNION ALL
+    SELECT 'Which HTTP status code represents Created?', 'QA & Automation', '201' UNION ALL
+    SELECT 'Which command builds a Docker image from a Dockerfile?', 'DevOps & Cloud', 'docker build' UNION ALL
+    SELECT 'What is the time complexity of binary search?', 'Logical Aptitude', 'O(log n)'
 ) q
 WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.q_text);
 
@@ -558,6 +610,13 @@ INSERT INTO tmp_hrms_holidays VALUES
 ('2025-01-01','New Year''s Day'),('2025-01-20','Martin Luther King Jr. Day'),('2025-01-20','Inauguration Day'),('2025-02-17','Washington''s Birthday'),('2025-05-26','Memorial Day'),('2025-06-19','Juneteenth'),('2025-07-04','Independence Day'),('2025-09-01','Labor Day'),('2025-10-13','Columbus Day'),('2025-11-11','Veterans Day'),('2025-11-27','Thanksgiving Day'),('2025-12-25','Christmas Day'),
 ('2026-01-01','New Year''s Day'),('2026-01-19','Martin Luther King Jr. Day'),('2026-02-16','Washington''s Birthday'),('2026-05-25','Memorial Day'),('2026-06-19','Juneteenth'),('2026-07-03','Independence Day (Observed)'),('2026-09-07','Labor Day'),('2026-10-12','Columbus Day'),('2026-11-11','Veterans Day'),('2026-11-26','Thanksgiving Day'),('2026-12-25','Christmas Day');
 
+INSERT INTO tmp_hrms_holidays VALUES
+('2022-01-26','Republic Day'),('2022-03-18','Holi'),('2022-08-15','Independence Day'),('2022-10-24','Diwali'),('2022-12-25','Christmas'),
+('2023-01-26','Republic Day'),('2023-03-08','Holi'),('2023-08-15','Independence Day'),('2023-11-12','Diwali'),('2023-12-25','Christmas'),
+('2024-01-26','Republic Day'),('2024-03-25','Holi'),('2024-08-15','Independence Day'),('2024-11-01','Diwali'),('2024-12-25','Christmas'),
+('2025-01-26','Republic Day'),('2025-03-14','Holi'),('2025-08-15','Independence Day'),('2025-10-20','Diwali'),('2025-12-25','Christmas'),
+('2026-01-26','Republic Day'),('2026-03-04','Holi'),('2026-08-15','Independence Day'),('2026-11-08','Diwali'),('2026-12-25','Christmas');
+
 INSERT INTO holiday_master (hldm_date, hldm_title, hldm_message, hldm_created_date, hldm_created_by, hldm_updated_by, hldm_is_active)
 SELECT h.h_date, GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '),
        CONCAT(GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '), ' - Office Closed'),
@@ -565,6 +624,128 @@ SELECT h.h_date, GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '),
 FROM tmp_hrms_holidays h
 WHERE NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = h.h_date)
 GROUP BY h.h_date;
+
+-- ============================================================================
+-- Resignation Reasons & Sub-Reasons (Master Data)
+-- US employment and SDL sports industry terminology
+-- ============================================================================
+INSERT INTO resignation_reasons (title, created_by, updated_by, created_date, updated_date, is_delete, status)
+SELECT t.title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+FROM (
+    SELECT 'Career Advancement & Growth' AS title, '2018-03-15 09:00:00' AS created_date UNION ALL
+    SELECT 'Compensation & Benefits', '2018-07-22 10:00:00' UNION ALL
+    SELECT 'Work-Life Balance', '2019-01-10 11:00:00' UNION ALL
+    SELECT 'Relocation & Geography', '2019-06-05 12:00:00' UNION ALL
+    SELECT 'Health & Wellness', '2019-11-30 13:00:00' UNION ALL
+    SELECT 'Education & Training', '2020-04-15 14:00:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', '2020-09-20 15:00:00' UNION ALL
+    SELECT 'Management & Leadership', '2021-02-10 16:00:00' UNION ALL
+    SELECT 'Sports Industry Specific', '2021-08-05 17:00:00' UNION ALL
+    SELECT 'Retirement', '2022-01-20 09:00:00' UNION ALL
+    SELECT 'Work Environment & Culture', '2022-07-15 10:00:00' UNION ALL
+    SELECT 'Personal Reasons', '2023-03-10 11:00:00'
+) t
+WHERE NOT EXISTS (SELECT 1 FROM resignation_reasons rr WHERE rr.title = t.title AND rr.is_delete = 0);
+
+INSERT INTO resignation_sub_reasons (resign_reason_id, title, created_by, updated_by, created_date, updated_date, is_delete, status)
+SELECT rr.id, t.sub_title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+FROM (
+    SELECT 'Career Advancement & Growth' AS reason_title, 'Better career growth opportunity' AS sub_title, '2018-03-16 09:15:00' AS created_date UNION ALL
+    SELECT 'Career Advancement & Growth', 'Higher position / promotion elsewhere', '2018-03-17 09:30:00' UNION ALL
+    SELECT 'Career Advancement & Growth', 'Professional development & skill growth', '2018-03-18 09:45:00' UNION ALL
+    SELECT 'Compensation & Benefits', 'Better salary offer', '2018-07-23 10:15:00' UNION ALL
+    SELECT 'Compensation & Benefits', 'Improved benefits package', '2018-07-24 10:30:00' UNION ALL
+    SELECT 'Compensation & Benefits', 'Compensation not meeting expectations', '2018-07-25 10:45:00' UNION ALL
+    SELECT 'Work-Life Balance', 'Seeking better work-life balance', '2019-01-11 11:15:00' UNION ALL
+    SELECT 'Work-Life Balance', 'Personal / family commitments', '2019-01-12 11:30:00' UNION ALL
+    SELECT 'Work-Life Balance', 'Commute too long', '2019-01-13 11:45:00' UNION ALL
+    SELECT 'Relocation & Geography', 'Relocating to another city / state', '2019-06-06 12:15:00' UNION ALL
+    SELECT 'Relocation & Geography', 'Spouse or partner job relocation', '2019-06-07 12:30:00' UNION ALL
+    SELECT 'Relocation & Geography', 'Moving closer to family', '2019-06-08 12:45:00' UNION ALL
+    SELECT 'Health & Wellness', 'Personal health reasons', '2019-12-01 13:15:00' UNION ALL
+    SELECT 'Health & Wellness', 'Family medical needs', '2019-12-02 13:30:00' UNION ALL
+    SELECT 'Health & Wellness', 'Stress-related health concerns', '2019-12-03 13:45:00' UNION ALL
+    SELECT 'Education & Training', 'Pursuing further education', '2020-04-16 14:15:00' UNION ALL
+    SELECT 'Education & Training', 'Professional certification / licensing', '2020-04-17 14:30:00' UNION ALL
+    SELECT 'Education & Training', 'Career change to a different field', '2020-04-18 14:45:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', 'Job role not as expected', '2020-09-21 15:15:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', 'Lack of new challenges', '2020-09-22 15:30:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', 'Limited scope of responsibilities', '2020-09-23 15:45:00' UNION ALL
+    SELECT 'Management & Leadership', 'Issues with management / leadership', '2021-02-11 16:15:00' UNION ALL
+    SELECT 'Management & Leadership', 'Lack of recognition / appreciation', '2021-02-12 16:30:00' UNION ALL
+    SELECT 'Management & Leadership', 'Poor relationship with supervisor', '2021-02-13 16:45:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'End of sports season / contract', '2021-08-06 17:15:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'Athlete retirement / career transition', '2021-08-07 17:30:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'Team restructuring / organizational changes', '2021-08-08 17:45:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'League or conference realignment', '2021-08-09 18:00:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'Coaching career change', '2021-08-10 18:15:00' UNION ALL
+    SELECT 'Retirement', 'Retirement from workforce', '2022-01-21 09:15:00' UNION ALL
+    SELECT 'Retirement', 'Early retirement', '2022-01-22 09:30:00' UNION ALL
+    SELECT 'Work Environment & Culture', 'Unhealthy work environment', '2022-07-16 10:15:00' UNION ALL
+    SELECT 'Work Environment & Culture', 'Company culture mismatch', '2022-07-17 10:30:00' UNION ALL
+    SELECT 'Work Environment & Culture', 'Lack of flexible work arrangements', '2022-07-18 10:45:00' UNION ALL
+    SELECT 'Personal Reasons', 'Personal reasons', '2023-03-11 11:15:00' UNION ALL
+    SELECT 'Personal Reasons', 'Starting own business / entrepreneurship', '2023-03-12 11:30:00' UNION ALL
+    SELECT 'Personal Reasons', 'Sabbatical / career break', '2023-03-13 11:45:00'
+) t
+JOIN resignation_reasons rr ON rr.title = t.reason_title AND rr.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM resignation_sub_reasons rsr WHERE rsr.resign_reason_id = rr.id AND rsr.title = t.sub_title AND rsr.is_delete = 0);
+
+-- ============================================================================
+-- Practical Tasks (Master Data) - one per designation
+-- US employment and SDL sports industry terminology
+-- ============================================================================
+INSERT INTO practical_task (desg_id, pract_name, pract_desc, pract_duration, created_by, updated_by, created_date, is_delete)
+SELECT ud.desg_id, t.pract_name, t.pract_desc, t.pract_duration, @admin_id, @admin_id, t.created_date, 0
+FROM (
+    SELECT 'CEO / Managing Director' AS desg_name, 'Strategic Leadership Assessment' AS pract_name,
+           'Objective: Develop a comprehensive 5-year organizational strategic plan for the SDL sports organization. Responsibilities include defining long-term vision, setting budgetary targets, establishing key performance indicators (KPIs), and aligning stakeholder communication across executive leadership, department heads, and board members. The candidate must conduct a SWOT analysis, identify growth opportunities in the sports market, and produce a board-ready strategic roadmap. Expected deliverables: (1) 5-year strategic plan document, (2) annual operating budget framework, (3) KPI dashboard design, (4) stakeholder communication plan. Evaluation criteria: strategic clarity, financial feasibility, stakeholder alignment, risk assessment quality, and presentation readiness.' AS pract_desc,
+           '4 weeks' AS pract_duration, '2018-05-10 09:00:00' AS created_date UNION ALL
+    SELECT 'General Manager', 'Operations Review & Planning',
+           'Objective: Review current organizational operations and create an operational improvement plan covering staffing, facilities, and vendor management for SDL sports operations. Responsibilities include auditing existing operational workflows, identifying bottlenecks in event and facility management, evaluating vendor contracts, and proposing staffing optimizations. The candidate must produce a current-state assessment, gap analysis, and future-state operational model. Expected deliverables: (1) operations audit report, (2) gap analysis with root-cause findings, (3) revised staffing model, (4) vendor performance scorecard, (5) 12-month operational improvement roadmap. Evaluation criteria: depth of operational insight, actionability of recommendations, cost-benefit analysis, implementation timeline, and alignment with organizational goals.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2018-08-14 10:00:00' AS created_date UNION ALL
+    SELECT 'Operations Manager', 'Facility Management Plan',
+           'Objective: Create a comprehensive facility operations and maintenance plan for SDL sports venues and training centers. Responsibilities include inventorying facility assets, scheduling preventive maintenance, managing venue utilization, ensuring safety compliance, and coordinating with groundskeeping and security teams. The candidate must address emergency response procedures, accessibility standards, and sustainability initiatives. Expected deliverables: (1) facility asset inventory, (2) preventive maintenance schedule, (3) venue utilization calendar, (4) safety and compliance checklist, (5) emergency response plan, (6) sustainability and energy-efficiency recommendations. Evaluation criteria: completeness of asset tracking, maintenance scheduling logic, regulatory compliance coverage, emergency preparedness, and cost-effectiveness.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2019-02-20 11:00:00' AS created_date UNION ALL
+    SELECT 'HR Manager', 'Recruitment & Onboarding Strategy',
+           'Objective: Design an end-to-end recruitment and onboarding process for athletic and administrative staff within the SDL sports organization. Responsibilities include workforce planning, job description development, sourcing strategy, interview structuring, offer management, and new-hire onboarding program design. The candidate must address diversity hiring, compliance with US labor laws, and integration with existing HRIS systems. Expected deliverables: (1) annual recruitment plan, (2) standardized job description templates, (3) interview guide and scoring rubric, (4) offer letter template, (5) 90-day onboarding program, (6) HRIS onboarding workflow. Evaluation criteria: comprehensiveness of hiring process, legal compliance, candidate experience focus, onboarding structure, and scalability across departments.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2019-09-05 12:00:00' AS created_date UNION ALL
+    SELECT 'HR Executive', 'Employee Records Audit',
+           'Objective: Conduct a comprehensive audit of employee files ensuring compliance with US labor laws and proper documentation standards. Responsibilities include reviewing personnel files for completeness, verifying I-9 and work authorization documents, checking benefits enrollment records, tracking performance evaluations, and ensuring confidentiality compliance. The candidate must identify documentation gaps and recommend remediation steps. Expected deliverables: (1) employee file audit checklist, (2) compliance gap report, (3) missing documentation inventory, (4) remediation action plan, (5) records retention schedule, (6) confidentiality and data-security protocol. Evaluation criteria: audit thoroughness, regulatory accuracy, gap identification precision, remediation practicality, and records-management best practices.' AS pract_desc,
+           '1 week' AS pract_duration, '2020-01-15 13:00:00' AS created_date UNION ALL
+    SELECT 'Head Coach', 'Season Training Program',
+           'Objective: Develop an annual periodized training program for an SDL sports team including conditioning, skills development, and recovery protocols. Responsibilities include assessing team fitness levels, designing macro/meso/micro training cycles, coordinating with strength and medical staff, planning competition scheduling, and monitoring athlete load management. The candidate must address injury prevention, tapering before major events, and performance tracking. Expected deliverables: (1) annual periodized training calendar, (2) weekly training session plans, (3) athlete fitness assessment battery, (4) load-monitoring system, (5) injury-prevention protocol, (6) competition peaking strategy. Evaluation criteria: training periodization logic, athlete-load balance, sport-specific relevance, integration with medical staff, and measurable performance outcomes.' AS pract_desc,
+           '4 weeks' AS pract_duration, '2020-06-25 14:00:00' AS created_date UNION ALL
+    SELECT 'Coach', 'Athlete Development Plan',
+           'Objective: Create an individualized athlete development plan with skill assessments and progression milestones for SDL athletes. Responsibilities include conducting baseline skill testing, identifying individual strengths and weaknesses, setting short- and long-term development goals, designing position-specific drills, and tracking progress through measurable benchmarks. The candidate must address mental skills development, nutrition guidance, and academic/life balance for student-athletes. Expected deliverables: (1) baseline skill assessment report, (2) individualized development goals, (3) position-specific drill library, (4) progression milestone tracker, (5) monthly progress review template, (6) athlete self-assessment tool. Evaluation criteria: assessment rigor, goal SMARTness, drill relevance, progress-tracking clarity, and holistic athlete development focus.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2020-12-10 15:00:00' AS created_date UNION ALL
+    SELECT 'Team Manager', 'Team Logistics & Travel Plan',
+           'Objective: Plan team travel, accommodation, and logistics for SDL away games and tournaments. Responsibilities include transportation booking, hotel contracting, meal planning, equipment management, travel budgeting, and itinerary coordination. The candidate must address travel policy compliance, emergency contingency planning, and athlete rest/recovery during travel. Expected deliverables: (1) comprehensive travel itinerary, (2) transportation and lodging contracts, (3) travel budget breakdown, (4) equipment and gear checklist, (5) emergency contingency plan, (6) athlete travel well-being protocol. Evaluation criteria: logistical completeness, budget adherence, contingency readiness, athlete comfort considerations, and policy compliance.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2021-03-30 16:00:00' AS created_date UNION ALL
+    SELECT 'Event Manager', 'Tournament Operations Plan',
+           'Objective: Develop a complete event operations plan for an SDL sports tournament including scheduling, staffing, and safety management. Responsibilities include venue booking, competition scheduling, official and volunteer recruitment, ticketing and access control, medical services coordination, and sponsor activation. The candidate must address crowd management, emergency response, and post-event evaluation. Expected deliverables: (1) tournament master schedule, (2) staffing and volunteer roster, (3) venue layout and flow plan, (4) safety and medical plan, (5) sponsorship activation matrix, (6) post-event evaluation report template. Evaluation criteria: operational detail, scheduling efficiency, safety coverage, sponsor integration, and event-success measurement framework.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2021-08-18 09:15:00' AS created_date UNION ALL
+    SELECT 'Referee', 'Game Officiating Assessment',
+           'Objective: Demonstrate rule application and game management through simulated match officiating scenarios relevant to SDL sports. Responsibilities include studying current rulebooks, positioning and movement mechanics, communication with players and coaches, decision-making under pressure, and match report documentation. The candidate must address conflict resolution, consistency in calls, and use of technology-assisted officiating where applicable. Expected deliverables: (1) rulebook proficiency assessment, (2) simulated game officiating performance, (3) communication and signals checklist, (4) decision-consistency log, (5) match report samples, (6) self-evaluation and improvement plan. Evaluation criteria: rule knowledge accuracy, positioning mechanics, communication clarity, decision consistency, and professionalism under pressure.' AS pract_desc,
+           '1 week' AS pract_duration, '2022-01-28 10:15:00' AS created_date UNION ALL
+    SELECT 'Sports Doctor', 'Injury Prevention Protocol',
+           'Objective: Design an injury prevention and medical screening protocol for SDL athletes. Responsibilities include conducting pre-participation physical exams, identifying sport-specific injury risks, creating screening protocols, establishing return-to-play criteria, and coordinating with athletic trainers and physical therapists. The candidate must address concussion management, cardiac screening, and medical documentation standards. Expected deliverables: (1) pre-participation examination form, (2) sport-specific injury-risk assessment, (3) screening and monitoring protocol, (4) return-to-play decision algorithm, (5) concussion management guideline, (6) medical documentation template. Evaluation criteria: clinical thoroughness, evidence-based approach, athlete-safety focus, inter-professional collaboration, and documentation quality.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2022-06-15 11:15:00' AS created_date UNION ALL
+    SELECT 'Physiotherapist', 'Rehabilitation Program',
+           'Objective: Create a post-injury rehabilitation and return-to-play program for SDL athletes. Responsibilities include conducting initial assessments, designing progressive rehabilitation exercises, establishing milestone-based progression criteria, coordinating with physicians and strength coaches, and documenting outcomes. The candidate must address sport-specific functional testing, pain management, and psychological readiness for return to competition. Expected deliverables: (1) initial rehabilitation assessment template, (2) progressive exercise protocol, (3) milestone-based progression tracker, (4) sport-specific functional testing battery, (5) return-to-play clearance criteria, (6) patient education materials. Evaluation criteria: assessment quality, exercise appropriateness, progression logic, interdisciplinary coordination, and outcome documentation.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2022-10-05 12:15:00' AS created_date UNION ALL
+    SELECT 'Strength & Conditioning Coach', 'Conditioning Program',
+           'Objective: Develop a sport-specific strength and conditioning program with testing benchmarks for SDL athletes. Responsibilities include conducting fitness assessments, designing periodized strength and conditioning cycles, prescribing load and volume parameters, monitoring recovery, and integrating with sport practice schedules. The candidate must address power, speed, endurance, mobility, and injury-reduction components. Expected deliverables: (1) fitness assessment battery, (2) periodized strength and conditioning plan, (3) load and volume prescription table, (4) athlete monitoring dashboard, (5) recovery and regeneration protocol, (6) pre/post-program comparison report. Evaluation criteria: assessment validity, program periodization, exercise selection appropriateness, monitoring rigor, and measurable performance improvements.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2023-02-14 13:15:00' AS created_date UNION ALL
+    SELECT 'Finance Manager', 'Budget & Financial Planning',
+           'Objective: Prepare an annual operating budget and financial forecast for the SDL sports organization. Responsibilities include revenue forecasting, expense categorization, capital expenditure planning, cash-flow management, variance analysis, and financial reporting to executive leadership. The candidate must address funding sources, sponsorship revenue, ticket sales projections, and compliance with nonprofit/tax regulations where applicable. Expected deliverables: (1) annual operating budget, (2) revenue forecast model, (3) expense breakdown by department, (4) capital expenditure plan, (5) cash-flow projection, (6) monthly financial reporting package. Evaluation criteria: budget realism, forecasting accuracy, expense control logic, reporting clarity, and financial-governance alignment.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2023-07-22 14:15:00' AS created_date UNION ALL
+    SELECT 'Payroll Executive', 'Payroll Processing & Compliance',
+           'Objective: Process monthly payroll including tax deductions, benefits administration, and compliance reporting for SDL staff. Responsibilities include time and attendance reconciliation, salary and wage calculations, tax withholding (federal/state/local), benefits deductions, direct-deposit processing, and payroll tax filing. The candidate must address FLSA compliance, record-keeping requirements, and confidentiality of employee compensation data. Expected deliverables: (1) payroll processing calendar, (2) time-and-attendance reconciliation report, (3) payroll register with tax calculations, (4) benefits deduction summary, (5) payroll tax filing checklist, (6) payroll confidentiality and records-retention policy. Evaluation criteria: calculation accuracy, regulatory compliance, timeliness, record completeness, and data-security awareness.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2023-11-30 15:15:00'
+) t
+JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND ud.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id AND pt.pract_name = t.pract_name AND pt.is_delete = 0);
 
 
 -- ============================================================================

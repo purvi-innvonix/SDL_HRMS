@@ -600,7 +600,7 @@
         var edit_str ="";
     }    
     
-        var markup = "<tr data-id='"+ app_data[i].spap_id +"'><td>"+sr_no+"</td><td>" + (app_data[i].first_name.charAt(0).toUpperCase() + app_data[i].first_name.substr(1).toLowerCase()) +" "+(app_data[i].last_name.charAt(0).toUpperCase() + app_data[i].last_name.substr(1).toLowerCase()) + "</td><td>₹ " + app_data[i].spap_old_salary + "</td><td>" + increment_percentage_display + "</td><td>₹ " + app_data[i].spap_increment_amount + "</td><td>₹ " + app_data[i].spap_new_salary + "</td><td>" + month_name_applicable + "</td><td>" + month_name_increment + "</td><td>"+edit_str+ " "+delete_str+"</td></tr>";
+        var markup = "<tr data-id='"+ app_data[i].spap_id +"'><td>"+sr_no+"</td><td>" + (app_data[i].first_name.charAt(0).toUpperCase() + app_data[i].first_name.substr(1).toLowerCase()) +" "+(app_data[i].last_name.charAt(0).toUpperCase() + app_data[i].last_name.substr(1).toLowerCase()) + "</td><td>\$ " + app_data[i].spap_old_salary + "</td><td>" + increment_percentage_display + "</td><td>\$ " + app_data[i].spap_increment_amount + "</td><td>\$ " + app_data[i].spap_new_salary + "</td><td>" + month_name_applicable + "</td><td>" + month_name_increment + "</td><td>"+edit_str+ " "+delete_str+"</td></tr>";
         $("#user_appraisal_table").append(markup);
         sr_no++;
     })

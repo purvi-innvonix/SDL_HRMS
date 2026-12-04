@@ -697,7 +697,7 @@ border: 1px solid #f44336;
 
 .tabbable .nav.nav-tabs .active {
   background-color: #007bffdb !important;
-   color: #ffffff;
+  color: #ffffff;
 }
 
 .tabbable .nav.nav-tabs .active a {
@@ -1044,12 +1044,12 @@ background-repeat: no-repeat;*/
 }
 
 .theme-wizard .wizard>.steps>ul>li.done a {
-  background: #51aac7;
+  background: #3a95f6db;
   color: #fff;
 }
 
 .theme-wizard .wizard>.steps>ul>li.done a:after {
-  border-left-color: #51aac7;
+  border-left-color: #3a95f6db;
 }
 
 @media (min-width: 769px) {
@@ -3369,22 +3369,22 @@ label.cabinet input.file {
   font-size: 12px;
 }
 
-.payment_sheet_footer{
+.payment_sheet_footer {
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
 }
 
-.payment-year{
+.payment-year {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.payment-year-div{
+.payment-year-div {
   width: 50%;
 }
 
-.payment-year-label{
+.payment-year-label {
   margin-bottom: 0px;
 }

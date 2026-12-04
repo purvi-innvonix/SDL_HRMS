@@ -357,7 +357,7 @@ $(document).ready(function () {
             $('#amount-display-annum').show();
             $('#amount-display-monthly').show(); 
             let inWords = numberToWordsWithDecimal(num);
-            $('#amount-display-monthly').text(inWords + ' ₹ Only');
+            $('#amount-display-monthly').text(inWords + ' \$ Only');
             
             // Calculate annual salary
             let annualSalary = (num * 12).toFixed(2);
@@ -365,7 +365,7 @@ $(document).ready(function () {
 
             // Update annual salary in words too (optional)
             let annualInWords = numberToWordsWithDecimal(parseFloat(annualSalary));
-            $('#amount-display-annum').text(annualInWords + ' ₹ Only');
+            $('#amount-display-annum').text(annualInWords + ' \$ Only');
         } else {
               
 
@@ -393,7 +393,7 @@ $(document).ready(function () {
             $('#amount-display-annum').show();
             $('#amount-display-monthly').show(); 
             let inWords = numberToWordsWithDecimal(num);
-            $('#amount-display-annum').text(inWords + ' ₹ Only');
+            $('#amount-display-annum').text(inWords + ' \$ Only');
 
             //calculate monthly salary
             let monthlySalary = (num / 12).toFixed(2);
@@ -401,7 +401,7 @@ $(document).ready(function () {
 
             //update month salary in words too
             let monthlyInWords = numberToWordsWithDecimal(parseFloat(monthlySalary));
-            $('#amount-display-monthly').text(monthlyInWords + ' ₹ Only');
+            $('#amount-display-monthly').text(monthlyInWords + ' \$ Only');
         } else {
             
 
@@ -429,7 +429,7 @@ $(document).ready(function () {
             let displayId = $el.data('display'); 
             if (displayId) {
                 let words = numberToWordsWithDecimal(num);
-                $('#' + displayId).text(words + ' ₹ Only').show();
+                $('#' + displayId).text(words + ' \$ Only').show();
             }
         } else {
             $el.val('');

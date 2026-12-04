@@ -200,7 +200,7 @@
                         <td class="left-text earning-tbl-cls">Basic Salary</td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_basic,2); ?></td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_total_basic,2); ?></td>
-                        <td class="left-text earning-tbl-cls">Professional Tax</td>
+                        <td class="left-text earning-tbl-cls">State Federal Income Tax</td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_ded_professional_tax,2); ?></td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_total_professional_tax,2); ?></td>
                     </tr>
@@ -208,7 +208,7 @@
                         <td class="left-text earning-tbl-cls">HRA</td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_hra,2); ?></td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_total_hra,2); ?></td>
-                        <td class="left-text earning-tbl-cls">Leave Deduction</td>
+                        <td class="left-text earning-tbl-cls">Unpaid Leave Deduction</td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_ded_leave_ded,2); ?></td>
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_total_leave_ded,2); ?></td>
                     </tr>
@@ -218,15 +218,15 @@
                         <td class="right-text earning-tbl-cls"><?= number_format($salm_total_lta,2); ?></td>
                         <?php
                             if($salm_ded_provident_fund > 0){
-                                echo '<td class="left-text earning-tbl-cls">Provident Fund</td>';
+                                echo '<td class="left-text earning-tbl-cls">401(k) Contribution</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_ded_provident_fund,2).'</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_provident_fund,2).'</td>';
                             }else if(!empty($salm_ded_employee_esic) && $salm_ded_employee_esic > 0 ){
-                                echo '<td class="left-text earning-tbl-cls">ESIC</td>';
+                                echo '<td class="left-text earning-tbl-cls">Health Insurance</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_ded_employee_esic,2).'</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_employee_esic_ded,2).'</td>';
                             }else if($salm_tds_ded > 0){
-                                echo '<td class="left-text earning-tbl-cls">Income Tax</td>';
+                                echo '<td class="left-text earning-tbl-cls">Federal Income Tax</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_tds_ded,2).'</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_tds_ded,2).'</td>';
                             }else{
@@ -244,11 +244,11 @@
 
                         <?php
                             if(!empty($salm_ded_employee_esic) && $salm_ded_employee_esic > 0 && $salm_ded_provident_fund > 0){
-                                echo '<td class="left-text earning-tbl-cls">ESIC</td>';
+                                echo '<td class="left-text earning-tbl-cls">Health Insurance</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_ded_employee_esic,2).'</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_employee_esic_ded,2).'</td>';
                             }elseif($salm_tds_ded > 0 && $salm_ded_provident_fund > 0){
-                                echo '<td class="left-text earning-tbl-cls">Income Tax</td>';
+                                echo '<td class="left-text earning-tbl-cls">Federal Income Tax</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_tds_ded,2).'</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_tds_ded,2).'</td>';
                             }else{
@@ -265,7 +265,7 @@
                         <?php 
                             if($salm_ded_provident_fund > 0 && $salm_tds_ded > 0 && $salm_ded_employee_esic > 0){
                                 
-                                echo '<td class="left-text earning-tbl-cls">Income Tax</td>';
+                                echo '<td class="left-text earning-tbl-cls">Federal Income Tax</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_tds_ded,2).'</td>';
                                 echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_tds_ded,2).'</td>';
                             }else{
@@ -326,12 +326,12 @@
                         <td class="left-text earning-tbl-cls bold-font">Total Earning</td>
                         <td class="right-text earning-tbl-cls"><?= number_format($first_col_total,2); ?></td>
                         <td class="right-text earning-tbl-cls"><?= number_format($second_col_total,2); ?></td>
-                        <td class="left-text earning-tbl-cls bold-font">Total Deduction</td>
+                        <td class="left-text earning-tbl-cls bold-font">Total Deductions</td>
                         <td class="right-text earning-tbl-cls"><?= number_format($third_col_total,2); ?></td>
                         <td class="right-text earning-tbl-cls"><?= number_format($fourth_col_total,2); ?> </td>
                     </tr>
                     <tr>
-                        <td class="bold-font earning-tbl-cls" colspan="6">Net Salary <?= number_format($salm_net_amount,2); ?> (Rupees <?= $salm_net_amount_word; ?> Only) for the Month of <?= $monthName; ?>, <?= $salm_year_id; ?></td>
+                        <td class="bold-font earning-tbl-cls" colspan="6">Net Pay <?= number_format($salm_net_amount,2); ?> (Dollars <?= $salm_net_amount_word; ?> Only) for the Month of <?= $monthName; ?>, <?= $salm_year_id; ?></td>
                     </tr>
                 </tbody>
             </table>

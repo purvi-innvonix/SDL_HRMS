@@ -416,7 +416,7 @@ class User_m extends CI_Model {
 					//Move AWS candidate resume and result folder to employeee folder
 					$this->aws_move_candidate_employee($response, $_POST['cand_id']);
 
-					// Generate TDS data for the new join user 
+					// Federal Tax Withholding data for the new join user 
 					$tdsGenerate = GenerateTDSYear(NULL, NULL, NULL , $response);
 					if(!$tdsGenerate){
 						$this->auth->set_error_message("Error while Generating TDS");

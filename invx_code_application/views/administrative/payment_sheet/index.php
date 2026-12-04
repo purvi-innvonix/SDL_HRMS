@@ -772,7 +772,7 @@ if ($this->auth->is_privileged($child["privilege_key"], $child["privilege_requir
                                 html += '<td>' + (item.company_name ? item.company_name : '-') + '</td>';
                                 html += '<td>' + item.beneficiary_name + '</td>';
                                 html += '<td>' + item.beneficiary_account_number + '</td>';
-                                html += '<td class="text-right">' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>';
+                                html += '<td class="text-right">' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td>';
                                 html += '<td class="text-center">' + item.payment_date + '</td>';
                                 html += '<td>' + item.ifsc_code + '</td>';
                                 html += '<td>' + (item.invoice_number || '-') + '</td>';
@@ -783,7 +783,7 @@ if ($this->auth->is_privileged($child["privilege_key"], $child["privilege_requir
                             // Add total row
                             html += '<tr>';
                             html += '<td colspan="5" class="text-right"><strong>Total :</strong></td>';
-                            html += '<td class="text-right"><strong>₹ ' + totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong></td>';
+                            html += '<td class="text-right"><strong>\$ ' + totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong></td>';
                             html += '<td colspan="5"></td>';
                             html += '</tr>';
 
