@@ -259,16 +259,14 @@ $(function () {
             },
             uacc_ext_contact_no1: {
                 required: true,
-                digits: true,
-                greaterThanZero: true,
+                usPhoneFormat: true,
                 minlength: 10,
-                maxlength: 15,
+                maxlength: 20,
             },
             uacc_ext_contact_no2: {
-                digits: true,
-                greaterThanZero: true,
+                usPhoneFormat: true,
                 minlength: 10,
-                maxlength: 15,
+                maxlength: 20,
             },
             uacc_ext_father_name: {
                 required: true,
@@ -278,16 +276,14 @@ $(function () {
             },
             uacc_ext_father_contact_no: {
                 required: true,
-                digits: true,
-                greaterThanZero: true,
+                usPhoneFormat: true,
                 minlength: 10,
-                maxlength: 15,
+                maxlength: 20,
             },
             uacc_ext_mother_contact_no: {
-                digits: true,
-                greaterThanZero: true,
+                usPhoneFormat: true,
                 minlength: 10,
-                maxlength: 15,
+                maxlength: 20,
             },
             uacc_ext_mother_name: {
                 required: true,
@@ -517,29 +513,25 @@ $(function () {
             },
             uacc_ext_contact_no1: {
                 required: "Please enter contact number",
-                digits: "Enter only numeric value",
-                greaterThanZero: "Contact number not valid",
-                minlength: jQuery.validator.format("At least {0} digit required"),
-                maxlength: jQuery.validator.format("Maximum {0} digit allowed"),
+                usPhoneFormat: "Invalid phone format. Use format like +1-202-555-6261",
+                minlength: jQuery.validator.format("At least {0} characters required"),
+                maxlength: jQuery.validator.format("Maximum {0} characters allowed"),
             },
             uacc_ext_contact_no2: {
-                digits: "Enter only numeric value",
-                greaterThanZero: "Alternate contact number not valid",
-                minlength: jQuery.validator.format("At least {0} digit required"),
-                maxlength: jQuery.validator.format("Maximum {0} digit allowed"),
+                usPhoneFormat: "Invalid phone format. Use format like +1-202-555-6261",
+                minlength: jQuery.validator.format("At least {0} characters required"),
+                maxlength: jQuery.validator.format("Maximum {0} characters allowed"),
             },
             uacc_ext_father_contact_no: {
                 required: "Please enter father contact number",
-                digits: "Enter only numeric value",
-                greaterThanZero: "Contact number not valid",
-                minlength: jQuery.validator.format("At least {0} digit required"),
-                maxlength: jQuery.validator.format("Maximum {0} digit allowed"),
+                usPhoneFormat: "Invalid phone format. Use format like +1-202-555-6261",
+                minlength: jQuery.validator.format("At least {0} characters required"),
+                maxlength: jQuery.validator.format("Maximum {0} characters allowed"),
             },
             uacc_ext_mother_contact_no: {
-                digits: "Enter only numeric value",
-                greaterThanZero: "Contact number not valid",
-                minlength: jQuery.validator.format("At least {0} digit required"),
-                maxlength: jQuery.validator.format("Maximum {0} digit allowed"),
+                usPhoneFormat: "Invalid phone format. Use format like +1-202-555-6261",
+                minlength: jQuery.validator.format("At least {0} characters required"),
+                maxlength: jQuery.validator.format("Maximum {0} characters allowed"),
             },
             uacc_gender: {
                 required: "Please select gender",
@@ -650,6 +642,10 @@ $(function () {
     });
     $.validator.addMethod("greaterThanZero", function (value, element) {
         return this.optional(element) || value > 0;
+    });
+    $.validator.addMethod("usPhoneFormat", function (value, element) {
+        // US phone format: +1-202-555-6261, +1 202 555 6261, (202) 555-6261, 202-555-6261, etc.
+        return this.optional(element) || /^\+?1?[\s\-]?\(?[0-9]{3}\)?[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}$/.test(value);
     });
     $.validator.addMethod("pan_number", function (value, element) {
         return this.optional(element) || value == value.match(/^[a-zA-Z0-9\s\-]*/);
@@ -1568,49 +1564,56 @@ function validateEmail(email) {
 function isNumberCheck(evt, para = null) {
     evt = (evt) ? evt : window.event;
     var charCode = (evt.which) ? evt.which : evt.keyCode;
-    if (charCode > 31 && (charCode < 48 || charCode > 57)) {
-        if (para == "salary") {
-            $("#work-salary-id").remove();
-            $('#salary').after('<div class="text-error" id="work-salary-id">Only numeric value allowed</div>');
-            return false;
-        } else if (para == "qua_year") {
-            $("#qua_pass_year").remove();
-            $('#passing_year').after('<div class="text-error" id="qua_pass_year">Only numeric value allowed</div>');
-            return false;
-        } else if (para == "percentage") {
-            $("#qua_percentage").remove();
-            $('#perce').after('<div class="text-error" id="qua_percentage">Only numeric value allowed</div>');
-            return false;
-        } else 
-        //     if (para == "num_probation_leave") {
-        //     $("#probation_leave-error").remove();
-        //     $('#probation_leave').after('<label id="probation_leave-error" class="validation-error-label" for="probation_leave">Only numeric value allowed</label>');
-        //     return false;
-        // } else if (para == "num_intern_leave") {
-        //     $("#intern_leave-error").remove();
-        //     $('#intern_leave').after('<label id="intern_leave-error" class="validation-error-label" for="intern_leave">Only numeric value allowed</label>');
-        //     return false;
-        // } else
-             if (para == "acc_no") {
-            $("#uacc_ext_bank_acc_no-error").remove();
-            $('#uacc_ext_bank_acc_no').after('<label id="uacc_ext_bank_acc_no-error" class="validation-error-label" for="uacc_ext_bank_acc_no">Only numeric value allowed</label>');
-            return false;
-        } else if (para == "contact_no1") {
-            $("#contact1-error").remove();
-            $('#uacc_ext_contact_no1').after('<div class="text-error" id="contact1-error">Only numeric value allowed</div>');
-            return false;
-        } else if (para == "contact_no2") {
-            $("#contact_no2-error").remove();
-            $('#uacc_ext_contact_no2').after('<div class="text-error" id="contact_no2-error">Only numeric value allowed</div>');
-            return false;
-        } else if (para == "father_contact_no") {
-            $("#father_contact_no-error").remove();
-            $('#uacc_ext_father_contact_no').after('<div class="text-error" id="father_contact_no-error">Only numeric value allowed</div>');
-            return false;
-        } else if (para == "mother_contact_no") {
-            $("#mother_contact_no-error").remove();
-            $('#uacc_ext_mother_contact_no').after('<div class="text-error" id="mother_contact_no-error">Only numeric value allowed</div>');
-            return false;
+    var char = String.fromCharCode(charCode);
+    
+    // Allow US phone number formats: +1-202-555-6261, +1 202 555 6261, etc.
+    // Allowed characters: digits, +, -, space, (, )
+    var allowedPhoneChars = /^[\d+\-\s\(\)]$/;
+    var isPhoneField = (para == "contact_no1" || para == "contact_no2" || para == "father_contact_no" || para == "mother_contact_no");
+    
+    if (charCode > 31) {
+        if (isPhoneField) {
+            // For phone fields, allow digits, +, -, space, (, )
+            if (!allowedPhoneChars.test(char)) {
+                if (para == "contact_no1") {
+                    $("#contact1-error").remove();
+                    $('#uacc_ext_contact_no1').after('<div class="text-error" id="contact1-error">Invalid phone format. Use format like +1-202-555-6261</div>');
+                    return false;
+                } else if (para == "contact_no2") {
+                    $("#contact_no2-error").remove();
+                    $('#uacc_ext_contact_no2').after('<div class="text-error" id="contact_no2-error">Invalid phone format. Use format like +1-202-555-6261</div>');
+                    return false;
+                } else if (para == "father_contact_no") {
+                    $("#father_contact_no-error").remove();
+                    $('#uacc_ext_father_contact_no').after('<div class="text-error" id="father_contact_no-error">Invalid phone format. Use format like +1-202-555-6261</div>');
+                    return false;
+                } else if (para == "mother_contact_no") {
+                    $("#mother_contact_no-error").remove();
+                    $('#uacc_ext_mother_contact_no').after('<div class="text-error" id="mother_contact_no-error">Invalid phone format. Use format like +1-202-555-6261</div>');
+                    return false;
+                }
+            }
+        } else {
+            // For other numeric fields, only allow digits
+            if (charCode < 48 || charCode > 57) {
+                if (para == "salary") {
+                    $("#work-salary-id").remove();
+                    $('#salary').after('<div class="text-error" id="work-salary-id">Only numeric value allowed</div>');
+                    return false;
+                } else if (para == "qua_year") {
+                    $("#qua_pass_year").remove();
+                    $('#passing_year').after('<div class="text-error" id="qua_pass_year">Only numeric value allowed</div>');
+                    return false;
+                } else if (para == "percentage") {
+                    $("#qua_percentage").remove();
+                    $('#perce').after('<div class="text-error" id="qua_percentage">Only numeric value allowed</div>');
+                    return false;
+                } else if (para == "acc_no") {
+                    $("#uacc_ext_bank_acc_no-error").remove();
+                    $('#uacc_ext_bank_acc_no').after('<label id="uacc_ext_bank_acc_no-error" class="validation-error-label" for="uacc_ext_bank_acc_no">Only numeric value allowed</label>');
+                    return false;
+                }
+            }
         }
     }
 

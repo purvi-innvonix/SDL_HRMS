@@ -882,7 +882,7 @@ if (isset($temp_value) && !empty($temp_value)) {
                             </div>
                             <div class="form-group">
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="salm_ded_provident_fund">
-                                    Provident Fund (EPF) </label>
+                                    401(k) Deduction </label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <input type="text" id="salm_ded_provident_fund" name="salm_ded_provident_fund"
                                            class="form-control col-md-7 col-xs-12" <?php
@@ -920,7 +920,7 @@ if (isset($temp_value) && !empty($temp_value)) {
                             </div>
                             <div class="form-group">
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12"
-                                       for="salm_ded_professional_tax">Professional Tax </label>
+                                       for="salm_ded_professional_tax">State Income Tax </label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <input type="text" id="salm_ded_professional_tax"
                                            name="salm_ded_professional_tax"
@@ -940,7 +940,7 @@ if (isset($temp_value) && !empty($temp_value)) {
                             </div>
                             <div class="form-group">
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12"
-                                       for="salm_ded_employer_esic">Employer ESIC </label>
+                                       for="salm_ded_employer_esic">Employer Health Insurance </label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <input type="text" id="salm_ded_employer_esic"
                                            name="salm_ded_employer_esic"
@@ -961,7 +961,7 @@ if (isset($temp_value) && !empty($temp_value)) {
                             </div>
                             <div class="form-group">
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12"
-                                       for="salm_ded_employee_esic">Employee ESIC</label>
+                                       for="salm_ded_employee_esic">Employee Health Insurance</label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <input type="text" id="salm_ded_employee_esic"
                                            name="salm_ded_employee_esic"

@@ -146,7 +146,7 @@
                     Special
                     <p class="sal-cls-list-msg">On basic</p>
                 </th>
-                <th>PT</th>
+                <th>State Tax</th>
                 <th>
                     PF
                     <p class="sal-cls-list-msg">On basic</p>
@@ -188,28 +188,28 @@
                 		if (((isset($value["scls_basic_type"]) && !is_null($value["scls_basic_type"]) && intval($value["scls_basic_type"]) == 1))) {
                 			echo number_format($value["scls_basic_value"]) . " %";
                 		} elseif (((isset($value["scls_basic_type"]) && !is_null($value["scls_basic_type"]) && intval($value["scls_basic_type"]) == 2))) {
-                			echo "&#8377; " . number_format($value["scls_basic_value"]);
+                			echo "$ " . number_format($value["scls_basic_value"]);
                 		}
                 		echo "</td>";
                         echo "<td >";
                         if (((isset($value["scls_hra_type"]) && !is_null($value["scls_hra_type"]) && intval($value["scls_hra_type"]) == 1))) {
                             echo number_format($value["scls_hra_value"]) . " %";
                         } elseif (((isset($value["scls_hra_type"]) && !is_null($value["scls_hra_type"]) && intval($value["scls_hra_type"]) == 2))) {
-                            echo "&#8377; " . number_format($value["scls_hra_value"]);
+                            echo "$ " . number_format($value["scls_hra_value"]);
                         }
                         echo "</td>";
                         echo "<td >";
                         if (((isset($value["scls_lta_type"]) && !is_null($value["scls_lta_type"]) && intval($value["scls_lta_type"]) == 1))) {
                             echo number_format($value["scls_lta_value"]) . " %";
                         } elseif (((isset($value["scls_lta_type"]) && !is_null($value["scls_lta_type"]) && intval($value["scls_lta_type"]) == 2))) {
-                            echo "&#8377; " . number_format($value["scls_lta_value"]);
+                            echo "$ " . number_format($value["scls_lta_value"]);
                         }
                         echo "</td>";
                 		echo "<td>";
                 		if (((isset($value["scls_conveyance_type"]) && !is_null($value["scls_conveyance_type"]) && intval($value["scls_conveyance_type"]) == 1))) {
                 			echo number_format($value["scls_conveyance_value"]) . " %";
                 		} elseif (((isset($value["scls_conveyance_type"]) && !is_null($value["scls_conveyance_type"]) && intval($value["scls_conveyance_type"]) == 2))) {
-                			echo "&#8377; " . number_format($value["scls_conveyance_value"]);
+                			echo "$ " . number_format($value["scls_conveyance_value"]);
                 		}
                 		echo "</td>";
                 
@@ -217,49 +217,49 @@
                 		if (((isset($value["scls_medical_type"]) && !is_null($value["scls_medical_type"]) && intval($value["scls_medical_type"]) == 1))) {
                 			echo number_format($value["scls_medical_value"]) . " %";
                 		} elseif (((isset($value["scls_medical_type"]) && !is_null($value["scls_medical_type"]) && intval($value["scls_medical_type"]) == 2))) {
-                			echo "&#8377; " . number_format($value["scls_medical_value"]);
+                			echo "$ " . number_format($value["scls_medical_value"]);
                 		}
                 		echo "</td>";
                 		echo "<td >";
                 		if (((isset($value["scls_special_type"]) && !is_null($value["scls_special_type"]) && intval($value["scls_special_type"]) == 1))) {
                 			echo number_format($value["scls_special_value"]) . " %";
                 		} elseif (((isset($value["scls_special_type"]) && !is_null($value["scls_special_type"]) && intval($value["scls_special_type"]) == 2))) {
-                			echo "&#8377; " . number_format($value["scls_special_value"]);
+                			echo "$ " . number_format($value["scls_special_value"]);
                 		}
                 		echo "</td>";
                 		echo "<td >";
                 		if (((isset($value["scls_professional_tax_type"]) && !is_null($value["scls_professional_tax_type"]) && intval($value["scls_professional_tax_type"]) == 1))) {
                 			echo number_format($value["scls_professional_tax_value"]) . " %";
                 		} elseif (((isset($value["scls_professional_tax_type"]) && !is_null($value["scls_professional_tax_type"]) && intval($value["scls_professional_tax_type"]) == 2))) {
-                			echo "&#8377; " . number_format($value["scls_professional_tax_value"]);
+                			echo "$ " . number_format($value["scls_professional_tax_value"]);
                 		}
                 		echo "</td>";
                 		echo "<td>";
                 		if (((isset($value["scls_provident_fund_type"]) && !is_null($value["scls_provident_fund_type"]) && intval($value["scls_provident_fund_type"]) == 1))) {
                 			echo number_format($value["scls_provident_fund_value"]) . " %";
                 		} elseif (((isset($value["scls_provident_fund_type"]) && !is_null($value["scls_provident_fund_type"]) && intval($value["scls_provident_fund_type"]) == 2))) {
-                			echo "&#8377; " . number_format($value["scls_provident_fund_value"]);
+                			echo "$ " . number_format($value["scls_provident_fund_value"]);
                 		}
                 		echo "</td>";
                         /*echo "<td>";
                         if (((isset($value["scls_esic_employer_type"]) && !is_null($value["scls_esic_employer_type"]) && intval($value["scls_esic_employer_type"]) == 1))) {
                             echo number_format($value["scls_esic_employer_value"]) . " %";
                         } elseif (((isset($value["scls_esic_employer_type"]) && !is_null($value["scls_esic_employer_type"]) && intval($value["scls_esic_employer_type"]) == 2))) {
-                            echo "&#8377; " . number_format($value["scls_esic_employer_value"]);
+                            echo "$ " . number_format($value["scls_esic_employer_value"]);
                         }
                         echo "</td>";
                         echo "<td>";
                         if (((isset($value["scls_esic_employee_type"]) && !is_null($value["scls_esic_employee_type"]) && intval($value["scls_esic_employee_type"]) == 1))) {
                             echo number_format($value["scls_esic_employee_value"]) . " %";
                         } elseif (((isset($value["scls_esic_employee_type"]) && !is_null($value["scls_esic_employee_type"]) && intval($value["scls_esic_employee_type"]) == 2))) {
-                            echo "&#8377; " . number_format($value["scls_esic_employee_value"]);
+                            echo "$ " . number_format($value["scls_esic_employee_value"]);
                         }
                         echo "</td>";*/
                 		// echo "<td >";
                 		// if (((isset($value["scls_esic_type"]) && !is_null($value["scls_esic_type"]) && intval($value["scls_esic_type"]) == 1))) {
                 		// 	echo number_format($value["scls_esic_value"]) . " %";
                 		// } elseif (((isset($value["scls_esic_type"]) && !is_null($value["scls_esic_type"]) && intval($value["scls_esic_type"]) == 2))) {
-                		// 	echo "&#8377; " . number_format($value["scls_esic_value"]);
+                		// 	echo "$ " . number_format($value["scls_esic_value"]);
                 		// }
                 		// echo "</td>";
                 		echo "<td data-order='" . $created_date->getTimestamp() . "'>" . $created_date->format('d/m/Y g:i A') . "</td>";

@@ -14,7 +14,7 @@ $put_link = NULL;
 $delete_link = NULL;
 $profile_link = NULL;
 $credited_date = '';
-setlocale(LC_MONETARY, 'en_IN');
+setlocale(LC_MONETARY, 'en_US');
 
 $total_net_amount = 0;
 $total_ded_provident_fund = 0;
@@ -520,34 +520,34 @@ margin-top: 10px;
                   
                 <div class="card_row" id="salaryBreakdown">
                     <div class="card_salary">
-                        <p class="card_details_para">CTC & Bonus Summary</p>
+                        <p class="card_details_para">Compensation & Bonus Summary</p>
                         <ul class="list-group mb-3">
-                            <li class="list-group-item " data-value="<?php echo $total_ctc; ?>"><span>CTC</span>
-                                <span>&#8377; <?php echo format_currency($total_ctc); ?></span></li>
+                            <li class="list-group-item " data-value="<?php echo $total_ctc; ?>"><span>Total Compensation</span>
+                                <span>$ <?php echo format_currency($total_ctc); ?></span></li>
                             <li class="list-group-item" id="li_performance_bonus" data-value="<?php echo floatval($total_performance_bonus); ?>">
-    Performance Bonus <span id="performance_bonus">&#8377; <?php echo format_currency($total_performance_bonus); ?></span>
+    Performance Bonus <span id="performance_bonus">$ <?php echo format_currency($total_performance_bonus); ?></span>
 </li>
 
                         </ul>
-                        <div class="list-group-item total-row" id="ctcTotal">Total <span>&#8377; 0</span></div>
+                        <div class="list-group-item total-row" id="ctcTotal">Total <span>$ 0</span></div>
                     </div>
                 <div class="comparison" id="comparisonResult" style="display:flex ; justify-content:center;align-items:center"></div>
 
                     <div class="card_salary">
-                        <p class="card_details_para">Net Payable & Deductions Summary</p>
+                        <p class="card_details_para">Net Pay & Deductions</p>
                         <ul class="list-group mb-3">
-                            <li class="list-group-item" data-value="<?php echo $total_net_salary; ?>">Net Payable <span>&#8377; <?php echo format_currency($total_net_salary); ?></span></li>
-                            <li class="list-group-item" data-value="<?php echo $total_employee_provident_fund; ?>">Employee PF <span>&#8377; <?php echo format_currency($total_employee_provident_fund); ?></span></li>
-                            <li class="list-group-item" data-value="<?php echo $total_employer_provident_fund; ?>">Employer PF <span>&#8377; <?php echo format_currency($total_employer_provident_fund); ?></span></li>
-                            <li class="list-group-item" data-value="<?php echo $total_employee_esic_ded; ?>">Employee ESIC <span>&#8377; <?php echo format_currency($total_employee_esic_ded); ?></span></li>
-                            <li class="list-group-item" data-value="<?php echo $total_employer_esic_ded; ?>">Employer ESIC <span>&#8377; <?php echo format_currency($total_employer_esic_ded); ?></span></li>
-                            <li class="list-group-item" data-value="<?php echo $total_professional_tax; ?>">Professional Tax <span>&#8377; <?php echo format_currency($total_professional_tax); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_net_salary; ?>">Net Pay <span>$ <?php echo format_currency($total_net_salary); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_employee_provident_fund; ?>">Employee 401(k) <span>$ <?php echo format_currency($total_employee_provident_fund); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_employer_provident_fund; ?>">Employer 401(k) <span>$ <?php echo format_currency($total_employer_provident_fund); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_employee_esic_ded; ?>">Employee Health Insurance <span>$ <?php echo format_currency($total_employee_esic_ded); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_employer_esic_ded; ?>">Employer Health Insurance <span>$ <?php echo format_currency($total_employer_esic_ded); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_professional_tax; ?>">State Tax <span>$ <?php echo format_currency($total_professional_tax); ?></span></li>
 <li class="list-group-item" id="li_income_tax" data-value="<?php echo floatval($total_tds_ded); ?>">
-    Income Tax <span id="income_tax">&#8377; <?php echo format_currency($total_tds_ded); ?></span>
+    Federal Tax <span id="income_tax">$ <?php echo format_currency($total_tds_ded); ?></span>
 </li>
-                            <li class="list-group-item" data-value="<?php echo $total_leave_ded; ?>">Leave Deduction <span>&#8377; <?php echo format_currency($total_leave_ded); ?></span></li>
+                            <li class="list-group-item" data-value="<?php echo $total_leave_ded; ?>">Unpaid Leave Deduction <span>$ <?php echo format_currency($total_leave_ded); ?></span></li>
                         </ul>
-                        <div class="list-group-item total-row " id="deductionTotal">Total <span>&#8377; 0</span></div>
+                        <div class="list-group-item total-row " id="deductionTotal">Total <span>$ 0</span></div>
                         
                     </div>
                 </div>
@@ -614,19 +614,19 @@ margin-top: 10px;
                 </div>
             </div>
         </fieldset>
-        <h6>Step-2: <small>Net Balance And PF Sheet</small></h6>
+        <h6>Step-2: <small>Net Balance And 401(k) Contribution Report</small></h6>
         <fieldset>
             <div class="row">
                 <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 text-center step_2_buttons">
                     <!-- <button type="submit" class="btn btn-primary btn-xlg" name="download_pdf" id="download_pdf" value=""><b>Net Balance Download PDF</b></button> -->
                     <div class="col-lg-7 download_buttons" style="">
-                        <button type="submit" class="btn btn-primary  " name="download_csv_net_bal" id="download_csv_net_bal" value=""><b>HDFC File</b></button>
-                        <button type="submit" class="btn btn-primary " name="download_csv_net_bal_icici" id="download_csv_net_bal_icici" value=""><b>ICICI File</b></button>
+                        <button type="submit" class="btn btn-primary  " name="download_csv_net_bal" id="download_csv_net_bal" value=""><b>ACH Payroll File</b></button>
+                        <button type="submit" class="btn btn-primary " name="download_csv_net_bal_icici" id="download_csv_net_bal_icici" value=""><b>Direct Deposit File</b></button>
                         <!-- <hr class="margin-tb-10"> -->
-                        <button type="submit" class="btn btn-primary " name="download_pt" id="download_pt" value=""><b>PT Sheet</b></button>
-                        <!-- <button type="submit" class="btn btn-primary btn-xlg" name="download_pf" id="download_pf" value=""><b>PF Sheet Download</b></button> -->
-                        <button type="submit" class="btn btn-primary " name="download_new_pf" id="download_new_pf" value=""><b>PF Sheet</b></button>
-                                <label class="btn btn-primary" name="send_email" id="send_email" value=""><b>Send Email</b></label>
+                        <button type="submit" class="btn btn-primary " name="download_pt" id="download_pt" value=""><b>State & Local Tax Report</b></button>
+                        <!-- <button type="submit" class="btn btn-primary btn-xlg" name="download_pf" id="download_pf" value=""><b>401(k) Contribution Report Download</b></button> -->
+                        <button type="submit" class="btn btn-primary " name="download_new_pf" id="download_new_pf" value=""><b>401(k) Contribution Report</b></button>
+                                <label class="btn btn-primary" name="send_email" id="send_email" value=""><b>Send Payroll Email</b></label>
                     <!-- <hr class="margin-tb"> -->
                    </div>
                    <div class="col-lg-2 salary-credited-div" > 
@@ -659,18 +659,18 @@ margin-top: 10px;
                width="100%">
             <thead>
                 <tr>
-                    <th class="">Full Name</th>
+                    <th class="">Employee Name</th>
                     <!-- <th class="">Designation</th>
                     <th class="">Joining Date</th> -->
-                    <th class="">Salary</th>
-                    <th class="">PF</th>
-                    <th class="">PT</th>
-                    <th class="">ESIC</th>
-                    <th class="">Leave Deduction</th>
-                    <th class="">Income Tax</th>
-                    <th class="">Deduction Policy</th>
-                    <th class="">Net Payable</th>
-                    <th class="">Total Deduction</th>
+                    <th class="">Gross Pay</th>
+                    <th class="">401(k) Contribution</th>
+                    <th class="">State Tax</th>
+                    <th class="">Health Insurance</th>
+                    <th class="">Unpaid Leave</th>
+                    <th class="">Federal Tax</th>
+                    <th class="">Deduction Details</th>
+                    <th class="">Net Pay</th>
+                    <th class="">Total Deductions</th>
                     <th class="text-center" width="6%">Action</th>
                 </tr>
             </thead>
@@ -797,10 +797,10 @@ margin-top: 10px;
                                 $total_ded_total_ded_footer += $value["salary_data"]["salm_ded_total_ded"];
                                 
                                 //add the total deduction for the tooltip 
-                                $total_deductions_footer = "<table><tr ><td> Employer PF (EPF) </td><td class='text-right'> " . "&#8377; " . format_currency($total_ded_employer_provident_fund_footer) . "</td></tr><tr><td> Employee PF (EPF) </td><td class='text-right'> " . "&#8377; " . format_currency($total_ded_employee_provident_fund_footer) . "</td></tr><tr><td> Professional Tax </td><td class='text-right'> " . "&#8377; " . format_currency($total_professional_tax_footer) . "</td></tr><tr><td> Leave Deduction </td><td class='text-right'> " . "&#8377; " . format_currency($total_leave_deduction_footer) . "</td></tr><tr><td> Income Tax </td><td class='text-right'> " . "&#8377; " . format_currency($total_income_tax_footer) . "</td></tr><tr><td> Deduction Policy </td><td class='text-right'> " . "&#8377; " . format_currency($total_deduction_policy_footer) . "</td><tr><tr><td>  Employer ESIC </td><td class='text-right'> " . "&#8377; " . format_currency($total_employer_esic_footer) . "</td></tr><tr><td>  Employee ESIC </td><td class='text-right'> " . "&#8377; " . format_currency($total_employee_esic_footer) . "</td></tr><tr><td>-----------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td >Total Deductions</td><td class='text-right'> " . "&#8377; " . format_currency($total_ded_total_ded_footer) . "</td></tr></table>";
+                                $total_deductions_footer = "<table><tr ><td> Employer 401(k) </td><td class='text-right'> " . "$ " . format_currency($total_ded_employer_provident_fund_footer) . "</td></tr><tr><td> Employee 401(k) </td><td class='text-right'> " . "$ " . format_currency($total_ded_employee_provident_fund_footer) . "</td></tr><tr><td> State Tax </td><td class='text-right'> " . "$ " . format_currency($total_professional_tax_footer) . "</td></tr><tr><td> Unpaid Leave Deduction </td><td class='text-right'> " . "$ " . format_currency($total_leave_deduction_footer) . "</td></tr><tr><td> Federal Tax </td><td class='text-right'> " . "$ " . format_currency($total_income_tax_footer) . "</td></tr><tr><td> Deduction Details </td><td class='text-right'> " . "$ " . format_currency($total_deduction_policy_footer) . "</td><tr><tr><td>  Employer Health Insurance </td><td class='text-right'> " . "$ " . format_currency($total_employer_esic_footer) . "</td></tr><tr><td>  Employee Health Insurance </td><td class='text-right'> " . "$ " . format_currency($total_employee_esic_footer) . "</td></tr><tr><td>-----------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td >Total Deductions</td><td class='text-right'> " . "$ " . format_currency($total_ded_total_ded_footer) . "</td></tr></table>";
 
                                 //Tooltip for total gross amount
-                                $total_gross_amount = "<table><tr><td>Total CTC</td><td class='text-right'> &#8377; " . format_currency($total_ctc) . "</td></tr><tr><td>Total Employer PF (EPF)</td><td class='text-right'> - &#8377; " . format_currency($total_ded_employer_provident_fund_footer) . "</td></tr><tr><td>---------------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td>Total Gross</td><td class='text-right'> &#8377; " . format_currency($total_ctc - $total_ded_employer_provident_fund_footer) . "</td></tr></table>";
+                                $total_gross_amount = "<table><tr><td>Total Compensation</td><td class='text-right'> $ " . format_currency($total_ctc) . "</td></tr><tr><td>Total Employer 401(k)</td><td class='text-right'> - $ " . format_currency($total_ded_employer_provident_fund_footer) . "</td></tr><tr><td>---------------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td>Total Gross Pay</td><td class='text-right'> $ " . format_currency($total_ctc - $total_ded_employer_provident_fund_footer) . "</td></tr></table>";
 
                                 // if (isset($value["uacc_ext_join_date"]) && !empty($value["uacc_ext_join_date"])) {
                                 //     echo "<td data-order='" . $uacc_ext_join_date->getTimestamp() . "'>" . $uacc_ext_join_date->format('j F, Y') . "</td>";
@@ -848,41 +848,41 @@ margin-top: 10px;
                                     $td_color = 'background-color: #ffae94;';
                                 }
 
-                                $net_amount_data = "<table><tr><td>Basic Salary </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_basic"]) . "</td></tr><tr><td>HRA </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_hra"]) . "</td></tr><tr><td>LTA </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_lta"]) . "</td></tr><tr><td>Conveyance Allowance </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_conveyance"]) . "</td></tr><tr><td>Medical Reimbursement </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_medical"]) . "</td></tr><tr><td>Special Allowance </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_special"]) . "</td></tr><tr><td>Performance Allowance </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_perform_allow"]) . "</td></tr><tr><td>Performance Bonus </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_perform_bonus"]) . "</td></tr><tr><td>Variable </td><td>: " . "&#8377; " . money_format('%!i', ($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td></tr><tr><td>EL Encash Amount </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_el_encash_amount"]) . "</td></tr><tr><td>Other </td><td>: " . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_ear_other"]) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td> Net Payable Amount</td><td>: " . "&#8377; " .  money_format('%!i', $total_netpayble) . "</td></tr><tr><td></td><td class='text-center'>&nbsp;</td></tr><tr><td> Gross Amount</td><td>: " . "&#8377; " . money_format('%!i', $total_net_earning) . "</td></tr></table>";
+                                $net_amount_data = "<table><tr><td>Basic Salary </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_basic"]) . "</td></tr><tr><td>HRA </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_hra"]) . "</td></tr><tr><td>LTA </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_lta"]) . "</td></tr><tr><td>Conveyance Allowance </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_conveyance"]) . "</td></tr><tr><td>Medical Reimbursement </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_medical"]) . "</td></tr><tr><td>Special Allowance </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_special"]) . "</td></tr><tr><td>Performance Allowance </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_perform_allow"]) . "</td></tr><tr><td>Performance Bonus </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_perform_bonus"]) . "</td></tr><tr><td>Variable </td><td>: " . "$ " . money_format('%!i', ($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td></tr><tr><td>EL Encash Amount </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_el_encash_amount"]) . "</td></tr><tr><td>Other </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_other"]) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td> Net Pay Amount</td><td>: " . "$ " .  money_format('%!i', $total_netpayble) . "</td></tr><tr><td></td><td class='text-center'>&nbsp;</td></tr><tr><td> Gross Amount</td><td>: " . "$ " . money_format('%!i', $total_net_earning) . "</td></tr></table>";
 
-                                $total_salary_data = "<table><tr><td>Basic Salary </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_basic"]) . "</td></tr><tr><td>HRA </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_hra"]) . "</td></tr><tr><td>LTA </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_lta"]) . "</td></tr><tr><td>Conveyance Allowance </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_conveyance"]) . "</td></tr><tr><td>Medical Reimbursement </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_medical"]) . "</td></tr><tr><td>Special Allowance </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_special"]) . "</td></tr><tr><td>Performance Allowance </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_perform_allow"]) . "</td></tr><tr><td>Performance Bonus </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_perform_bonus"]) . "</td></tr><tr><td>Variable </td><td>: " . "&#8377; " . formatCurrency(($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td></tr><tr><td>EL Encash Amount </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_el_encash_amount"]) . "</td></tr><tr><td>Other </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ear_other"]) . "</td></tr><tr><td>Deduction  </td><td>: " . "&#8377; " .  formatCurrency($some_deduction) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total Salary</td><td>: " . "&#8377; " . formatCurrency($total_salary) . "</td></tr></table>";
+                                $total_salary_data = "<table><tr><td>Basic Salary </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_basic"]) . "</td></tr><tr><td>HRA </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_hra"]) . "</td></tr><tr><td>LTA </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_lta"]) . "</td></tr><tr><td>Conveyance Allowance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_conveyance"]) . "</td></tr><tr><td>Medical Reimbursement </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_medical"]) . "</td></tr><tr><td>Special Allowance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_special"]) . "</td></tr><tr><td>Performance Allowance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_perform_allow"]) . "</td></tr><tr><td>Performance Bonus </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_perform_bonus"]) . "</td></tr><tr><td>Variable </td><td>: " . "$ " . formatCurrency(($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td></tr><tr><td>EL Encash Amount </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_el_encash_amount"]) . "</td></tr><tr><td>Other </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_other"]) . "</td></tr><tr><td>Deduction  </td><td>: " . "$ " .  formatCurrency($some_deduction) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total Salary</td><td>: " . "$ " . formatCurrency($total_salary) . "</td></tr></table>";
 
-                                $total_deduction_data = "<table><tr><td>Employer PF (EPF) </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ded_provident_fund"]) . "</td></tr><tr><td>Employee PF (EPF) </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ded_provident_fund"]) . "</td></tr><tr><td>Professional Tax </td><td>: " . "&#8377; " . formatCurrency($salm_ded_professional_tax) . "</td></tr><tr><td>Leave Deduction </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ded_leave_ded"]) . "</td></tr><tr><td>Income Tax </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_tds_ded"]) . "</td></tr><tr><td>Deduction Policy </td><td>: " . "&#8377; " . formatCurrency(($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td><tr><tr><td>Employer ESIC </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ded_employer_esic"]) . "</td></tr><tr><td>Employee ESIC </td><td>: " . "&#8377; " . formatCurrency($value["salary_data"]["salm_ded_employee_esic"]) . "</td></tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total Deduction</td><td>: " . "&#8377; " . formatCurrency($salm_ded_total_ded) . "</td></tr></table>";
-
-                                echo "<td style='" . $td_color . " '>" . '<span data-popup="popover" title="<b>Salary Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $total_salary_data . '">' . "&#8377; " . money_format('%!i', $value["uacc_ext_salary"]) . "<span></td>";
+                                
+                                $total_deduction_data = "<table><tr><td>Employer 401(k) </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_provident_fund"]) . "</td></tr><tr><td>Employee 401(k) </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_provident_fund"]) . "</td></tr><tr><td>State Tax </td><td>: " . "$ " . formatCurrency($salm_ded_professional_tax) . "</td></tr><tr><td>Unpaid Leave Deduction </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_leave_ded"]) . "</td></tr><tr><td>Federal Tax </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_tds_ded"]) . "</td></tr><tr><td>Deduction Details </td><td>: " . "$ " . formatCurrency(($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td><tr><tr><td>Employer Health Insurance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_employer_esic"]) . "</td></tr><tr><td>Employee Health Insurance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_employee_esic"]) . "</td></tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total Employee Deductions</td><td>: " . "$ " . formatCurrency($salm_ded_total_ded) . "</td></tr></table>";
+                                echo "<td style='" . $td_color . " '>" . '<span data-popup="popover" title="<b>Salary Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $total_salary_data . '">' . "$ " . money_format('%!i', $value["uacc_ext_salary"]) . "<span></td>";
 
                                 $pf_employee = $value["salary_data"]["salm_ded_provident_fund"];
                                 $pf_employer = $value["salary_data"]["salm_ded_employer_provident_fund"];
                                 $pf_total = $pf_employee + $pf_employer;
-                                $pf_data = "<table><tr><td>Employee PF (EPF) </td><td>: " . "&#8377; " . format_currency($pf_employee) . "</td></tr><tr><td>Employer PF (EPF) </td><td>: " . "&#8377; " . format_currency($pf_employer) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total PF </td><td>: " . "&#8377; " . format_currency($pf_total) . "</td></tr></table>";
+                                $pf_data = "<table><tr><td>Employee 401(k) </td><td>: " . "$ " . format_currency($pf_employee) . "</td></tr><tr><td>Employer 401(k) </td><td>: " . "$ " . format_currency($pf_employer) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total PF </td><td>: " . "$ " . format_currency($pf_total) . "</td></tr></table>";
 
                                 $esic_employee = $value["salary_data"]["salm_ded_employee_esic"];
                                 $esic_employer = $value["salary_data"]["salm_ded_employer_esic"];
                                 $esic_total = $esic_employee + $esic_employer;
-                                $esic_data = "<table><tr><td>Employee ESIC </td><td>: " . "&#8377; " . format_currency($esic_employee) . "</td></tr><tr><td>Employer ESIC </td><td>: " . "&#8377; " . format_currency($esic_employer) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total ESIC </td><td>: " . "&#8377; " . format_currency($esic_total) . "</td></tr></table>";
+                                $esic_data = "<table><tr><td>Employee Health Insurance </td><td>: " . "$ " . format_currency($esic_employee) . "</td></tr><tr><td>Employer Health Insurance </td><td>: " . "$ " . format_currency($esic_employer) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total ESIC </td><td>: " . "$ " . format_currency($esic_total) . "</td></tr></table>";
 
                                 $deduction_policy_amount = $value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"];
 
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($pf_total) . "'>" . '<span data-popup="popover" title="<b>PF Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $pf_data . ' ">' . "&#8377; " . format_currency($pf_total) . "</span></td>";
+                                echo "<td style='" . $td_color . "' data-order='" . floatval($pf_total) . "'>" . '<span data-popup="popover" title="<b>401(k) Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $pf_data . ' ">' . "$ " . format_currency($pf_total) . "</span></td>";
 
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_ded_professional_tax"]) . "'>" . "&#8377; " . format_currency($value["salary_data"]["salm_ded_professional_tax"]) . "</td>";
+                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_ded_professional_tax"]) . "'>" . "$ " . format_currency($value["salary_data"]["salm_ded_professional_tax"]) . "</td>";
 
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($esic_total) . "'>" . '<span data-popup="popover" title="<b>ESIC Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $esic_data . ' ">' . "&#8377; " . format_currency($esic_total) . "</span></td>";
+                                echo "<td style='" . $td_color . "' data-order='" . floatval($esic_total) . "'>" . '<span data-popup="popover" title="<b>Health Insurance Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $esic_data . ' ">' . "$ " . format_currency($esic_total) . "</span></td>";
 
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_ded_leave_ded"]) . "'>" . "&#8377; " . format_currency($value["salary_data"]["salm_ded_leave_ded"]) . "</td>";
+                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_ded_leave_ded"]) . "'>" . "$ " . format_currency($value["salary_data"]["salm_ded_leave_ded"]) . "</td>";
 
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_tds_ded"]) . "'>" . "&#8377; " . format_currency($value["salary_data"]["salm_tds_ded"]) . "</td>";
+                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_tds_ded"]) . "'>" . "$ " . format_currency($value["salary_data"]["salm_tds_ded"]) . "</td>";
 
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($deduction_policy_amount) . "'>" . "&#8377; " . format_currency($deduction_policy_amount) . "</td>";
+                                echo "<td style='" . $td_color . "' data-order='" . floatval($deduction_policy_amount) . "'>" . "$ " . format_currency($deduction_policy_amount) . "</td>";
 
-                                echo "<td style='" . $td_color . "'>" . '<span data-popup="popover" title="<b>Net Payable Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $net_amount_data . ' ">' . "&#8377; " . money_format('%!i', $value["salary_data"]["salm_net_amount"]) . "<span></td>";
+                                echo "<td style='" . $td_color . "'>" . '<span data-popup="popover" title="<b>Net Pay Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $net_amount_data . ' ">' . "$ " . money_format('%!i', $value["salary_data"]["salm_net_amount"]) . "<span></td>";
 
-                                echo "<td style='" . $td_color . "'>" . '<span data-popup="popover" title="<b>Deduction Detail</b>" data-html="true" data-trigger="hover" data-placement="left" data-content=" ' . $total_deduction_data . ' ">' . "&#8377; " . money_format('%!i', $salm_ded_total_ded) . "<span></td>";
+                                echo "<td style='" . $td_color . "'>" . '<span data-popup="popover" title="<b>Deduction Detail</b>" data-html="true" data-trigger="hover" data-placement="left" data-content=" ' . $total_deduction_data . ' ">' . "$ " . money_format('%!i', $salm_ded_total_ded) . "<span></td>";
 
                                 echo "<td class='text-center' width='6%''><ul class='icons-list'>" . $hold_td . $view_link_td . $edit_link_td . $send_email_td . "</ul></td>";
                                 echo '</tr>';
@@ -900,15 +900,15 @@ margin-top: 10px;
                 <div class="static-footer-btn sticky ">
                     <div class="col-md-9 text-start" style="padding-left: 0px;display: flex;align-items: center;">
                      <div class="col-md-3 text-start" style="padding: 0px;display: flex;flex-direction: column;align-items:center;" >
-                                                <span class="text-muted text-size-small text-bold">Total CTC</span>
+                                                <span class="text-muted text-size-small text-bold">Total Compensation</span>
 
-                        <h5 class="text-semibold no-margin"><i class="icon-coins position-left text-info"></i> <?php echo "&#8377; ". format_currency($total_ctc); ?></h5>
+                        <h5 class="text-semibold no-margin"><i class="icon-coins position-left text-info"></i> <?php echo "$ ". format_currency($total_ctc); ?></h5>
                     </div><span class="col-md-1 text-center operator-size">-</span>
                     <div class="col-md-3 text-start"
                     style="padding: 0px; display: flex;flex-direction: column;align-items:center;"
                         data-popup="popover"
                         data-template='<div class="popover popover-custom-title" role="tooltip"><div class="arrow"></div><h3 class="popover-title"></h3><div class="popover-content"></div></div>'
-                        title="<b >Total Deduction Details</b>"
+                        title="<b >Total Employee Deductions Details</b>"
                         data-html="true"
                         data-trigger="hover"
                         data-placement="top"
@@ -918,34 +918,34 @@ margin-top: 10px;
                         </span>
                         <h5 class="text-semibold no-margin">
                             <i class="icon-piggy-bank position-left text-green"></i>
-                            <?php echo "&#8377; " . format_currency($total_ded_amount); ?>
+                            <?php echo "$ " . format_currency($total_ded_amount); ?>
                         </h5>  
                     </div><span class="col-md-1 text-center operator-size">=</span>
                     <div class=" text-start " style="padding: 0px; display: flex;flex-direction: column;align-items:center;">
-                                                <span class="text-muted text-size-small text-bold">Total Net Payable</span>
+                                                <span class="text-muted text-size-small text-bold">Total Net Pay</span>
 
-                        <h5 class="text-semibold no-margin"><i class="icon-coin-dollar position-left text-info"></i> <?php echo "&#8377; "; ?><span class="net-amount"></span></h5>
+                        <h5 class="text-semibold no-margin"><i class="icon-coin-dollar position-left text-info"></i> <?php echo "$ "; ?><span class="net-amount"></span></h5>
                     </div></div>
                     <div class="col-md-3"></div>
                      <div class="col-md-4"
                      style="display: flex;flex-direction: column;align-items:center;" data-popup="popover"
                      data-align="right"
                         data-template='<div class="popover popover-custom-title" role="tooltip"><div class="arrow"></div><h3 class="popover-title"></h3><div class="popover-content"></div></div>'
-                        title="<b >Total Gross Amount</b>"
+                        title="<b >Total Gross Pay Amount</b>"
                         data-html="true"
                         data-trigger="hover"
                         data-placement="top"      
                         data-content="<?php echo $total_gross_amount; ?>">
                       
-                        <span class="text-muted text-size-small text-bold " style="">Total Gross</span>
+                        <span class="text-muted text-size-small text-bold " style="">Total Gross Pay</span>
                         <h5 class="text-semibold no-margin">
     <i class="icon-cash4 position-left text-orange"></i>
-    <?php echo '&#8377; ' . format_currency($total_ctc - $total_ded_employer_provident_fund); ?>
+    <?php echo '$ ' . format_currency($total_ctc - $total_ded_employer_provident_fund); ?>
 </h5>                        
                 
                     </div>
                     <!-- <div class="col-md-3 text-center">
-                        <h5 class="text-semibold no-margin"><i class="icon-piggy-bank position-left text-green"></i> <?php echo "&#8377; " . format_currency($total_ded_amount); ?></h5>
+                        <h5 class="text-semibold no-margin"><i class="icon-piggy-bank position-left text-green"></i> <?php echo "$ " . format_currency($total_ded_amount); ?></h5>
                         <span class="text-muted text-size-small">Total Deductions</span>
                     </div> -->
                     
@@ -1061,17 +1061,17 @@ margin-top: 10px;
                                     },
                                     success: function(response) {
                                         if(response.is_success){
-                                            $('#performance_bonus').text('₹ ' + parseFloat(response.increment_total).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                                            $('#performance_bonus').text('\$ ' + parseFloat(response.increment_total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                                             $('#li_performance_bonus').attr('data-value', response.increment_total);
 
-                                            $('#income_tax').text('₹ ' + parseFloat(response.tds_total).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                                            $('#income_tax').text('\$ ' + parseFloat(response.tds_total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
                                             $('#li_income_tax').attr('data-value', response.tds_total);
 
                                         } else {
-                                            $('#performance_bonus').text('₹ 0.00');
+                                            $('#performance_bonus').text('$ 0.00');
                                             $('#li_performance_bonus').attr('data-value', 0);
 
-                                            $('#income_tax').text('₹ 0.00');
+                                            $('#income_tax').text('$ 0.00');
                                             $('#li_income_tax').attr('data-value', 0);
 
                                             show_stack('error','No data found.');
@@ -1515,8 +1515,8 @@ margin-top: 10px;
                 data-html="true"
                 data-trigger="hover"
                 data-placement="left"
-                title="<b>Net Payable Missmatch</b>"
-                data-content="Net Payable and deduction calculation mismatch detected."
+                title="<b>Net Pay Missmatch</b>"
+                data-content="Net Pay and deduction calculation mismatch detected."
                 class="icon-info22  cursor-pointer ml-2"
                 style="font-size: 16px;color: #dc8581;"
             >
@@ -1596,7 +1596,7 @@ function animateBreakdown() {
         });
 
         let roundedTotal = roundToNearestInt(total);
-        totalRow.textContent = "₹ " + roundedTotal.toLocaleString("en-IN");
+        totalRow.textContent = "\$ " + roundedTotal.toLocaleString("en-US");
 
         // Mark section done
         finishedSections++;
@@ -1642,17 +1642,17 @@ function animateBreakdown() {
             dedTotalChange.style.backgroundColor = "#dc8581";
 
             if(ctcTotal > dedTotal){
-                resultNoteEl.innerHTML = "Total CTC & Bonus is higher than total Net Payable & Deductions.";
+                resultNoteEl.innerHTML = "Total Compensation & Bonus is higher than total Net Pay & Deductions.";
                 performanceBonusTotal.style.color = "#dc8581";
             }else{
-                resultNoteEl.innerHTML = "Total CTC & Bonus is lower than total Net Payable & Deductions.";
+                resultNoteEl.innerHTML = "Total Compensation & Bonus is lower than total Net Pay & Deductions.";
                 incometaxTotal.style.color = "#dc8581";
             }
         }
     }
     function roundToNearestInt(value) {
         let num = Math.round(parseFloat(value)); 
-        return num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
 

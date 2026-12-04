@@ -206,8 +206,8 @@ if (isset($temp_value) && !empty($temp_value)) {
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="uacc_ext_contact_no1">Contact Number</label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <?php echo form_error('uacc_ext_contact_no1'); ?>
-                                    <input type="text" id="uacc_ext_contact_no1" name="uacc_ext_contact_no1" class="form-control col-md-7 col-xs-12"
-                                    <?php
+                                     <input type="text" id="uacc_ext_contact_no1" name="uacc_ext_contact_no1" class="form-control col-md-7 col-xs-12" onkeypress="return isNumberCheck(event,'contact_no1')"
+                                     <?php
 $field_value = NULL;
 $temp_value = set_value('uacc_ext_contact_no1');
 if (isset($temp_value) && !empty($temp_value)) {
@@ -216,16 +216,16 @@ if (isset($temp_value) && !empty($temp_value)) {
 	$field_value = ($is_update ? $profile_data['uacc_ext_contact_no1'] : NULL);
 }
 ?>
-                                           value="<?php echo $field_value; ?>"
-                                           />
-                                           <?php echo form_error('uacc_ext_contact_no1'); ?>
+                                            value="<?php echo $field_value; ?>"
+                                            />
+                                            <?php echo form_error('uacc_ext_contact_no1'); ?>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="uacc_ext_contact_no2">Alternate Number</label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
-                                    <input type="text" id="uacc_ext_contact_no2" name="uacc_ext_contact_no2" class="form-control col-md-7 col-xs-12"
-                                    <?php
+                                     <input type="text" id="uacc_ext_contact_no2" name="uacc_ext_contact_no2" class="form-control col-md-7 col-xs-12" onkeypress="return isNumberCheck(event,'contact_no2')"
+                                     <?php
 $field_value = NULL;
 $temp_value = set_value('uacc_ext_contact_no2');
 if (isset($temp_value) && !empty($temp_value)) {
@@ -234,9 +234,9 @@ if (isset($temp_value) && !empty($temp_value)) {
 	$field_value = ($is_update ? $profile_data['uacc_ext_contact_no2'] : NULL);
 }
 ?>
-                                           value="<?php echo $field_value; ?>"
-                                           />
-                                           <?php echo form_error('uacc_ext_contact_no2'); ?>
+                                            value="<?php echo $field_value; ?>"
+                                            />
+                                            <?php echo form_error('uacc_ext_contact_no2'); ?>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -353,6 +353,7 @@ if (isset($temp_value) && !empty($temp_value)) {
 
 <script src="<?php echo base_url() . "assets/js/"; ?>custom.js"></script>
 <script src="<?php echo base_url() . "assets/vendors/"; ?>parsleyjs/dist/parsley.min.js"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/employee.js?v=20261204"></script>
 
 <script type="text/javascript">
 $(document).ready(function () {

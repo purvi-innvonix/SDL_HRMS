@@ -1257,276 +1257,276 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                  <!-- <div style="display: <?php echo $display_checkbox; ?>" ><input type="checkbox" id="user_declaration" name="user_declaration" /><span class="profile_declaration_statement">I hereby declare that the information furnished above is true and accurate.</span></div> -->
                               </div>
                            </div>
-                           <!--Start Identity Information module-->
-                           <div class="panel panel-white">
-                              <div class="panel-heading">
-                                 <h4 class="text-semibold panel-title theme-color">
-                                    Identity Information 
-                                 </h4>
-                                 <div class="heading-elements">
-                                    <ul class="icons-list">
-                                       <li><a data-action="collapse"></a></li>
-                                    </ul>
-                                 </div>
-                              </div>
-                                 <div class="panel-body">
-                                    <?php 
-                                       $ide_error_icon = (!$emp_edit) ? "<span class='required'>*</span>"  : "";
-                                     ?>
-                                    <div class="form-group">
-                                       <label for="uacc_ext_adhaar_card_name" class="control-label text-nowrap col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Aadhar Card:<?= $edit_user_admin_error; ?></label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_adhaar_card_name');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_adhaar_card_name'];
-                                             }
-
-                                          if($edit_user_admin){  
-                                             ?>
-                                             <input type="text" name="uacc_ext_adhaar_card_name" id="uacc_ext_adhaar_card_name" class="form-control" tabindex="33" placeholder="Name on Aadhar Card" value="<?php echo $field_value; ?>">
-                                             <?php echo form_error('uacc_ext_adhaar_card_name');
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
+                            <!--Start Identity Information module (Hidden)-->
+                            <div class="panel panel-white" style="display: none;">
+                               <div class="panel-heading">
+                                  <h4 class="text-semibold panel-title theme-color">
+                                     Identity Information 
+                                  </h4>
+                                  <div class="heading-elements">
+                                     <ul class="icons-list">
+                                        <li><a data-action="collapse"></a></li>
+                                     </ul>
+                                  </div>
+                               </div>
+                                  <div class="panel-body">
+                                     <?php 
+                                        $ide_error_icon = (!$emp_edit) ? "<span class='required'>*</span>"  : "";
+                                      ?>
+                                     <div class="form-group">
+                                        <label for="uacc_ext_adhaar_card_name" class="control-label text-nowrap col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Aadhar Card:<?= $edit_user_admin_error; ?></label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_adhaar_card_name');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_adhaar_card_name'];
+                                              }
+ 
+                                           if($edit_user_admin){  
                                               ?>
-                                       </div>
-                                       <label for="uacc_ext_adhaar_card" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Aadhar Card No:<?= $edit_user_admin_error; ?></label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_adhaar_card');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_adhaar_card'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_adhaar_card" id="uacc_ext_adhaar_card" class="form-control adhaar-mask" tabindex="34" placeholder="Aadhar Card No" value="<?php echo $field_value; ?>">
-                                             <?php echo form_error('uacc_ext_adhaar_card'); 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
-                                             ?>
-                                       </div>
-                                    </div>
-                                    <div class="form-group">
-                                       <label for="uacc_ext_pan_name" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on PAN Card:<?= $edit_user_admin_error; ?></label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_pan_name');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_pan_name'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_pan_name" id="uacc_ext_pan_name" class="form-control" tabindex="35" placeholder="Name on PAN Card" value="<?php echo $field_value; ?>">
-                                             <?php echo form_error('uacc_ext_pan_name'); 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
-                                          ?>
-                                       </div>
-                                       <label for="uacc_ext_pan_no" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">PAN Card No:<?= $edit_user_admin_error; ?></label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_pan_no');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_pan_no'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_pan_no" id="uacc_ext_pan_no" class="form-control pan-mask" tabindex="36" placeholder="PAN Card No" value="<?php echo $field_value; ?>">
-                                             <?php echo form_error('uacc_ext_pan_no'); 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
-                                             ?>
-                                       </div>
-                                    </div>
-                                    <div class="form-group">
-                                       <label for="uacc_ext_driving_licence_name" id="licence-label" class="control-label text-nowrap col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Driving Licence:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_driving_licence_name');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_driving_licence_name'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_driving_licence_name" id="uacc_ext_driving_licence_name" tabindex="37" class="form-control" placeholder="Name on Driving Licence" value="<?php echo $field_value; ?>">
-                                             <?php 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
-                                             ?>
-                                       </div>
-                                       <label for="uacc_ext_driving_licence" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Driving Licence No:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_driving_licence');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_driving_licence'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_driving_licence" id="uacc_ext_driving_licence" tabindex="38" class="form-control" placeholder="Driving Licence No" value="<?php echo $field_value; ?>">
-                                             <?php 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
-                                             ?>
-                                       </div>
-                                    </div>
-                                    <div class="form-group">
-                                       <label for="uacc_ext_passport_name" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Passport:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_passport_name');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_passport_name'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_passport_name" id="uacc_ext_passport_name" class="form-control" placeholder="Name on Passport" tabindex="39" value="<?php echo $field_value; ?>">
-                                             <?php 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }   
-                                             ?>
-                                       </div>
-                                       <label for="uacc_ext_passport" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Passport No:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_passport');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_passport'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_passport" id="uacc_ext_passport" class="form-control" placeholder="Passport No" tabindex="40" value="<?php echo $field_value; ?>">
-                                          <?php }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          } ?>
-                                       </div>
-                                    </div>
-                                    <div class="form-group">
-                                       <label for="uacc_ext_election_card_name" class="control-label text-nowrap col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Election Card:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_election_card_name');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_election_card_name'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_election_card_name" id="uacc_ext_election_card_name" class="form-control" placeholder="Name on Election Card" tabindex="41" value="<?php echo $field_value; ?>">
-                                          <?php
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }  
-                                          ?>
-                                       </div>
-                                       <label for="uacc_ext_election_card" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Election Card No:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_election_card');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_election_card'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" name="uacc_ext_election_card" id="uacc_ext_election_card" class="form-control" placeholder="Election Card No" tabindex="42" value="<?php echo $field_value; ?>">
-                                             <?php 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }
-                                             ?>
-                                       </div>
-                                    </div>
-                                    <div class="form-group">
-                                       <label for="uacc_ext_uan_number" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">UAN<br/>(Universal Account Number) No: </label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_ext_uan_number');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_ext_uan_number'];
-                                             }
-
-                                          if($edit_user_admin){   
-                                             ?>
-                                             <input type="text" class="form-control" placeholder="UAN No" id="uacc_ext_uan_number" tabindex="43" name="uacc_ext_uan_number" value="<?php echo $field_value; ?>">
-                                             <label class="uan_note">Notes: if you have PF in previous company, please add UAN No. here</label>
-                                             <?php 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          } 
-                                          ?>
-                                       </div>
-                                       <label for="uacc_esic_no" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">ESIC No:</label>
-                                       <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
-                                          <?php
-                                             $field_value = NULL;
-                                             $temp_value = set_value('uacc_esic_no');
-                                             if (isset($temp_value) && !empty($temp_value)) {
-                                                $field_value = $temp_value;
-                                             } else {
-                                                $field_value = $profile_data['uacc_esic_no'];
-                                             }
-
-                                          if($edit_user_admin){  
-                                             ?>
-                                             <input type="text" name="uacc_esic_no" id="uacc_esic_no" class="form-control" placeholder="ESIC No" tabindex="43" value="<?php echo $field_value; ?>">
-                                             <?php 
-                                          }else{
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
-                                          }
-                                             ?>
-                                       </div>
-                                    </div>
-                                 </div>
-                           </div>
-                           <!--End Identity Information module-->
+                                              <input type="text" name="uacc_ext_adhaar_card_name" id="uacc_ext_adhaar_card_name" class="form-control" tabindex="33" placeholder="Name on Aadhar Card" value="<?php echo $field_value; ?>">
+                                              <?php echo form_error('uacc_ext_adhaar_card_name');
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                               ?>
+                                        </div>
+                                        <label for="uacc_ext_adhaar_card" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Aadhar Card No:<?= $edit_user_admin_error; ?></label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_adhaar_card');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_adhaar_card'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_adhaar_card" id="uacc_ext_adhaar_card" class="form-control adhaar-mask" tabindex="34" placeholder="Aadhar Card No" value="<?php echo $field_value; ?>">
+                                              <?php echo form_error('uacc_ext_adhaar_card'); 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                              ?>
+                                        </div>
+                                     </div>
+                                     <div class="form-group">
+                                        <label for="uacc_ext_pan_name" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on PAN Card:<?= $edit_user_admin_error; ?></label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_pan_name');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_pan_name'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_pan_name" id="uacc_ext_pan_name" class="form-control" tabindex="35" placeholder="Name on PAN Card" value="<?php echo $field_value; ?>">
+                                              <?php echo form_error('uacc_ext_pan_name'); 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                           ?>
+                                        </div>
+                                        <label for="uacc_ext_pan_no" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">PAN Card No:<?= $edit_user_admin_error; ?></label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_pan_no');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_pan_no'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_pan_no" id="uacc_ext_pan_no" class="form-control pan-mask" tabindex="36" placeholder="PAN Card No" value="<?php echo $field_value; ?>">
+                                              <?php echo form_error('uacc_ext_pan_no'); 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                              ?>
+                                        </div>
+                                     </div>
+                                     <div class="form-group">
+                                        <label for="uacc_ext_driving_licence_name" id="licence-label" class="control-label text-nowrap col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Driving Licence:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_driving_licence_name');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_driving_licence_name'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_driving_licence_name" id="uacc_ext_driving_licence_name" tabindex="37" class="form-control" placeholder="Name on Driving Licence" value="<?php echo $field_value; ?>">
+                                              <?php 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                              ?>
+                                        </div>
+                                        <label for="uacc_ext_driving_licence" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Driving Licence No:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_driving_licence');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_driving_licence'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_driving_licence" id="uacc_ext_driving_licence" tabindex="38" class="form-control" placeholder="Driving Licence No" value="<?php echo $field_value; ?>">
+                                              <?php 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                              ?>
+                                        </div>
+                                     </div>
+                                     <div class="form-group">
+                                        <label for="uacc_ext_passport_name" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Passport:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_passport_name');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_passport_name'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_passport_name" id="uacc_ext_passport_name" class="form-control" placeholder="Name on Passport" tabindex="39" value="<?php echo $field_value; ?>">
+                                              <?php 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }   
+                                              ?>
+                                        </div>
+                                        <label for="uacc_ext_passport" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Passport No:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_passport');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_passport'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_passport" id="uacc_ext_passport" class="form-control" placeholder="Passport No" tabindex="40" value="<?php echo $field_value; ?>">
+                                           <?php }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           } ?>
+                                        </div>
+                                     </div>
+                                     <div class="form-group">
+                                        <label for="uacc_ext_election_card_name" class="control-label text-nowrap col-lg-2 col-md-2 col-sm-2 col-xs-2">Name on Election Card:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_election_card_name');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_election_card_name'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_election_card_name" id="uacc_ext_election_card_name" class="form-control" placeholder="Name on Election Card" tabindex="41" value="<?php echo $field_value; ?>">
+                                           <?php
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }  
+                                           ?>
+                                        </div>
+                                        <label for="uacc_ext_election_card" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Election Card No:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_election_card');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_election_card'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" name="uacc_ext_election_card" id="uacc_ext_election_card" class="form-control" placeholder="Election Card No" tabindex="42" value="<?php echo $field_value; ?>">
+                                              <?php 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }
+                                              ?>
+                                        </div>
+                                     </div>
+                                     <div class="form-group">
+                                        <label for="uacc_ext_uan_number" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">UAN<br/>(Universal Account Number) No: </label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_ext_uan_number');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_ext_uan_number'];
+                                              }
+ 
+                                           if($edit_user_admin){   
+                                              ?>
+                                              <input type="text" class="form-control" placeholder="UAN No" id="uacc_ext_uan_number" tabindex="43" name="uacc_ext_uan_number" value="<?php echo $field_value; ?>">
+                                              <label class="uan_note">Notes: if you have PF in previous company, please add UAN No. here</label>
+                                              <?php 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           } 
+                                           ?>
+                                        </div>
+                                        <label for="uacc_esic_no" class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">ESIC No:</label>
+                                        <div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
+                                           <?php
+                                              $field_value = NULL;
+                                              $temp_value = set_value('uacc_esic_no');
+                                              if (isset($temp_value) && !empty($temp_value)) {
+                                                 $field_value = $temp_value;
+                                              } else {
+                                                 $field_value = $profile_data['uacc_esic_no'];
+                                              }
+ 
+                                           if($edit_user_admin){  
+                                              ?>
+                                              <input type="text" name="uacc_esic_no" id="uacc_esic_no" class="form-control" placeholder="ESIC No" tabindex="43" value="<?php echo $field_value; ?>">
+                                              <?php 
+                                           }else{
+                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$field_value.'</b></label>';
+                                           }
+                                              ?>
+                                        </div>
+                                     </div>
+                                  </div>
+                            </div>
+                            <!--End Identity Information module-->
                            <!--Start Reporting To module-->
                            <div class="panel panel-white">
                               <div class="panel-heading">
@@ -4341,7 +4341,7 @@ if(salary_edit){
 <link rel="stylesheet" type="text/css" href="//cdn.jsdelivr.net/bootstrap.daterangepicker/2/daterangepicker.css" />
 <!-- <link rel="stylesheet" type="text/css" href=""/> -->
 <script src="<?php echo base_url('assets/ckeditor/ckeditor.js'); ?>"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/employee.js?v=<?php echo $this->config->item('curr_ver')?>"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/employee.js?v=20261204"></script>
 <!--script for sweet confirm box-->
 <link rel="stylesheet" href="<?php echo base_url() . 'assets/css/jquery-confirm.min.css';?>">
 <script src="<?php echo base_url() . 'assets/js/jquery-confirm.min.js';?>"></script>

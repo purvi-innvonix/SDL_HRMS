@@ -312,7 +312,7 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         </tr>
 
         <tr>
-            <td class="text-left text-nowrap" colspan="2">Medical Allowance</td>
+            <td class="text-left text-nowrap" colspan="2">Medical Reimbursement</td>
             <td class="text-right sal-amount" colspan="2">
                 <?= money_format('%!i', $cal_medical); ?>
             </td>

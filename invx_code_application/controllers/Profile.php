@@ -37,8 +37,8 @@ class Profile extends My_CI_controller {
 					/* Custom fileds */
 					array('field' => 'uacc_ext_designation', 'label' => 'Designation', 'rules' => 'trim|numeric'),
 					array('field' => 'uacc_ext_dept_id', 'label' => 'Department', 'rules' => 'trim|numeric'),
-					array('field' => 'uacc_ext_contact_no1', 'label' => 'Contact Number', 'rules' => 'trim|numeric'),
-					array('field' => 'uacc_ext_contact_no2', 'label' => 'Alternate Number', 'rules' => 'trim|numeric'),
+					array('field' => 'uacc_ext_contact_no1', 'label' => 'Contact Number', 'rules' => 'trim|regex_match[/^\+?1?[\s\-]?\(?[0-9]{3}\)?[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}$/]'),
+					array('field' => 'uacc_ext_contact_no2', 'label' => 'Alternate Number', 'rules' => 'trim|regex_match[/^\+?1?[\s\-]?\(?[0-9]{3}\)?[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}$/]'),
 					array('field' => 'uacc_ext_add1', 'label' => 'Permanent Address', 'rules' => 'trim'),
 					array('field' => 'uacc_ext_add2', 'label' => 'Local Address', 'rules' => 'trim'),
 					//array('field' => 'uacc_ext_default_sign', 'label' => 'signature', 'rules' => 'trim|required'),
@@ -246,8 +246,8 @@ class Profile extends My_CI_controller {
 				array('field' => 'last_name', 'label' => 'last Name', 'rules' => 'trim|required|callback_customAlpha'),
 				// /* Custom fileds */
 				array('field' => 'cand_email', 'label' => 'email id', 'rules' => 'trim|required|callback_CandEmailIdExists[' . $profile_id . ']'),
-				array('field' => 'uacc_ext_contact_no1', 'label' => 'contact number', 'rules' => 'trim|numeric'),
-				array('field' => 'uacc_ext_contact_no2', 'label' => 'alternate number', 'rules' => 'trim|numeric'),
+				array('field' => 'uacc_ext_contact_no1', 'label' => 'contact number', 'rules' => 'trim|regex_match[/^\+?1?[\s\-]?\(?[0-9]{3}\)?[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}$/]'),
+				array('field' => 'uacc_ext_contact_no2', 'label' => 'alternate number', 'rules' => 'trim|regex_match[/^\+?1?[\s\-]?\(?[0-9]{3}\)?[\s\-]?[0-9]{3}[\s\-]?[0-9]{4}$/]'),
 				array('field' => 'uacc_gender', 'label' => 'Gender', 'rules' => 'trim|required'),
 				array('field' => 'uacc_ext_add1', 'label' => 'permanent address', 'rules' => 'trim'),
 				array('field' => 'uacc_ext_add2', 'label' => 'local address', 'rules' => 'trim'),

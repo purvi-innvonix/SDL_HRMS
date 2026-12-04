@@ -347,7 +347,7 @@ function get_user_all_appraisal(returnData){
                 }
                 
 
-                var markup = "<tr><td>"+sr_no+"</td><td>" + (first_name1 + first_name2) +" "+( last_name1 + last_name2) + "</td><td>₹ " + old_salary + "</td><td>₹ " + increment_amount + "</td><td>" + month_name_applicable + "</td><td><span title='"+bonus_reason+"'>"+reason_display+"</span></td></tr>";
+                var markup = "<tr><td>"+sr_no+"</td><td>" + (first_name1 + first_name2) +" "+( last_name1 + last_name2) + "</td><td>\$ " + old_salary + "</td><td>\$ " + increment_amount + "</td><td>" + month_name_applicable + "</td><td><span title='"+bonus_reason+"'>"+reason_display+"</span></td></tr>";
                 $("#user_appraisal_table").append(markup);
                 sr_no++;
             })

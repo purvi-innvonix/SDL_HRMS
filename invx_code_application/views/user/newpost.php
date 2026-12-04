@@ -2369,4 +2369,4 @@
 <script type="text/javascript" src="//cdn.jsdelivr.net/bootstrap.daterangepicker/2/daterangepicker.js"></script>
 <link rel="stylesheet" type="text/css" href="//cdn.jsdelivr.net/bootstrap.daterangepicker/2/daterangepicker.css" />
 <script src="<?php echo base_url('assets/ckeditor/ckeditor.js'); ?>"></script>
-<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/addemployee.js?v=<?php echo $this->config->item('curr_ver')?>"></script>
+<script type="text/javascript" src="<?php echo base_url(); ?>assets/js/addemployee.js?v=20261204"></script>

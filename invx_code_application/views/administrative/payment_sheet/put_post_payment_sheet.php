@@ -498,7 +498,7 @@ $getVendorDetails = base_url() . 'vendor/get_vendor_detail';
         let num = parseFloat(val);
         if (!isNaN(num)) {
             let inWords = numberToWordsWithDecimal(num);
-            $('#amount-display').text(inWords + ' ₹ Only');
+            $('#amount-display').text(inWords + ' \$ Only');
         } else {
             $('#amount-display').text('');
         }
@@ -1161,7 +1161,7 @@ $getVendorDetails = base_url() . 'vendor/get_vendor_detail';
             total += value;
         });
 
-        document.getElementById("totalAmount").textContent = '₹ ' + total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById("totalAmount").textContent = '\$ ' + total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function renderRemarksCell(remarkText) {

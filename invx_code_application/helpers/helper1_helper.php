@@ -3651,8 +3651,8 @@ function get_site_menu()
 			"url" => base_url() . "kra/kra/",
 			"privilege_key" => "_kra_management_",
 			"privilege_require" => $CI->load->get_var("can_view"),
-			"full_title" => "KRAs",
-			"short_title" => "KRAs",
+			"full_title" => "KRAs & KPIs",
+			"short_title" => "KRAs & KPIs",
 			"icon" => "icon-libreoffice",
 			"active_menu" => array("cnt_20", "cnt_20_1", "cnt_20_1_1", "cnt_20_1_2", "cnt_20_1_3", "cnt_20_1_4", "cnt_20_1_5", "cnt_20_2", "cnt_20_2_1", "cnt_20_2_2", "cnt_20_2_3", "cnt_20_2_4", "cnt_20_3", "cnt_20_3_1", "cnt_20_3_2", "cnt_20_3_3", "cnt_20_3_4", "cnt_20_4", "cnt_20_4_1", "cnt_20_4_2", "cnt_20_4_3", "cnt_20_4_4"),
 			"child" => array(
