@@ -21,6 +21,23 @@ if ($this->auth->is_admin()) {
 	<div class="sidebar-content scrollcss">
 
 	<!-- User menu -->
+	<!-- <div class="sidebar-user">
+		<div class="category-content">
+			<div class="media">
+				<a href="#" class="media-left"><img src="<?php echo $sing_url; ?>" class="img-circle img-sm" alt=""></a>
+				<div class="media-body">
+					<span class="media-heading text-bold user-name"><?php echo ucwords($current_user["first_name"] . " " . $current_user["last_name"]); ?></span> -->
+					<!-- <div class="text-size-mini text-muted">
+						<i class="icon-pin text-size-small"></i> &nbsp;A'bad, Gujrat
+					</div> -->
+				<!-- </div>
+			</div>
+		</div>
+	</div> -->
+	<!-- /user menu -->
+
+
+	<!-- User menu -->
 	<div class="sidebar-user">
 		<div class="category-content">
 			<div class="media">
@@ -39,7 +56,7 @@ if ($this->auth->is_admin()) {
 
 		<!-- Main navigation -->
 		<div class="sidebar-category sidebar-category-visible">
-			<div class="category-content no-padding">
+			<div class="category-content ">
 				<ul class="navigation navigation-main navigation-accordion">
 					<!-- Main -->
 

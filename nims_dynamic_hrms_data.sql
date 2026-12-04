@@ -46,24 +46,149 @@ SET @admin_id = COALESCE(
 );
 SET @admin_uuid = COALESCE((SELECT uuid FROM user_accounts WHERE uacc_id = @admin_id LIMIT 1), UUID());
 
+-- Ensure SDL HRMS roles exist in user_groups and map Privilege Matrix to user_privilege_groups.
+INSERT INTO user_groups (ugrp_name, ugrp_desc, ugrp_admin, is_delete)
+SELECT r.ugrp_name, r.ugrp_desc, r.ugrp_admin, 0
+FROM (
+    SELECT 'Primary HRMS Admin' AS ugrp_name, 'Organization-wide HRMS control, including admins, roles and settings.' AS ugrp_desc, 1 AS ugrp_admin UNION ALL
+    SELECT 'HRMS Admin', 'Organization-wide settings, master-data and employee management.', 1 UNION ALL
+    SELECT 'HR Manager', 'Organization-wide HR operations, recruitment, leave, attendance, performance and documents.', 0 UNION ALL
+    SELECT 'HR Executive', 'Day-to-day HR operations without delete, salary, or setup access.', 0 UNION ALL
+    SELECT 'Payroll Manager', 'Organization-wide payroll, payslips, deductions and payroll reporting.', 0 UNION ALL
+    SELECT 'Department Head', 'Approvals and employee visibility limited to headed departments.', 0 UNION ALL
+    SELECT 'HRMS Auditor', 'Read-only access to authorized organization records and reports.', 0 UNION ALL
+    SELECT 'Employee', 'Standard employee self-service access (own records, leave, payslips, performance, documents, assets).', 0
+) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM user_groups ug
+    WHERE CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(r.ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+      AND ug.is_delete = 0
+);
+
 SET @emp_group_id = COALESCE(
     (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND is_delete = 0 LIMIT 1),
     (SELECT ugrp_id FROM user_groups WHERE ugrp_admin = 0 AND is_delete = 0 ORDER BY ugrp_id ASC LIMIT 1),
     6
 );
 SET @mgr_group_id = COALESCE(
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'manager' AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'department head' AND is_delete = 0 LIMIT 1),
     (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE '%manager%' AND is_delete = 0 LIMIT 1),
     @emp_group_id
 );
 SET @hr_group_id = COALESCE(
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr' AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr manager' AND is_delete = 0 LIMIT 1),
     (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE '%hr%' AND is_delete = 0 LIMIT 1),
     @mgr_group_id
 );
 
--- Ensure SDL HRMS roles exist.  The current new_roles table has no separate
--- scope/privilege columns, so their intended access is documented below.
+-- Map Privilege Matrix (V=can_view, I=can_add, U=can_update, D=can_delete) into user_privilege_groups
+INSERT INTO user_privilege_groups (upriv_groups_ugrp_fk, upriv_groups_upriv_fk, can_view, can_add, can_update, can_delete)
+SELECT ug.ugrp_id, up.upriv_id, m.can_view, m.can_add, m.can_update, m.can_delete
+FROM user_groups ug
+JOIN (
+    -- Primary HRMS Admin & HRMS Admin: full V,I,U,D on all modules (V only on Reports & Dashboard)
+    SELECT 'Primary HRMS Admin' AS grp, '%' AS priv_like, 1 AS can_view, 1 AS can_add, 1 AS can_update, 1 AS can_delete UNION ALL
+    SELECT 'HRMS Admin', '%', 1, 1, 1, 1 UNION ALL
+
+    -- HR Manager: V,I,U on Employee, Dept/Desg, Attendance/Leave, Recruitment, Performance, Documents, Assets; V on Reports
+    SELECT 'HR Manager', '%employee%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%user%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%department%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%designation%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%attendance%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%leave%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%timesheet%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%candidate%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%applicant%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%question%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%kra%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%skill%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%document%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%letter%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%asset%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Manager', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR Manager', '%dashboard%', 1, 0, 0, 0 UNION ALL
+
+    -- HR Executive: V,I,U on Employee, Attendance/Leave, Recruitment, Documents; V on Dept/Desg, Performance, Assets, Reports
+    SELECT 'HR Executive', '%employee%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%user%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%department%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR Executive', '%designation%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR Executive', '%attendance%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%leave%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%timesheet%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%candidate%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%applicant%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%document%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%letter%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR Executive', '%kra%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR Executive', '%asset%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR Executive', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR Executive', '%dashboard%', 1, 0, 0, 0 UNION ALL
+
+    -- Payroll Manager: V,I,U on Payroll/Salary; V on Employee, Attendance/Leave, Reports
+    SELECT 'Payroll Manager', '%salary%', 1, 1, 1, 0 UNION ALL
+    SELECT 'Payroll Manager', '%payroll%', 1, 1, 1, 0 UNION ALL
+    SELECT 'Payroll Manager', '%employee%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Payroll Manager', '%user%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Payroll Manager', '%attendance%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Payroll Manager', '%leave%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Payroll Manager', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Payroll Manager', '%dashboard%', 1, 0, 0, 0 UNION ALL
+
+    -- Department Head: V,U on Attendance/Leave; V,I,U on Performance; V on Employee, Dept/Desg, Documents, Assets, Reports
+    SELECT 'Department Head', '%attendance%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Department Head', '%leave%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Department Head', '%timesheet%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Department Head', '%kra%', 1, 1, 1, 0 UNION ALL
+    SELECT 'Department Head', '%skill%', 1, 1, 1, 0 UNION ALL
+    SELECT 'Department Head', '%employee%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%user%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%department%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%designation%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%document%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%asset%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Department Head', '%dashboard%', 1, 0, 0, 0 UNION ALL
+
+    -- HRMS Auditor: V (read-only) on all modules except Settings/Roles
+    SELECT 'HRMS Auditor', '%employee%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%user%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%department%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%designation%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%attendance%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%leave%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%salary%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%payroll%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%candidate%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%kra%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%document%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%asset%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HRMS Auditor', '%dashboard%', 1, 0, 0, 0 UNION ALL
+
+    -- Employee: V,U on Employee; V,I on Attendance/Leave; V on Salary, Performance, Documents, Assets
+    SELECT 'Employee', '%employee%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Employee', '%user%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Employee', '%attendance%', 1, 1, 0, 0 UNION ALL
+    SELECT 'Employee', '%leave%', 1, 1, 0, 0 UNION ALL
+    SELECT 'Employee', '%timesheet%', 1, 1, 0, 0 UNION ALL
+    SELECT 'Employee', '%salary%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Employee', '%kra%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Employee', '%document%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Employee', '%asset%', 1, 0, 0, 0
+) m ON CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(m.grp) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+JOIN user_privileges up ON (
+    CONVERT(LOWER(up.upriv_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE m.priv_like
+    OR CONVERT(LOWER(up.upriv_title) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE m.priv_like
+)
+WHERE ug.is_delete = 0
+  AND up.is_delete = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM user_privilege_groups upg
+      WHERE upg.upriv_groups_ugrp_fk = ug.ugrp_id
+        AND upg.upriv_groups_upriv_fk = up.upriv_id
+  );
 INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
 SELECT UUID(), 'Employee', 'Standard employee access', 1, 0, @admin_uuid, NOW(), NOW()
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND deleted_at IS NULL);
@@ -154,10 +279,21 @@ DROP TEMPORARY TABLE IF EXISTS tmp_hrms_skills;
 CREATE TEMPORARY TABLE tmp_hrms_skills (skill_name VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_skills VALUES
 ('Strategic Leadership', 'Leadership & Administration'),
+('Executive Governance', 'Leadership & Administration'),
+('Operational Planning', 'Leadership & Administration'),
 ('HR Operations & Compliance', 'People & Culture'),
+('Talent Acquisition & Onboarding', 'People & Culture'),
+('Employee Relations', 'People & Culture'),
 ('Coaching & Competition Management', 'Sports & Technical'),
+('Athlete Development', 'Sports & Technical'),
+('Event & Tournament Operations', 'Sports & Technical'),
+('Match Officiating & Rules', 'Sports & Technical'),
 ('Sports Medicine & Rehabilitation', 'Medical & Performance'),
-('Budgeting & Payroll', 'Finance');
+('Physical Therapy & Recovery', 'Medical & Performance'),
+('Strength & Conditioning', 'Medical & Performance'),
+('Budgeting & Payroll', 'Finance'),
+('US Payroll & Tax Compliance', 'Finance'),
+('Financial Reporting & Audits', 'Finance');
 
 -- 1D. 1000 Employees Master List (edit any name/salary here — updates everywhere)
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_users;
@@ -291,28 +427,47 @@ INSERT INTO tmp_hrms_users
      desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
      exp_years, is_manager, is_resigned)
 SELECT
-    CONCAT('SDL-', LPAD(s.seq, GREATEST(4, CHAR_LENGTH(CAST(s.seq AS CHAR))), '0')),
-    ELT(1 + MOD(s.seq, 20), 'Aarav','Vivaan','Aditya','Arjun','Kabir','Rohan','Vihaan','Ishaan','Kunal','Rahul','Dev','Amit','Raj','Karan','Siddharth','Ananya','Diya','Kavya','Meera','Priya'),
-    ELT(1 + MOD(s.seq * 7, 20), 'Shah','Patel','Desai','Mehta','Sharma','Gupta','Iyer','Nair','Reddy','Bose','Kapoor','Das','Joshi','Singh','Verma','Bhatia','Pandey','Rathod','Saxena','Gandhi'),
-    IF(MOD(s.seq, 2) = 0, 'Female', 'Male'),
-    DATE_ADD('1978-01-01', INTERVAL MOD(s.seq * 137, 7300) DAY),
-    CONCAT('9', LPAD(MOD(810000000 + s.seq * 7919, 1000000000), 9, '0')),
-    ELT(1 + MOD(s.seq, 6), 'Software Development','Quality Assurance','Project Management','UI/UX Design','DevOps','HR and Administration'),
-    CASE MOD(s.seq, 6)
-        WHEN 0 THEN ELT(1 + MOD(s.seq, 3), 'Technical Lead','Senior Software Engineer','Software Engineer')
-        WHEN 1 THEN ELT(1 + MOD(s.seq, 2), 'QA Lead','Senior QA Engineer')
-        WHEN 2 THEN 'Project Manager'
-        WHEN 3 THEN 'Senior UI/UX Designer'
-        WHEN 4 THEN 'DevOps Engineer'
-        ELSE 'HR Manager'
+    CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
+    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
+        'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
+        'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
+        'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
+        'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
+        'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
+        'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
+        'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
+        'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
+        'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
+        'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
+    ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
+        'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
+        'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
+        'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
+        'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
+        'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
+        'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
+        'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
+        'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
+        'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
+        'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
+    IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
+    DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
+    CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
+    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Leadership & Administration','People & Culture','Sports & Technical','Medical & Performance','Finance'),
+    CASE MOD(CAST(s.seq AS UNSIGNED), 5)
+        WHEN 0 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'CEO / Managing Director','General Manager','Operations Manager')
+        WHEN 1 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'HR Manager','HR Executive')
+        WHEN 2 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Head Coach','Coach','Team Manager','Event Manager','Referee')
+        WHEN 3 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'Sports Doctor','Physiotherapist','Strength & Conditioning Coach')
+        ELSE ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'Finance Manager','Payroll Executive')
     END,
-    DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 2860) DAY),
-    45000 + MOD(s.seq * 3700, 85000),
-    ELT(1 + MOD(s.seq, 5), 'HDFC Bank','ICICI Bank','Axis Bank','SBI','Kotak Bank'),
-    ELT(1 + MOD(s.seq, 5), 'HDFC0001234','ICIC0004567','UTIB0000890','SBIN0003456','KKBK0007890'),
-    CONCAT(CHAR(65 + MOD(s.seq, 26)), CHAR(65 + MOD(s.seq * 3, 26)), CHAR(65 + MOD(s.seq * 7, 26)), 'P', CHAR(65 + MOD(s.seq * 11, 26)), LPAD(MOD(s.seq, 10000), 4, '0'), CHAR(65 + MOD(s.seq * 13, 26))),
-    2 + MOD(s.seq, 10),
-    IF(MOD(s.seq, 9) = 0, 1, 0),
+    DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
+    45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
+    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
+    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
+    CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
+    2 + MOD(CAST(s.seq AS UNSIGNED), 10),
+    IF(MOD(CAST(s.seq AS UNSIGNED), 9) = 0, 1, 0),
     0
 FROM (
     SELECT @sdl_batch_base + (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS seq
@@ -365,7 +520,8 @@ WHERE NOT EXISTS (SELECT 1 FROM user_desg dg WHERE CONVERT(dg.desg_name USING ut
 
 -- Careers (Required by candidate_list & candidate_apply_list views!)
 INSERT INTO user_career (car_name, car_desc, car_is_open, no_of_opening, is_delete, created_by, updated_by, created_date)
-SELECT t.desg_name, CONCAT('Open position for ', t.desg_name, ' in ', t.dept_name), 1, 5, 0, @admin_id, @admin_id, '2021-11-30 10:00:00'
+SELECT t.desg_name, CONCAT('Open position for ', t.desg_name, ' in ', t.dept_name), 1, 5, 0, @admin_id, @admin_id,
+       DATE_ADD('2019-01-15 10:00:00', INTERVAL (CRC32(t.desg_name) % 2100) DAY)
 FROM tmp_hrms_desgs t
 WHERE NOT EXISTS (SELECT 1 FROM user_career uc WHERE CONVERT(uc.car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND uc.is_delete = 0);
 
@@ -396,7 +552,7 @@ SET @qcat_id = COALESCE(
 );
 
 INSERT INTO questions_mstr (question_text, question_type, technology, state, true_ans)
-SELECT q.q_text, q.q_type, q.tech, 1, q.ans
+SELECT q.q_text, q.q_type, qcm.cat_id, 1, q.ans
 FROM (
     SELECT 'How many players from one team are on the field in standard soccer, including the goalkeeper? A) 9 B) 10 C) 11 D) 12' q_text, 'MCQ - Single Choice' q_type, 'Sports Knowledge & Rules' tech, 'C' ans UNION ALL
     SELECT 'In basketball, a successful shot beyond the three-point line is worth: A) 2 B) 3 C) 4 D) 1', 'MCQ - Single Choice', 'Sports Knowledge & Rules', 'B' UNION ALL
@@ -449,7 +605,12 @@ FROM (
     SELECT '46 people travel; each bus seats 20. Buses required? A) 2 B) 3 C) 4 D) 5', 'MCQ - Single Choice', 'Event & Operations Planning', 'B' UNION ALL
     SELECT 'Two departments request the same limited budget. Best CEO approach? A) Loudest wins B) Equal split C) Cancel both D) Prioritize strategic goals and measurable impact', 'MCQ - Single Choice', 'Event & Operations Planning', 'D'
 ) q
+JOIN question_category_mstr qcm ON CONVERT(qcm.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.tech
 WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.q_text);
+
+UPDATE questions_mstr qm
+JOIN question_category_mstr qcm ON CONVERT(qm.technology USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(qcm.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
+SET qm.technology = qcm.cat_id;
 
 -- The legacy exam UI reads choices from options and expects these exact type
 -- values.  The prompt retains the choices for backwards-compatible reporting,
@@ -518,30 +679,321 @@ WHERE q.technology IN (
 
 -- Skills
 INSERT INTO skill_masters (name, description, status, is_delete, is_skill_added, dep_id, created_by, updated_by, created_date, updated_date)
-SELECT s.skill_name, CONCAT(s.skill_name, ' - used on delivery projects'), 1, 0, 1, d.dept_id, @admin_id, @admin_id, '2021-11-30 10:00:00', '2021-11-30 10:00:00'
+SELECT s.skill_name, CONCAT(s.skill_name, ' - ', s.dept_name, ' competency'), 1, 0, 1, d.dept_id, @admin_id, @admin_id, '2021-11-30 10:00:00', '2021-11-30 10:00:00'
 FROM tmp_hrms_skills s
 JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.dept_name AND d.is_delete = 0
 WHERE NOT EXISTS (SELECT 1 FROM skill_masters sm WHERE CONVERT(sm.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.skill_name AND sm.is_delete = 0);
 
--- KRA Master & KRA Details per Designation
+-- ============================================================================
+-- Resignation Reasons & Sub-Reasons (Master Data)
+-- US employment and SDL sports industry terminology
+-- ============================================================================
+INSERT INTO resignation_reasons (title, created_by, updated_by, created_date, updated_date, is_delete, status)
+SELECT t.title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+FROM (
+    SELECT 'Career Advancement & Growth' AS title, '2018-03-15 09:00:00' AS created_date UNION ALL
+    SELECT 'Compensation & Benefits', '2018-07-22 10:00:00' UNION ALL
+    SELECT 'Work-Life Balance', '2019-01-10 11:00:00' UNION ALL
+    SELECT 'Relocation & Geography', '2019-06-05 12:00:00' UNION ALL
+    SELECT 'Health & Wellness', '2019-11-30 13:00:00' UNION ALL
+    SELECT 'Education & Training', '2020-04-15 14:00:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', '2020-09-20 15:00:00' UNION ALL
+    SELECT 'Management & Leadership', '2021-02-10 16:00:00' UNION ALL
+    SELECT 'Sports Industry Specific', '2021-08-05 17:00:00' UNION ALL
+    SELECT 'Retirement', '2022-01-20 09:00:00' UNION ALL
+    SELECT 'Work Environment & Culture', '2022-07-15 10:00:00' UNION ALL
+    SELECT 'Personal Reasons', '2023-03-10 11:00:00'
+) t
+WHERE NOT EXISTS (SELECT 1 FROM resignation_reasons rr WHERE CONVERT(rr.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.title AND rr.is_delete = 0);
+
+INSERT INTO resignation_sub_reasons (resign_reason_id, title, created_by, updated_by, created_date, updated_date, is_delete, status)
+SELECT rr.id, t.sub_title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+FROM (
+    SELECT 'Career Advancement & Growth' AS reason_title, 'Better career growth opportunity' AS sub_title, '2018-03-16 09:15:00' AS created_date UNION ALL
+    SELECT 'Career Advancement & Growth', 'Higher position / promotion elsewhere', '2018-03-17 09:30:00' UNION ALL
+    SELECT 'Career Advancement & Growth', 'Professional development & skill growth', '2018-03-18 09:45:00' UNION ALL
+    SELECT 'Compensation & Benefits', 'Better salary offer', '2018-07-23 10:15:00' UNION ALL
+    SELECT 'Compensation & Benefits', 'Improved benefits package', '2018-07-24 10:30:00' UNION ALL
+    SELECT 'Compensation & Benefits', 'Compensation not meeting expectations', '2018-07-25 10:45:00' UNION ALL
+    SELECT 'Work-Life Balance', 'Seeking better work-life balance', '2019-01-11 11:15:00' UNION ALL
+    SELECT 'Work-Life Balance', 'Personal / family commitments', '2019-01-12 11:30:00' UNION ALL
+    SELECT 'Work-Life Balance', 'Commute too long', '2019-01-13 11:45:00' UNION ALL
+    SELECT 'Relocation & Geography', 'Relocating to another city / state', '2019-06-06 12:15:00' UNION ALL
+    SELECT 'Relocation & Geography', 'Spouse or partner job relocation', '2019-06-07 12:30:00' UNION ALL
+    SELECT 'Relocation & Geography', 'Moving closer to family', '2019-06-08 12:45:00' UNION ALL
+    SELECT 'Health & Wellness', 'Personal health reasons', '2019-12-01 13:15:00' UNION ALL
+    SELECT 'Health & Wellness', 'Family medical needs', '2019-12-02 13:30:00' UNION ALL
+    SELECT 'Health & Wellness', 'Stress-related health concerns', '2019-12-03 13:45:00' UNION ALL
+    SELECT 'Education & Training', 'Pursuing further education', '2020-04-16 14:15:00' UNION ALL
+    SELECT 'Education & Training', 'Professional certification / licensing', '2020-04-17 14:30:00' UNION ALL
+    SELECT 'Education & Training', 'Career change to a different field', '2020-04-18 14:45:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', 'Job role not as expected', '2020-09-21 15:15:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', 'Lack of new challenges', '2020-09-22 15:30:00' UNION ALL
+    SELECT 'Job Role & Satisfaction', 'Limited scope of responsibilities', '2020-09-23 15:45:00' UNION ALL
+    SELECT 'Management & Leadership', 'Issues with management / leadership', '2021-02-11 16:15:00' UNION ALL
+    SELECT 'Management & Leadership', 'Lack of recognition / appreciation', '2021-02-12 16:30:00' UNION ALL
+    SELECT 'Management & Leadership', 'Poor relationship with supervisor', '2021-02-13 16:45:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'End of sports season / contract', '2021-08-06 17:15:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'Athlete retirement / career transition', '2021-08-07 17:30:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'Team restructuring / organizational changes', '2021-08-08 17:45:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'League or conference realignment', '2021-08-09 18:00:00' UNION ALL
+    SELECT 'Sports Industry Specific', 'Coaching career change', '2021-08-10 18:15:00' UNION ALL
+    SELECT 'Retirement', 'Retirement from workforce', '2022-01-21 09:15:00' UNION ALL
+    SELECT 'Retirement', 'Early retirement', '2022-01-22 09:30:00' UNION ALL
+    SELECT 'Work Environment & Culture', 'Unhealthy work environment', '2022-07-16 10:15:00' UNION ALL
+    SELECT 'Work Environment & Culture', 'Company culture mismatch', '2022-07-17 10:30:00' UNION ALL
+    SELECT 'Work Environment & Culture', 'Lack of flexible work arrangements', '2022-07-18 10:45:00' UNION ALL
+    SELECT 'Personal Reasons', 'Personal reasons', '2023-03-11 11:15:00' UNION ALL
+    SELECT 'Personal Reasons', 'Starting own business / entrepreneurship', '2023-03-12 11:30:00' UNION ALL
+    SELECT 'Personal Reasons', 'Sabbatical / career break', '2023-03-13 11:45:00'
+) t
+JOIN resignation_reasons rr ON CONVERT(rr.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.reason_title AND rr.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM resignation_sub_reasons rsr WHERE rsr.resign_reason_id = rr.id AND CONVERT(rsr.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.sub_title AND rsr.is_delete = 0);
+
+-- ============================================================================
+-- Practical Tasks (Master Data) - one per designation
+-- US employment and SDL sports industry terminology
+-- ============================================================================
+INSERT INTO practical_task (desg_id, pract_name, pract_desc, pract_duration, created_by, updated_by, created_date, is_delete)
+SELECT ud.desg_id, t.pract_name, t.pract_desc, t.pract_duration, @admin_id, @admin_id, t.created_date, 0
+FROM (
+    SELECT 'CEO / Managing Director' AS desg_name, 'Strategic Leadership Assessment' AS pract_name,
+           'Objective: Develop a comprehensive 5-year organizational strategic plan for the SDL sports organization. Responsibilities include defining long-term vision, setting budgetary targets, establishing key performance indicators (KPIs), and aligning stakeholder communication across executive leadership, department heads, and board members. The candidate must conduct a SWOT analysis, identify growth opportunities in the sports market, and produce a board-ready strategic roadmap. Expected deliverables: (1) 5-year strategic plan document, (2) annual operating budget framework, (3) KPI dashboard design, (4) stakeholder communication plan. Evaluation criteria: strategic clarity, financial feasibility, stakeholder alignment, risk assessment quality, and presentation readiness.' AS pract_desc,
+           '4 weeks' AS pract_duration, '2018-05-10 09:00:00' AS created_date UNION ALL
+    SELECT 'General Manager', 'Operations Review & Planning',
+           'Objective: Review current organizational operations and create an operational improvement plan covering staffing, facilities, and vendor management for SDL sports operations. Responsibilities include auditing existing operational workflows, identifying bottlenecks in event and facility management, evaluating vendor contracts, and proposing staffing optimizations. The candidate must produce a current-state assessment, gap analysis, and future-state operational model. Expected deliverables: (1) operations audit report, (2) gap analysis with root-cause findings, (3) revised staffing model, (4) vendor performance scorecard, (5) 12-month operational improvement roadmap. Evaluation criteria: depth of operational insight, actionability of recommendations, cost-benefit analysis, implementation timeline, and alignment with organizational goals.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2018-08-14 10:00:00' AS created_date UNION ALL
+    SELECT 'Operations Manager', 'Facility Management Plan',
+           'Objective: Create a comprehensive facility operations and maintenance plan for SDL sports venues and training centers. Responsibilities include inventorying facility assets, scheduling preventive maintenance, managing venue utilization, ensuring safety compliance, and coordinating with groundskeeping and security teams. The candidate must address emergency response procedures, accessibility standards, and sustainability initiatives. Expected deliverables: (1) facility asset inventory, (2) preventive maintenance schedule, (3) venue utilization calendar, (4) safety and compliance checklist, (5) emergency response plan, (6) sustainability and energy-efficiency recommendations. Evaluation criteria: completeness of asset tracking, maintenance scheduling logic, regulatory compliance coverage, emergency preparedness, and cost-effectiveness.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2019-02-20 11:00:00' AS created_date UNION ALL
+    SELECT 'HR Manager', 'Recruitment & Onboarding Strategy',
+           'Objective: Design an end-to-end recruitment and onboarding process for athletic and administrative staff within the SDL sports organization. Responsibilities include workforce planning, job description development, sourcing strategy, interview structuring, offer management, and new-hire onboarding program design. The candidate must address diversity hiring, compliance with US labor laws, and integration with existing HRIS systems. Expected deliverables: (1) annual recruitment plan, (2) standardized job description templates, (3) interview guide and scoring rubric, (4) offer letter template, (5) 90-day onboarding program, (6) HRIS onboarding workflow. Evaluation criteria: comprehensiveness of hiring process, legal compliance, candidate experience focus, onboarding structure, and scalability across departments.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2019-09-05 12:00:00' AS created_date UNION ALL
+    SELECT 'HR Executive', 'Employee Records Audit',
+           'Objective: Conduct a comprehensive audit of employee files ensuring compliance with US labor laws and proper documentation standards. Responsibilities include reviewing personnel files for completeness, verifying I-9 and work authorization documents, checking benefits enrollment records, tracking performance evaluations, and ensuring confidentiality compliance. The candidate must identify documentation gaps and recommend remediation steps. Expected deliverables: (1) employee file audit checklist, (2) compliance gap report, (3) missing documentation inventory, (4) remediation action plan, (5) records retention schedule, (6) confidentiality and data-security protocol. Evaluation criteria: audit thoroughness, regulatory accuracy, gap identification precision, remediation practicality, and records-management best practices.' AS pract_desc,
+           '1 week' AS pract_duration, '2020-01-15 13:00:00' AS created_date UNION ALL
+    SELECT 'Head Coach', 'Season Training Program',
+           'Objective: Develop an annual periodized training program for an SDL sports team including conditioning, skills development, and recovery protocols. Responsibilities include assessing team fitness levels, designing macro/meso/micro training cycles, coordinating with strength and medical staff, planning competition scheduling, and monitoring athlete load management. The candidate must address injury prevention, tapering before major events, and performance tracking. Expected deliverables: (1) annual periodized training calendar, (2) weekly training session plans, (3) athlete fitness assessment battery, (4) load-monitoring system, (5) injury-prevention protocol, (6) competition peaking strategy. Evaluation criteria: training periodization logic, athlete-load balance, sport-specific relevance, integration with medical staff, and measurable performance outcomes.' AS pract_desc,
+           '4 weeks' AS pract_duration, '2020-06-25 14:00:00' AS created_date UNION ALL
+    SELECT 'Coach', 'Athlete Development Plan',
+           'Objective: Create an individualized athlete development plan with skill assessments and progression milestones for SDL athletes. Responsibilities include conducting baseline skill testing, identifying individual strengths and weaknesses, setting short- and long-term development goals, designing position-specific drills, and tracking progress through measurable benchmarks. The candidate must address mental skills development, nutrition guidance, and academic/life balance for student-athletes. Expected deliverables: (1) baseline skill assessment report, (2) individualized development goals, (3) position-specific drill library, (4) progression milestone tracker, (5) monthly progress review template, (6) athlete self-assessment tool. Evaluation criteria: assessment rigor, goal SMARTness, drill relevance, progress-tracking clarity, and holistic athlete development focus.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2020-12-10 15:00:00' AS created_date UNION ALL
+    SELECT 'Team Manager', 'Team Logistics & Travel Plan',
+           'Objective: Plan team travel, accommodation, and logistics for SDL away games and tournaments. Responsibilities include transportation booking, hotel contracting, meal planning, equipment management, travel budgeting, and itinerary coordination. The candidate must address travel policy compliance, emergency contingency planning, and athlete rest/recovery during travel. Expected deliverables: (1) comprehensive travel itinerary, (2) transportation and lodging contracts, (3) travel budget breakdown, (4) equipment and gear checklist, (5) emergency contingency plan, (6) athlete travel well-being protocol. Evaluation criteria: logistical completeness, budget adherence, contingency readiness, athlete comfort considerations, and policy compliance.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2021-03-30 16:00:00' AS created_date UNION ALL
+    SELECT 'Event Manager', 'Tournament Operations Plan',
+           'Objective: Develop a complete event operations plan for an SDL sports tournament including scheduling, staffing, and safety management. Responsibilities include venue booking, competition scheduling, official and volunteer recruitment, ticketing and access control, medical services coordination, and sponsor activation. The candidate must address crowd management, emergency response, and post-event evaluation. Expected deliverables: (1) tournament master schedule, (2) staffing and volunteer roster, (3) venue layout and flow plan, (4) safety and medical plan, (5) sponsorship activation matrix, (6) post-event evaluation report template. Evaluation criteria: operational detail, scheduling efficiency, safety coverage, sponsor integration, and event-success measurement framework.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2021-08-18 09:15:00' AS created_date UNION ALL
+    SELECT 'Referee', 'Game Officiating Assessment',
+           'Objective: Demonstrate rule application and game management through simulated match officiating scenarios relevant to SDL sports. Responsibilities include studying current rulebooks, positioning and movement mechanics, communication with players and coaches, decision-making under pressure, and match report documentation. The candidate must address conflict resolution, consistency in calls, and use of technology-assisted officiating where applicable. Expected deliverables: (1) rulebook proficiency assessment, (2) simulated game officiating performance, (3) communication and signals checklist, (4) decision-consistency log, (5) match report samples, (6) self-evaluation and improvement plan. Evaluation criteria: rule knowledge accuracy, positioning mechanics, communication clarity, decision consistency, and professionalism under pressure.' AS pract_desc,
+           '1 week' AS pract_duration, '2022-01-28 10:15:00' AS created_date UNION ALL
+    SELECT 'Sports Doctor', 'Injury Prevention Protocol',
+           'Objective: Design an injury prevention and medical screening protocol for SDL athletes. Responsibilities include conducting pre-participation physical exams, identifying sport-specific injury risks, creating screening protocols, establishing return-to-play criteria, and coordinating with athletic trainers and physical therapists. The candidate must address concussion management, cardiac screening, and medical documentation standards. Expected deliverables: (1) pre-participation examination form, (2) sport-specific injury-risk assessment, (3) screening and monitoring protocol, (4) return-to-play decision algorithm, (5) concussion management guideline, (6) medical documentation template. Evaluation criteria: clinical thoroughness, evidence-based approach, athlete-safety focus, inter-professional collaboration, and documentation quality.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2022-06-15 11:15:00' AS created_date UNION ALL
+    SELECT 'Physiotherapist', 'Rehabilitation Program',
+           'Objective: Create a post-injury rehabilitation and return-to-play program for SDL athletes. Responsibilities include conducting initial assessments, designing progressive rehabilitation exercises, establishing milestone-based progression criteria, coordinating with physicians and strength coaches, and documenting outcomes. The candidate must address sport-specific functional testing, pain management, and psychological readiness for return to competition. Expected deliverables: (1) initial rehabilitation assessment template, (2) progressive exercise protocol, (3) milestone-based progression tracker, (4) sport-specific functional testing battery, (5) return-to-play clearance criteria, (6) patient education materials. Evaluation criteria: assessment quality, exercise appropriateness, progression logic, interdisciplinary coordination, and outcome documentation.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2022-10-05 12:15:00' AS created_date UNION ALL
+    SELECT 'Strength & Conditioning Coach', 'Conditioning Program',
+           'Objective: Develop a sport-specific strength and conditioning program with testing benchmarks for SDL athletes. Responsibilities include conducting fitness assessments, designing periodized strength and conditioning cycles, prescribing load and volume parameters, monitoring recovery, and integrating with sport practice schedules. The candidate must address power, speed, endurance, mobility, and injury-reduction components. Expected deliverables: (1) fitness assessment battery, (2) periodized strength and conditioning plan, (3) load and volume prescription table, (4) athlete monitoring dashboard, (5) recovery and regeneration protocol, (6) pre/post-program comparison report. Evaluation criteria: assessment validity, program periodization, exercise selection appropriateness, monitoring rigor, and measurable performance improvements.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2023-02-14 13:15:00' AS created_date UNION ALL
+    SELECT 'Finance Manager', 'Budget & Financial Planning',
+           'Objective: Prepare an annual operating budget and financial forecast for the SDL sports organization. Responsibilities include revenue forecasting, expense categorization, capital expenditure planning, cash-flow management, variance analysis, and financial reporting to executive leadership. The candidate must address funding sources, sponsorship revenue, ticket sales projections, and compliance with nonprofit/tax regulations where applicable. Expected deliverables: (1) annual operating budget, (2) revenue forecast model, (3) expense breakdown by department, (4) capital expenditure plan, (5) cash-flow projection, (6) monthly financial reporting package. Evaluation criteria: budget realism, forecasting accuracy, expense control logic, reporting clarity, and financial-governance alignment.' AS pract_desc,
+           '3 weeks' AS pract_duration, '2023-07-22 14:15:00' AS created_date UNION ALL
+    SELECT 'Payroll Executive', 'Payroll Processing & Compliance',
+           'Objective: Process monthly payroll including tax deductions, benefits administration, and compliance reporting for SDL staff. Responsibilities include time and attendance reconciliation, salary and wage calculations, tax withholding (federal/state/local), benefits deductions, direct-deposit processing, and payroll tax filing. The candidate must address FLSA compliance, record-keeping requirements, and confidentiality of employee compensation data. Expected deliverables: (1) payroll processing calendar, (2) time-and-attendance reconciliation report, (3) payroll register with tax calculations, (4) benefits deduction summary, (5) payroll tax filing checklist, (6) payroll confidentiality and records-retention policy. Evaluation criteria: calculation accuracy, regulatory compliance, timeliness, record completeness, and data-security awareness.' AS pract_desc,
+           '2 weeks' AS pract_duration, '2023-11-30 15:15:00'
+) t
+JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND ud.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id AND CONVERT(pt.pract_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.pract_name AND pt.is_delete = 0);
+
+-- ============================================================================
+-- KRA SHEET INFO MODULE (STEPS 1-3: US SPORTS ORGANIZATION, 2018-2025)
+-- Step 1: kra_master   (Basic Sheet Information per US Designation)
+-- Step 2: kra_details  (Functions, Objectives & 100% Weightage per Sheet)
+-- Step 3: kra_contents (Evaluation Criteria, Competencies & 100% Weightage Allotment per Function)
+-- ============================================================================
+
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheets;
+CREATE TEMPORARY TABLE tmp_kra_sheets (
+    dept_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    sheet_title  VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    created_date DATETIME NOT NULL,
+    updated_date DATETIME NOT NULL
+);
+
+INSERT INTO tmp_kra_sheets (dept_name, desg_name, sheet_title, created_date, updated_date) VALUES
+('Leadership & Administration', 'CEO / Managing Director',       'CEO / Managing Director - Executive Strategy & Governance KRA (US)',         '2018-02-12 09:30:00', '2018-02-20 15:00:00'),
+('People & Culture',            'HR Manager',                    'HR Manager - US Talent, Compliance & Culture KRA',                           '2018-05-14 10:00:00', '2018-05-22 14:30:00'),
+('Leadership & Administration', 'General Manager',               'General Manager - Multi-Department Operations & P&L KRA (US)',               '2019-03-18 09:45:00', '2019-03-25 16:00:00'),
+('Sports & Technical',          'Head Coach',                    'Head Coach - High-Performance Coaching & Athlete Development KRA (US)',      '2019-07-22 10:15:00', '2019-07-30 15:30:00'),
+('Leadership & Administration', 'Operations Manager',            'Operations Manager - Facility, Logistics & Service Delivery KRA (US)',       '2020-02-10 09:30:00', '2020-02-18 14:15:00'),
+('Medical & Performance',       'Sports Doctor',                 'Sports Doctor - Athlete Clinical Care & Medical Governance KRA (US)',        '2020-09-14 11:00:00', '2020-09-21 16:45:00'),
+('Finance',                     'Finance Manager',               'Finance Manager - US GAAP Budgeting, Controls & Reporting KRA',              '2021-01-19 09:30:00', '2021-01-27 15:20:00'),
+('Medical & Performance',       'Physiotherapist',               'Physiotherapist - Injury Rehabilitation & Return-to-Play KRA (US)',          '2021-06-21 10:30:00', '2021-06-29 14:40:00'),
+('Sports & Technical',          'Team Manager',                  'Team Manager - Roster Operations, Travel & Compliance KRA (US)',             '2022-04-11 09:30:00', '2022-04-19 15:10:00'),
+('People & Culture',            'HR Executive',                  'HR Executive - Recruitment, Onboarding & HRIS Operations KRA (US)',          '2022-10-17 10:00:00', '2022-10-24 16:00:00'),
+('Sports & Technical',          'Coach',                         'Coach - Skill Progression, Session Delivery & Athlete Mentoring KRA (US)',    '2023-03-13 09:30:00', '2023-03-20 14:50:00'),
+('Medical & Performance',       'Strength & Conditioning Coach', 'Strength & Conditioning Coach - Athletic Conditioning & Load KRA (US)',      '2023-08-21 10:15:00', '2023-08-29 15:45:00'),
+('Sports & Technical',          'Event Manager',                 'Event Manager - Tournament Execution, Venues & Sponsor Delivery KRA (US)',   '2024-02-12 09:30:00', '2024-02-19 16:15:00'),
+('Finance',                     'Payroll Executive',             'Payroll Executive - US Multi-State Payroll, Tax & Benefits KRA',             '2024-09-16 10:00:00', '2024-09-24 15:30:00'),
+('Sports & Technical',          'Referee',                       'Referee - Match Officiating, Rule Integrity & SafeSport KRA (US)',           '2025-04-14 09:30:00', '2025-04-22 14:30:00');
+
 INSERT INTO kra_master (desg_id, sheet_title, created_date, updated_date, is_delete)
-SELECT dg.desg_id, CONCAT(dg.desg_name, ' - Annual KRA Sheet'), '2022-01-01 10:00:00', NOW(), 0
-FROM user_desg dg
-JOIN tmp_hrms_desgs td ON td.desg_name = CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
-WHERE dg.is_delete = 0
-  AND NOT EXISTS (SELECT 1 FROM kra_master km WHERE km.desg_id = dg.desg_id AND km.is_delete = 0);
+SELECT dg.desg_id, s.sheet_title, s.created_date, s.updated_date, 0
+FROM tmp_kra_sheets s
+JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.dept_name AND d.is_delete = 0
+JOIN user_desg dg ON dg.dept_fk_id = d.dept_id AND CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.desg_name AND dg.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM kra_master km WHERE km.desg_id = dg.desg_id AND km.is_delete = 0);
+
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheet_map;
+CREATE TEMPORARY TABLE tmp_kra_sheet_map (
+    kra_sheet_id INT NOT NULL PRIMARY KEY,
+    desg_id      INT NOT NULL,
+    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    sheet_title  VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    created_date DATETIME NOT NULL,
+    updated_date DATETIME NOT NULL
+);
+
+INSERT INTO tmp_kra_sheet_map (kra_sheet_id, desg_id, desg_name, sheet_title, created_date, updated_date)
+SELECT km.kra_sheet_id, dg.desg_id, s.desg_name, s.sheet_title, s.created_date, s.updated_date
+FROM kra_master km
+JOIN user_desg dg ON dg.desg_id = km.desg_id AND dg.is_delete = 0
+JOIN user_dept d ON d.dept_id = dg.dept_fk_id AND d.is_delete = 0
+JOIN tmp_kra_sheets s ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.dept_name AND CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.desg_name
+WHERE km.is_delete = 0;
+
+UPDATE kra_master km
+JOIN tmp_kra_sheet_map m ON m.kra_sheet_id = km.kra_sheet_id
+SET km.sheet_title = m.sheet_title, km.created_date = m.created_date, km.updated_date = m.updated_date
+WHERE km.is_delete = 0;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_functions;
+CREATE TEMPORARY TABLE tmp_kra_functions (
+    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    functions    VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    objective    TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    weightage    DOUBLE NOT NULL,
+    created_date DATETIME NOT NULL,
+    updated_date DATETIME NOT NULL
+);
+
+INSERT INTO tmp_kra_functions (desg_name, functions, objective, weightage, created_date, updated_date) VALUES
+('CEO / Managing Director', 'Organizational Strategy & Growth', 'Define multi-year US sports organization vision, commercial expansion, and competitive milestones.', 35, '2018-02-12 09:40:00', '2018-02-20 15:00:00'),
+('CEO / Managing Director', 'Board Governance & Compliance', 'Ensure board transparency, SafeSport alignment, and US federal/state regulatory compliance.', 25, '2018-02-12 09:42:00', '2018-02-20 15:00:00'),
+('CEO / Managing Director', 'Financial Stewardship & Revenue', 'Drive sustainable P&L performance, sponsorship growth, and multi-year capital allocation.', 25, '2018-02-12 09:44:00', '2018-02-20 15:00:00'),
+('CEO / Managing Director', 'Executive Leadership & Culture', 'Build an accountable senior leadership bench and high-performing organizational culture.', 15, '2018-02-12 09:46:00', '2018-02-20 15:00:00'),
+('HR Manager', 'Talent Acquisition & Workforce Planning', 'Deliver timely US recruitment pipelines aligned with seasonal and corporate staffing plans.', 30, '2018-05-14 10:10:00', '2018-05-22 14:30:00'),
+('HR Manager', 'US Labor Law & HR Compliance', 'Maintain full adherence to FLSA, FMLA, ADA, EEO, and SafeSport background screening standards.', 30, '2018-05-14 10:12:00', '2018-05-22 14:30:00'),
+('HR Manager', 'Performance Management & Retention', 'Administer annual KRA appraisal cycles, manager coaching, and retention initiatives.', 25, '2018-05-14 10:14:00', '2018-05-22 14:30:00'),
+('HR Manager', 'Employee Engagement & Culture', 'Foster an inclusive, high-trust workplace across coaching, medical, and corporate teams.', 15, '2018-05-14 10:16:00', '2018-05-22 14:30:00'),
+('General Manager', 'Cross-Department Operational Execution', 'Synchronize sports, medical, finance, and admin departments to achieve annual operating targets.', 35, '2019-03-18 09:50:00', '2019-03-25 16:00:00'),
+('General Manager', 'Budget Management & P&L Discipline', 'Manage operating budgets, vendor contracts, and cost efficiency across all US programs.', 25, '2019-03-18 09:52:00', '2019-03-25 16:00:00'),
+('General Manager', 'Stakeholder & League Partnerships', 'Strengthen relationships with US governing bodies, league officials, sponsors, and host cities.', 25, '2019-03-18 09:54:00', '2019-03-25 16:00:00'),
+('General Manager', 'Risk Management & Business Continuity', 'Establish operational SLAs, safety protocols, and incident escalation frameworks.', 15, '2019-03-18 09:56:00', '2019-03-25 16:00:00'),
+('Head Coach', 'High-Performance Training Architecture', 'Design periodized seasonal training plans that maximize athlete readiness and championship performance.', 35, '2019-07-22 10:20:00', '2019-07-30 15:30:00'),
+('Head Coach', 'Competition Strategy & Match Results', 'Lead tactical game planning, opponent scouting, and in-game adjustments across US competitions.', 30, '2019-07-22 10:22:00', '2019-07-30 15:30:00'),
+('Head Coach', 'Coaching Staff & Pathway Leadership', 'Mentor assistant coaches and align youth-to-pro technical development standards.', 20, '2019-07-22 10:24:00', '2019-07-30 15:30:00'),
+('Head Coach', 'Athlete Welfare & Interdisciplinary Sync', 'Coordinate closely with sports doctors, physios, and S&C staff on injury prevention and load.', 15, '2019-07-22 10:26:00', '2019-07-30 15:30:00'),
+('Operations Manager', 'Daily Facility & Workplace Operations', 'Ensure training centers, offices, and athletic venues operate safely, cleanly, and within SLAs.', 35, '2020-02-10 09:40:00', '2020-02-18 14:15:00'),
+('Operations Manager', 'Vendor Procurement & Logistics Control', 'Manage US supplier contracts, equipment inventory, and cost-effective procurement workflows.', 25, '2020-02-10 09:42:00', '2020-02-18 14:15:00'),
+('Operations Manager', 'OSHA Safety & Emergency Preparedness', 'Enforce OSHA workplace standards, emergency drills, and facility compliance audits.', 25, '2020-02-10 09:44:00', '2020-02-18 14:15:00'),
+('Operations Manager', 'Process Automation & Operational Reporting', 'Standardize SOPs and deliver monthly operational KPI dashboards to executive leadership.', 15, '2020-02-10 09:46:00', '2020-02-18 14:15:00'),
+('Sports Doctor', 'Athlete Clinical Diagnosis & Care', 'Provide evidence-based medical evaluation, acute injury care, and preventative health screening.', 35, '2020-09-14 11:10:00', '2020-09-21 16:45:00'),
+('Sports Doctor', 'Return-to-Play Medical Clearance', 'Govern objective medical clearance protocols to safeguard long-term athlete health.', 25, '2020-09-14 11:12:00', '2020-09-21 16:45:00'),
+('Sports Doctor', 'HIPAA, Anti-Doping & Clinical Compliance', 'Maintain strict USADA/WADA anti-doping compliance, concussion protocols, and HIPAA EHR security.', 25, '2020-09-14 11:14:00', '2020-09-21 16:45:00'),
+('Sports Doctor', 'Multidisciplinary Medical Leadership', 'Lead case conferences with physiotherapists, S&C coaches, and coaching staff.', 15, '2020-09-14 11:16:00', '2020-09-21 16:45:00'),
+('Finance Manager', 'Annual Budgeting & Financial Forecasting', 'Lead departmental budget planning, rolling cash-flow forecasts, and variance analysis.', 35, '2021-01-19 09:40:00', '2021-01-27 15:20:00'),
+('Finance Manager', 'US GAAP Reporting & Month-End Close', 'Deliver accurate, timely monthly and annual financial statements compliant with US GAAP.', 30, '2021-01-19 09:42:00', '2021-01-27 15:20:00'),
+('Finance Manager', 'Internal Controls, Audit & Tax Readiness', 'Maintain strong internal financial controls, external audit readiness, and federal/state filings.', 20, '2021-01-19 09:44:00', '2021-01-27 15:20:00'),
+('Finance Manager', 'Treasury & Vendor Payment Governance', 'Optimize working capital, expense approvals, and vendor payment accuracy.', 15, '2021-01-19 09:46:00', '2021-01-27 15:20:00'),
+('Physiotherapist', 'Injury Rehabilitation & Treatment Delivery', 'Execute individualized manual therapy and progressive rehab plans to restore athlete function.', 35, '2021-06-21 10:40:00', '2021-06-29 14:40:00'),
+('Physiotherapist', 'Musculoskeletal Screening & Prevention', 'Conduct preseason movement screens and corrective prehab to reduce non-contact injuries.', 25, '2021-06-21 10:42:00', '2021-06-29 14:40:00'),
+('Physiotherapist', 'Clinical Documentation & Outcomes Tracking', 'Maintain timely HIPAA-compliant SOAP notes and objective functional recovery benchmarks.', 25, '2021-06-21 10:44:00', '2021-06-29 14:40:00'),
+('Physiotherapist', 'Performance Team Integration', 'Collaborate daily with sports doctors and S&C coaches on modified training transitions.', 15, '2021-06-21 10:46:00', '2021-06-29 14:40:00'),
+('Team Manager', 'Team Logistics, Travel & Camp Operations', 'Coordinate domestic and international team travel, lodging, meals, and practice schedules.', 35, '2022-04-11 09:40:00', '2022-04-19 15:10:00'),
+('Team Manager', 'League Registration & Roster Compliance', 'Manage player eligibility, governing body registrations, waivers, and matchday paperwork.', 25, '2022-04-11 09:42:00', '2022-04-19 15:10:00'),
+('Team Manager', 'Team Equipment & Budget Administration', 'Track team gear inventory, per-diem disbursements, and travel expense reconciliations.', 25, '2022-04-11 09:44:00', '2022-04-19 15:10:00'),
+('Team Manager', 'Athlete Support & Stakeholder Liaison', 'Serve as primary operational liaison among athletes, coaches, families, and league staff.', 15, '2022-04-11 09:46:00', '2022-04-19 15:10:00'),
+('HR Executive', 'End-to-End Recruitment Coordination', 'Source candidates, schedule structured interviews, and maintain responsive applicant communication.', 30, '2022-10-17 10:10:00', '2022-10-24 16:00:00'),
+('HR Executive', 'US Onboarding & I-9 Verification', 'Execute seamless new-hire onboarding, Form I-9 verification, and SafeSport background checks.', 30, '2022-10-17 10:12:00', '2022-10-24 16:00:00'),
+('HR Executive', 'HRIS Records, Attendance & Leave Support', 'Maintain accurate employee master data, PTO balances, and attendance audit readiness.', 25, '2022-10-17 10:14:00', '2022-10-24 16:00:00'),
+('HR Executive', 'Employee Relations & HR Administration', 'Resolve day-to-day employee inquiries and coordinate engagement and training logistics.', 15, '2022-10-17 10:16:00', '2022-10-24 16:00:00'),
+('Coach', 'Technical & Tactical Session Delivery', 'Plan and lead structured daily practice sessions aligned with the Head Coach curriculum.', 35, '2023-03-13 09:40:00', '2023-03-20 14:50:00'),
+('Coach', 'Individual Athlete Skill Progression', 'Track player skill benchmarks, deliver video feedback, and manage Individual Development Plans.', 30, '2023-03-13 09:42:00', '2023-03-20 14:50:00'),
+('Coach', 'Matchday Preparation & Sideline Support', 'Prepare positional scouting briefs and execute tactical instructions during competitions.', 20, '2023-03-13 09:44:00', '2023-03-20 14:50:00'),
+('Coach', 'SafeSport Conduct & Athlete Mentoring', 'Model positive sportsmanship, SafeSport boundaries, and academic-athletic accountability.', 15, '2023-03-13 09:46:00', '2023-03-20 14:50:00'),
+('Strength & Conditioning Coach', 'Periodized Strength & Conditioning Design', 'Build evidence-based strength, power, speed, and energy-system training blocks.', 35, '2023-08-21 10:25:00', '2023-08-29 15:45:00'),
+('Strength & Conditioning Coach', 'Workload Monitoring & Readiness Testing', 'Track GPS/RPE training loads and conduct periodic combine testing to optimize peak readiness.', 30, '2023-08-21 10:27:00', '2023-08-29 15:45:00'),
+('Strength & Conditioning Coach', 'Injury Mitigation & Return-to-Load', 'Bridge late-stage physiotherapy rehab back into full-intensity sport demands safely.', 20, '2023-08-21 10:29:00', '2023-08-29 15:45:00'),
+('Strength & Conditioning Coach', 'Weight Room Safety & Recovery Education', 'Maintain NSCA/CSCS equipment safety standards and educate athletes on sleep and hydration.', 15, '2023-08-21 10:31:00', '2023-08-29 15:45:00'),
+('Event Manager', 'Tournament & Event Project Planning', 'Deliver end-to-end event timelines, run-of-show schedules, and multi-venue readiness plans.', 35, '2024-02-12 09:40:00', '2024-02-19 16:15:00'),
+('Event Manager', 'Venue Operations, Permitting & Safety', 'Secure US municipal permits, ADA accessibility, crowd security, and medical standby coverage.', 25, '2024-02-12 09:42:00', '2024-02-19 16:15:00'),
+('Event Manager', 'Event Budget & Sponsor Activation', 'Control event P&L within approved budgets and deliver contracted sponsor visibility.', 25, '2024-02-12 09:44:00', '2024-02-19 16:15:00'),
+('Event Manager', 'Participant Experience & Post-Event Review', 'Achieve high athlete/fan satisfaction and conduct structured post-event retrospectives.', 15, '2024-02-12 09:46:00', '2024-02-19 16:15:00'),
+('Payroll Executive', 'Bi-Weekly US Payroll Processing', 'Process accurate, on-time US payroll cycles including regular wages, overtime, and stipends.', 35, '2024-09-16 10:10:00', '2024-09-24 15:30:00'),
+('Payroll Executive', 'Federal, State & Local Tax Compliance', 'Ensure accurate IRS Form 941/W-2 filings, multi-state withholdings, and FICA remittances.', 30, '2024-09-16 10:12:00', '2024-09-24 15:30:00'),
+('Payroll Executive', 'Benefits, 401(k) & Deduction Reconciliation', 'Reconcile health insurance premiums, 401(k) deferrals, and garnishments every pay period.', 20, '2024-09-16 10:14:00', '2024-09-24 15:30:00'),
+('Payroll Executive', 'Payroll Audit Trail & Employee Support', 'Resolve pay inquiries promptly and maintain audit-ready general ledger payroll reconciliations.', 15, '2024-09-16 10:16:00', '2024-09-24 15:30:00'),
+('Referee', 'Rule Enforcement & Match Officiating', 'Apply official US governing-body rules consistently, impartially, and decisively in every match.', 40, '2025-04-14 09:40:00', '2025-04-22 14:30:00'),
+('Referee', 'Match Administration & Disciplinary Reporting', 'Submit accurate match sheets, incident logs, and disciplinary reports within league deadlines.', 25, '2025-04-14 09:42:00', '2025-04-22 14:30:00'),
+('Referee', 'Fitness, Mechanics & Certification Readiness', 'Maintain required US officiating license, annual fitness benchmarks, and rule-exam scores.', 20, '2025-04-14 09:44:00', '2025-04-22 14:30:00'),
+('Referee', 'Game Control, De-escalation & SafeSport', 'Manage player/coach conduct professionally and enforce athlete safety and SafeSport rules.', 15, '2025-04-14 09:46:00', '2025-04-22 14:30:00');
 
 INSERT INTO kra_details (fk_kra_sheet_id, functions, objective, weightage, created_date, updated_date, is_delete)
-SELECT km.kra_sheet_id, 'Core Delivery & Code Quality', 'Deliver sprint commitments on time with high quality and zero critical regressions.', 50, '2022-01-01 10:00:00', NOW(), 0
-FROM kra_master km
-WHERE km.is_delete = 0
-  AND NOT EXISTS (SELECT 1 FROM kra_details kd WHERE kd.fk_kra_sheet_id = km.kra_sheet_id AND kd.functions = 'Core Delivery & Code Quality');
+SELECT m.kra_sheet_id, f.functions, f.objective, f.weightage, f.created_date, f.updated_date, 0
+FROM tmp_kra_functions f
+JOIN tmp_kra_sheet_map m ON m.desg_name = f.desg_name
+WHERE NOT EXISTS (
+    SELECT 1 FROM kra_details kd
+    WHERE kd.fk_kra_sheet_id = m.kra_sheet_id
+      AND CONVERT(kd.functions USING utf8mb4) COLLATE utf8mb4_unicode_ci = f.functions
+      AND kd.is_delete = 0
+);
 
-INSERT INTO kra_details (fk_kra_sheet_id, functions, objective, weightage, created_date, updated_date, is_delete)
-SELECT km.kra_sheet_id, 'Team Collaboration & Documentation', 'Maintain technical documentation, mentor juniors, and participate in reviews.', 50, '2022-01-01 10:00:00', NOW(), 0
-FROM kra_master km
-WHERE km.is_delete = 0
-  AND NOT EXISTS (SELECT 1 FROM kra_details kd WHERE kd.fk_kra_sheet_id = km.kra_sheet_id AND kd.functions = 'Team Collaboration & Documentation');
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_func_map;
+CREATE TEMPORARY TABLE tmp_kra_func_map (
+    kra_details_id INT NOT NULL PRIMARY KEY,
+    kra_sheet_id   INT NOT NULL,
+    desg_name      VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    functions      VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL
+);
+
+INSERT INTO tmp_kra_func_map (kra_details_id, kra_sheet_id, desg_name, functions)
+SELECT kd.kra_details_id, m.kra_sheet_id, m.desg_name, f.functions
+FROM kra_details kd
+JOIN tmp_kra_sheet_map m ON m.kra_sheet_id = kd.fk_kra_sheet_id
+JOIN tmp_kra_functions f ON f.desg_name = m.desg_name AND CONVERT(kd.functions USING utf8mb4) COLLATE utf8mb4_unicode_ci = f.functions
+WHERE kd.is_delete = 0;
+
+-- Step 3: Insert default evaluation criteria into kra_contents for each KRA function
+INSERT INTO kra_contents (
+    fk_kra_details_id, content, description, check_point, methodology,
+    critical_competencies, supportive_competencies, weightage_allotment,
+    created_date, updated_date, is_delete
+)
+SELECT
+    fm.kra_details_id,
+    CONCAT(fm.functions, ' - Execution & Quality'),
+    CONCAT('Deliver measurable outcomes for ', fm.functions, ' aligned with US SDL standards.'),
+    'Quarterly KPI review and >= 90% milestone completion.',
+    'Periodic supervisor evaluation and documented deliverable audit.',
+    CONCAT(fm.desg_name, ' Core Competency'),
+    'Cross-Team Collaboration, Documentation',
+    100,
+    NOW(), NOW(), 0
+FROM tmp_kra_func_map fm
+WHERE NOT EXISTS (
+    SELECT 1 FROM kra_contents kc
+    WHERE kc.fk_kra_details_id = fm.kra_details_id
+      AND kc.is_delete = 0
+);
+
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_func_map;
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_functions;
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheet_map;
+DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheets;
 
 -- United States federal holidays (2018 - 2026), using the supplied observed
 -- dates where a federal holiday falls on a weekend.
@@ -789,7 +1241,8 @@ BEGIN
             cand_ctc, cand_email, cand_contact_no_1, cand_expectation,
             cand_interview_date, cand_taken_by, practical_taken_by, cand_comment,
             created_by, updated_by, cand_created_date, cand_updated_date, cand_is_delete,
-            candidate_score, cand_marital_status, cand_gender, cand_dob, cand_notice_period, cand_address
+            candidate_score, cand_marital_status, cand_gender, cand_dob, cand_notice_period, cand_address,
+            offer_letter_date, document_needed, document_submitted_date, type_of_document
         ) VALUES (
             v_cand_id, LOWER(CONCAT(v_first, '_', v_last, '_', v_emp_code)), v_first, v_last, v_candidate_pwd,
             v_car_id, CONCAT(LOWER(v_first), '_', LOWER(v_last), '_resume.pdf'), 'Experienced', v_exp, 0,
@@ -797,7 +1250,9 @@ BEGIN
             CONCAT(DATE_SUB(v_join_date, INTERVAL (18 + MOD(v_cand_id, 12)) DAY), ' ', v_interview_time), @admin_id, @admin_id,
             CONCAT('Completed a structured selection process for ', v_desg_name, '; role fit, references and start date confirmed.'),
             @admin_id, @admin_id, CONCAT(DATE_SUB(v_join_date, INTERVAL (22 + MOD(v_cand_id, 5)) DAY), ' ', v_written_time), CONCAT(DATE_SUB(v_join_date, INTERVAL 4 DAY), ' ', v_hr_time), 0,
-            80 + MOD(v_cand_id, 18), ELT(1 + MOD(v_cand_id, 3), 'Single', 'Married', 'Prefer not to say'), v_gender, v_dob, ELT(1 + MOD(v_cand_id, 3), '2 Weeks', '3 Weeks', '30 Days'), CONCAT(ELT(1 + MOD(v_cand_id, 5), 'Washington, DC', 'Arlington, VA', 'Bethesda, MD', 'Alexandria, VA', 'Silver Spring, MD'), ', USA')
+            80 + MOD(v_cand_id, 18), ELT(1 + MOD(v_cand_id, 3), 'Single', 'Married', 'Prefer not to say'), v_gender, v_dob, ELT(1 + MOD(v_cand_id, 3), '2 Weeks', '3 Weeks', '30 Days'), CONCAT(ELT(1 + MOD(v_cand_id, 5), 'Washington, DC', 'Arlington, VA', 'Bethesda, MD', 'Alexandria, VA', 'Silver Spring, MD'), ', USA'),
+            DATE_SUB(v_join_date, INTERVAL 15 DAY), 1, DATE_ADD(v_join_date, INTERVAL 2 DAY),
+            'Social Security card, government photo ID, degree certificate, previous-employer documentation'
         );
 
         SET v_inv_id = (SELECT COALESCE(MAX(invite_id), 900000) + 1 FROM invite_master);
@@ -922,16 +1377,28 @@ BEGIN
             1, CONCAT(v_join_date, ' 10:00:00')
         );
 
-        -- Role / group: HR, Team Lead, Manager, or Employee
-        IF v_dept_name = 'People & Culture' THEN
-            SET v_grp_id    = @hr_group_id;
-            SET v_role_uuid = @hr_role_uuid;
-        ELSEIF v_desg_name IN ('Head Coach', 'General Manager', 'Operations Manager', 'Sports Doctor', 'Finance Manager') THEN
-            SET v_grp_id    = @mgr_group_id;
-            SET v_role_uuid = @lead_role_uuid;
-        ELSEIF v_is_mgr = 1 OR v_desg_name IN ('CEO / Managing Director', 'HR Manager') THEN
-            SET v_grp_id    = @mgr_group_id;
+        -- Role / group: distribute users across all 8 SDL roles in user_groups
+        IF v_desg_name = 'CEO / Managing Director' THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'primary hrms admin' AND is_delete = 0 LIMIT 1), @mgr_group_id);
             SET v_role_uuid = @mgr_role_uuid;
+        ELSEIF v_desg_name = 'Operations Manager' THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hrms admin' AND is_delete = 0 LIMIT 1), @mgr_group_id);
+            SET v_role_uuid = @mgr_role_uuid;
+        ELSEIF v_desg_name = 'HR Manager' THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr manager' AND is_delete = 0 LIMIT 1), @hr_group_id);
+            SET v_role_uuid = @hr_role_uuid;
+        ELSEIF v_desg_name = 'HR Executive' THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr executive' AND is_delete = 0 LIMIT 1), @hr_group_id);
+            SET v_role_uuid = @hr_role_uuid;
+        ELSEIF v_desg_name IN ('Finance Manager', 'Payroll Executive') THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'payroll manager' AND is_delete = 0 LIMIT 1), @mgr_group_id);
+            SET v_role_uuid = @mgr_role_uuid;
+        ELSEIF v_desg_name IN ('General Manager', 'Head Coach', 'Sports Doctor') OR v_is_mgr = 1 THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'department head' AND is_delete = 0 LIMIT 1), @mgr_group_id);
+            SET v_role_uuid = @lead_role_uuid;
+        ELSEIF MOD(v_uacc_id, 25) = 0 THEN
+            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hrms auditor' AND is_delete = 0 LIMIT 1), @emp_group_id);
+            SET v_role_uuid = @emp_role_uuid;
         ELSE
             SET v_grp_id    = @emp_group_id;
             SET v_role_uuid = @emp_role_uuid;
@@ -948,7 +1415,7 @@ BEGIN
         -- Skills
         INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
         SELECT sm.id, v_uacc_id, v_exp, '4', 'Verified during technical assessment', 1, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), NOW(), 0
-        FROM skill_masters sm WHERE sm.dep_id = v_dept_id AND sm.is_delete = 0 LIMIT 2;
+        FROM skill_masters sm WHERE sm.dep_id = v_dept_id AND sm.is_delete = 0 LIMIT 3;
 
         -- Resignation + Snowflake handover
         IF v_is_resigned = 1 THEN
@@ -982,22 +1449,38 @@ BEGIN
 
         SET v_fy = YEAR(v_join_date);
         WHILE v_fy <= LEAST(YEAR(v_data_end), IFNULL(YEAR(v_lwd), YEAR(v_data_end))) DO
-            SET v_l_start = DATE_ADD(CONCAT(v_fy, '-07-10'), INTERVAL (v_uacc_id % 15) DAY);
-            IF v_l_start >= v_join_date AND v_l_start < IFNULL(v_lwd, v_data_end) AND DAYOFWEEK(v_l_start) NOT IN (1, 7) THEN
+            SET v_l_start = DATE_ADD(CONCAT(v_fy, '-01-05'), INTERVAL ((v_uacc_id * 37 + v_fy * 53) % 330) DAY);
+            IF DAYOFWEEK(v_l_start) = 1 THEN
+                SET v_l_start = DATE_ADD(v_l_start, INTERVAL 1 DAY);
+            ELSEIF DAYOFWEEK(v_l_start) = 7 THEN
+                SET v_l_start = DATE_ADD(v_l_start, INTERVAL 2 DAY);
+            END IF;
+            IF v_l_start >= v_join_date AND v_l_start < IFNULL(v_lwd, v_data_end) THEN
+                SET @v_l_days = 1 + ((v_uacc_id + v_fy) % 3);
+                SET @v_l_type = IF((v_uacc_id + v_fy) % 4 = 0, 1, 2);
+                SET @v_l_reason = ELT(1 + ((v_uacc_id + v_fy) % 5),
+                    'Personal time off', 'Family event', 'Medical appointment', 'Annual vacation', 'Rest and recovery');
                 SET v_leav_id = (SELECT COALESCE(MAX(leav_id), 900000) + 1 FROM leave_master);
                 INSERT INTO leave_master (
                     leav_id, leav_uacc_id, leav_reason, leav_start_date, leav_end_date,
                     leav_type, leav_primary_type, leav_no_of_days, leav_status,
                     leav_created_by, leav_updated_by, leav_created_date, leav_is_delete
                 ) VALUES (
-                    v_leav_id, v_uacc_id, 'Personal work / family function',
-                    CONCAT(v_l_start, ' 00:00:00'), CONCAT(v_l_start, ' 00:00:00'),
-                    1, 2, 1, 2, v_uacc_id, v_mgr_uacc_id, CONCAT(DATE_SUB(v_l_start, INTERVAL 3 DAY), ' 11:00:00'), 0
+                    v_leav_id, v_uacc_id, @v_l_reason,
+                    CONCAT(v_l_start, ' 00:00:00'), CONCAT(DATE_ADD(v_l_start, INTERVAL (@v_l_days - 1) DAY), ' 00:00:00'),
+                    1, @v_l_type, @v_l_days, 2, v_uacc_id, v_mgr_uacc_id, CONCAT(DATE_SUB(v_l_start, INTERVAL (2 + (v_uacc_id % 5)) DAY), ' 11:00:00'), 0
                 );
 
                 SET v_audit_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_balance_audit);
                 INSERT INTO leave_balance_audit (id, uacc_id, start_year, end_year, reason, leave_type, prev_leave_balance, updated_leave_balance, created_by, created_at)
-                VALUES (v_audit_id, v_uacc_id, v_fy, v_fy + 1, 'Approved 1 day Paid Leave', 2, 12, 11, v_mgr_uacc_id, CONCAT(v_l_start, ' 12:00:00'));
+                VALUES (
+                    v_audit_id, v_uacc_id, v_fy, v_fy + 1,
+                    CONCAT('Approved ', @v_l_days, ' day(s) ', IF(@v_l_type = 1, 'Sick Leave', 'Paid Leave')),
+                    @v_l_type,
+                    IF(@v_l_type = 1, 6, 12),
+                    IF(@v_l_type = 1, 6 - @v_l_days, 12 - @v_l_days),
+                    v_mgr_uacc_id, CONCAT(v_l_start, ' 12:00:00')
+                );
             END IF;
             SET v_fy = v_fy + 1;
         END WHILE;
@@ -1151,9 +1634,8 @@ BEGIN
     END LOOP;
     CLOSE cur_users;
 
-    /* The remaining operational modules are intentionally disabled for the
-       initial employee-only import: working days, attendance, projects,
-       tasks, timesheets, KRA, assets, and extra applicant pipeline.
+    -- Operational modules: working days, attendance, projects,
+    -- tasks, timesheets, KRA, assets, and extra applicant pipeline.
 
     -- ------------------------------------------------------------------------
     -- E. MONTHLY WORKING DAYS & USER-WISE WORKING DAYS (5 YEARS)
@@ -1453,7 +1935,7 @@ BEGIN
     WHERE c.cand_email LIKE '%.applicant@gmail.com'
       AND NOT EXISTS (SELECT 1 FROM candidate_feedback cf WHERE cf.cfbk_candidate_id = c.cand_id);
 
-    */
+    -- End of operational modules
 
     SELECT COUNT(*) INTO v_created_count
     FROM tmp_hrms_users t

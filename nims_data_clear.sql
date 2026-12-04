@@ -209,6 +209,11 @@ TRUNCATE TABLE `questions_mstr`;
 TRUNCATE TABLE `question_category_mstr`;
 
 
-
-
-
+TRUNCATE TABLE `user_privilege_groups`;
+TRUNCATE TABLE `user_groups`;
+TRUNCATE TABLE `skill_masters`;
+TRUNCATE TABLE `user_career`;
+TRUNCATE TABLE `leave_details`;
+TRUNCATE TABLE `leave_balance_audit`;
+TRUNCATE TABLE `new_task_timesheets`;
+TRUNCATE TABLE `timesheet_acknowledgements`;

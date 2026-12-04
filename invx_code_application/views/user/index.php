@@ -578,6 +578,9 @@ if (isset($user_suspend_get) && !empty($user_suspend_get)) {
                 if (rowId) {
                     $(row).attr("data-id", rowId);
                 }
+            },
+            "drawCallback": function (settings) {
+                $("#all_user_list .switch").bootstrapSwitch();
             }
         });
 
@@ -723,8 +726,7 @@ $('#all_user_list tbody').on('click', '.custom-arrow-link', function () {
 });        
 
 /*Script for block user*/
-$('.user_block').on({
-  'switchChange.bootstrapSwitch': function(e, state) {
+$(document).on('switchChange.bootstrapSwitch', '.user_block', function(e, state) {
     if(state == false){    
         $this = $(this);
         var selected_id = $this.closest("tr").attr("data-id");
@@ -784,12 +786,10 @@ $('.user_block').on({
                 });
             }
     }//if condition end
-}, 
 });
 
 /*Script for unblock employee*/
-$('.user_unblock').on({
-  'switchChange.bootstrapSwitch': function(e, state) {
+$(document).on('switchChange.bootstrapSwitch', '.user_unblock', function(e, state) {
     if(state == true){    
         $this = $(this);
         var selected_id = $this.closest("tr").attr("data-id");
@@ -850,12 +850,10 @@ $('.user_unblock').on({
                 });
            }
     }//if condition end
-  }, //end state
 });
 
 /*Script for user active*/
-$('.user_active').on({
-          'switchChange.bootstrapSwitch': function(e, state) {
+$(document).on('switchChange.bootstrapSwitch', '.user_active', function(e, state) {
         if(state == true){    
             $this = $(this);
             var selected_id = $this.closest("tr").attr("data-id");
@@ -885,15 +883,13 @@ $('.user_active').on({
                 });
             }
         }//if condition end
-    }, //end state
 });
 
 /*script for user Inactive*/
 //code start for index page inactive user with leave application date
 var valid_res;
 var selected_id_inactive = "";
-$('.user_inactive').on({
-          'switchChange.bootstrapSwitch': function(e, state) {
+$(document).on('switchChange.bootstrapSwitch', '.user_inactive', function(e, state) {
     selected_id_inactive = "";          
     if(state == false){
         $this = $(this);
@@ -984,7 +980,6 @@ $('.user_inactive').on({
                 });     
             }
          }//if condition end
-          }, //end state
         });//on click checkbox
     });
 //code start for index page inactive user with leave application date
