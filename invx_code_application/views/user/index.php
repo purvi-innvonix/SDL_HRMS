@@ -563,7 +563,7 @@ if (isset($user_suspend_get) && !empty($user_suspend_get)) {
             "pageLength": 20,
             "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
             dom: '<"datatable-header"fl><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
-            "order": [[2, "asc"]],
+            "order": [[5, "desc"]],
             "columnDefs": [{orderable: false, targets: [0, 4, 6]}],
             "ajax": {
                 "url": "<?php echo $cnt["url"]; ?>ajax_user_list",
