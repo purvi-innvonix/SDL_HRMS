@@ -649,8 +649,8 @@
                       }
                     }
                     ?>
-                  <label class="control-label col-md-3 col-sm-3 col-xs-12" for="spal_uacc_id">Provident
-                  Fund
+                  <label class="control-label col-md-3 col-sm-3 col-xs-12" for="spal_uacc_id">401(k)
+                  Deduction
                   <span class="required">*</span></label>
                   <div class="col-md-9 col-sm-9 col-xs-12">
                     <div class="row">
@@ -697,7 +697,7 @@
                         <!-- /input-group -->
                         <?php echo form_error('scls_provident_fund_value_2'); ?>
                       </div>
-                      <small class="help-block">PF will count on basic salary</small>
+                      <small class="help-block">401(k) will count on basic salary</small>
                     </div>
                     <?php echo form_error('scls_provident_fund_type'); ?>
                   </div>

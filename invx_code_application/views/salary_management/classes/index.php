@@ -148,7 +148,7 @@
                 </th>
                 <th>State Tax</th>
                 <th>
-                    PF
+                    401(k)
                     <p class="sal-cls-list-msg">On basic</p>
                 </th>
                 <!-- <th>Employer</th>

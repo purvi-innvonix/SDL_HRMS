@@ -3361,7 +3361,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
 
                               <div class="form-group" style="margin-bottom: <?php echo (!$emp_edit) ? '0px !important' : ''; ?>">
                                  <?php if($emp_edit){ ?>
-                                 <label for="uacc_ext_salary" class="control-label text-right col-lg-3 col-md-3 col-sm-3 col-xs-3">Current CTC:<span class="required">*</span></label>
+                                 <label for="uacc_ext_salary" class="control-label text-right col-lg-3 col-md-3 col-sm-3 col-xs-3">Current Salary:<span class="required">*</span></label>
                                  <?php  } ?>
                                     <!-- Start code for dispaly salary based on month date 1 to 10 -->
                                  <div class="<?= $ctc_field_div; ?>">
@@ -3380,12 +3380,12 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                        if ($salary_edit && $emp_edit){                                          
                                           if( !empty($output_data["current_appraisal_month_details"])  &&  empty($output_data["credited_salary"]) ){
                                              ?>
-                                    <input type="text" name="uacc_ext_salary_tem_performance" id="uacc_ext_salary_tem_performance" class="form-control" tabindex="1" placeholder="Salary(CTC)" value="<?php echo $output_data["current_appraisal_month_details"]->spap_old_salary; ?>">
-                                    <input type="hidden" name="uacc_ext_salary" id="uacc_ext_salary" class="form-control" placeholder="Salary(CTC)" value="<?php echo $field_value; ?>">
+                                     <input type="text" name="uacc_ext_salary_tem_performance" id="uacc_ext_salary_tem_performance" class="form-control" tabindex="1" placeholder="Salary" value="<?php echo $output_data["current_appraisal_month_details"]->spap_old_salary; ?>">
+                                     <input type="hidden" name="uacc_ext_salary" id="uacc_ext_salary" class="form-control" placeholder="Salary" value="<?php echo $field_value; ?>">
                                     <?php 
                                        }else{
                                        ?>    
-                                    <input type="text" name="uacc_ext_salary" tabindex="1" id="uacc_ext_salary" class="form-control" placeholder="Salary(CTC)" value="<?php echo $field_value; ?>">
+                                     <input type="text" name="uacc_ext_salary" tabindex="1" id="uacc_ext_salary" class="form-control" placeholder="Salary" value="<?php echo $field_value; ?>">
                                     <?php    
                                        }
                                        ?> 
@@ -3401,7 +3401,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                           if($emp_edit){
                                              echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12"><b>'.$user_ctc_display.'</b></label>';
                                           }else{   
-                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12" style="padding-left:0px;">Your current CTC is <b><span class="ind-rup-span">&#8377;</span> '.$user_ctc_display.'</b> Per Month</label>';
+                                             echo '<label class="control-label col-lg-12 col-md-12 col-sm-12 col-xs-12" style="padding-left:0px;">Your current salary is <b>$ '.$user_ctc_display.'</b> Per Month</label>';
                                           }
                                      }
                                      ?>
@@ -3558,11 +3558,11 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                         </div>
                      </div>
                   </div>
-                  <!--Start Your CTC Bifurcation-->
+                  <!--Start Your Salary Breakdown-->
                   <div class="panel panel-white">
                      <div class="panel-heading">
                         <h4 class="text-semibold panel-title theme-color">
-                           Your CTC Bifurcation
+                           Your Salary Breakdown
                         </h4>
                         <div class="heading-elements">
                            <ul class="icons-list">
@@ -3582,7 +3582,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                            </div>
                         </div>
                   </div>
-                  <!--End Your CTC Bifurcation  -->
+                  <!--End Your Salary Breakdown  -->
                </div>
             </div>
          <?php } ?>

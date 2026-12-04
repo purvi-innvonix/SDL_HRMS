@@ -944,13 +944,13 @@ if (isset($temp_value) && !empty($temp_value)) {
 								<div class="panel panel-white" style="display: none;">
 									<div class="panel-heading">
 										<h4 class="text-semibold panel-title theme-color">
-											Salary Informations
+											Salary Information
 										</h4>
 									</div>
 									<div class="panel-body">
 										<div class="form-group">
 
-											<label class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Salary(CTC):<span class="required">*</span></label>
+											<label class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2">Current Salary:<span class="required">*</span></label>
 											<div class="col-lg-4 col-md-4 col-sm-4 col-xs-4">
 											<?php
 $field_value = NULL;

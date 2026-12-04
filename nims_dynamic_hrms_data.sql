@@ -256,18 +256,9 @@ INSERT INTO tmp_hrms_depts VALUES
 ('Medical & Performance', 'Code: MED | Athlete health, injury prevention, rehabilitation, fitness, nutrition and performance.'),
 ('Finance', 'Code: FIN | Budgeting, accounting, payroll, financial reporting and audits.');
 
-INSERT INTO tmp_hrms_depts VALUES
-('Software Development',   'Application engineering across web, mobile and backend'),
-('Quality Assurance',      'Manual and automated software testing'),
-('Project Management',     'Delivery management and business analysis'),
-('UI/UX Design',           'Product design, interaction and visual design'),
-('DevOps',                 'Build, release, infrastructure and reliability'),
-('HR and Administration',  'Human resources, facilities and administration');
-
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_desgs;
 CREATE TEMPORARY TABLE tmp_hrms_desgs (dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
 INSERT INTO tmp_hrms_desgs VALUES
-('Leadership & Administration', 'CEO / Managing Director', 'CEO'),
 ('Leadership & Administration', 'General Manager', 'GM'),
 ('Leadership & Administration', 'Operations Manager', 'OPMGR'),
 ('People & Culture', 'HR Manager', 'HRMGR'),
@@ -282,17 +273,6 @@ INSERT INTO tmp_hrms_desgs VALUES
 ('Medical & Performance', 'Strength & Conditioning Coach', 'SCCOACH'),
 ('Finance', 'Finance Manager', 'FINMGR'),
 ('Finance', 'Payroll Executive', 'PAYEXEC');
-
-INSERT INTO tmp_hrms_desgs VALUES
-('Software Development',  'Technical Lead',           'DEV-L4'),
-('Software Development',  'Senior Software Engineer', 'DEV-L5'),
-('Software Development',  'Software Engineer',        'DEV-L6'),
-('Quality Assurance',     'QA Lead',                  'QA-L4'),
-('Quality Assurance',     'Senior QA Engineer',       'QA-L5'),
-('Project Management',    'Project Manager',          'PM-L4'),
-('UI/UX Design',          'Senior UI/UX Designer',    'UI-L5'),
-('DevOps',                'DevOps Engineer',          'OPS-L5'),
-('HR and Administration', 'HR Manager',               'HR-L3');
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_skills;
 CREATE TEMPORARY TABLE tmp_hrms_skills (skill_name VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
@@ -310,20 +290,15 @@ INSERT INTO tmp_hrms_skills VALUES
 ('Sports Medicine & Rehabilitation', 'Medical & Performance'),
 ('Physical Therapy & Recovery', 'Medical & Performance'),
 ('Strength & Conditioning', 'Medical & Performance'),
+('Athlete Nutrition & Wellness', 'Medical & Performance'),
+('Sports Psychology & Mental Performance', 'Medical & Performance'),
+('Sports Analytics & Performance Data', 'Sports & Technical'),
+('Team Travel & Logistics Management', 'Sports & Technical'),
+('Sports Facility Operations', 'Sports & Technical'),
+('Broadcast & Media Production', 'Sports & Technical'),
 ('Budgeting & Payroll', 'Finance'),
 ('US Payroll & Tax Compliance', 'Finance'),
 ('Financial Reporting & Audits', 'Finance');
-
-INSERT INTO tmp_hrms_skills VALUES
-('PHP / CodeIgniter', 'Software Development'),
-('MySQL', 'Software Development'),
-('React / JavaScript', 'Software Development'),
-('Selenium Automation', 'Quality Assurance'),
-('API Testing', 'Quality Assurance'),
-('Agile & Scrum', 'Project Management'),
-('Figma & UI Design', 'UI/UX Design'),
-('AWS & Docker', 'DevOps'),
-('HR Operations & Payroll', 'HR and Administration');
 
 -- 1D. 1000 Employees Master List (edit any name/salary here — updates everywhere)
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_users;
@@ -343,7 +318,8 @@ CREATE TEMPORARY TABLE tmp_hrms_users (
     pan_no        VARCHAR(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
     exp_years     INT,
     is_manager    TINYINT,
-    is_resigned   TINYINT
+    is_resigned   TINYINT,
+    emp_role      VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 );
 
 /* Legacy static fixture retained for reference only; it is intentionally not executed.
@@ -452,59 +428,181 @@ CREATE TEMPORARY TABLE tmp_hrms_users (
 -- The legacy list above is retained only as a readable field template.  It is
 -- deliberately cleared before use; each execution builds a fresh 1000-row batch.
 DELETE FROM tmp_hrms_users;
+
+-- Generate 1000 employees with controlled role distribution:
+-- 10-11 HR (People & Culture: HR Manager, HR Executive)
+-- 200 Managers (Leadership & Administration: General Manager, Operations Manager)
+-- 789-790 Employees (all other departments/designations)
 INSERT INTO tmp_hrms_users
     (emp_code, first_name, last_name, gender, dob, contact_no, dept_name,
      desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
-     exp_years, is_manager, is_resigned)
-SELECT
-    CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
-    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
-        'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
-        'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
-        'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
-        'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
-        'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
-        'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
-        'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
-        'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
-        'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
-        'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
-    ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
-        'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
-        'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
-        'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
-        'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
-        'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
-        'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
-        'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
-        'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
-        'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
-        'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
-    IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
-    DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
-    CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
-    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Leadership & Administration','People & Culture','Sports & Technical','Medical & Performance','Finance'),
-    CASE MOD(CAST(s.seq AS UNSIGNED), 5)
-        WHEN 0 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'CEO / Managing Director','General Manager','Operations Manager')
-        WHEN 1 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'HR Manager','HR Executive')
-        WHEN 2 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Head Coach','Coach','Team Manager','Event Manager','Referee')
-        WHEN 3 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'Sports Doctor','Physiotherapist','Strength & Conditioning Coach')
-        ELSE ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'Finance Manager','Payroll Executive')
-    END,
-    DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
-    45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
-    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
-    ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
-    CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
-    2 + MOD(CAST(s.seq AS UNSIGNED), 10),
-    IF(MOD(CAST(s.seq AS UNSIGNED), 9) = 0, 1, 0),
-    0
-FROM (
-    SELECT @sdl_batch_base + (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS seq
-    FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
-    CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
-    CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
-) s;
+     exp_years, is_manager, is_resigned, emp_role)
+    -- HR ROLE: 11 records (People & Culture department)
+    SELECT
+        CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
+            'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
+            'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
+            'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
+            'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
+            'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
+            'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
+            'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
+            'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
+            'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
+            'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
+        ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
+            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
+            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
+            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
+            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
+            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
+            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
+            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
+            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
+            'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
+            'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
+        IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
+        DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
+        CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
+        'People & Culture',
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'HR Manager','HR Executive'),
+        DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
+        45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
+        CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
+        2 + MOD(CAST(s.seq AS UNSIGNED), 10),
+        0,
+        0,
+        'HR'
+    FROM (
+        SELECT @sdl_batch_base + n AS seq
+        FROM (
+            SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+            UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+            UNION ALL SELECT 10
+        ) t
+    ) s
+
+    UNION ALL
+
+    -- MANAGER ROLE: 200 records (Leadership & Administration department)
+    SELECT
+        CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
+            'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
+            'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
+            'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
+            'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
+            'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
+            'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
+            'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
+            'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
+            'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
+            'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
+        ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
+            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
+            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
+            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
+            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
+            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
+            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
+            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
+            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
+            'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
+            'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
+        IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
+        DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
+        CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
+        'Leadership & Administration',
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'General Manager','Operations Manager'),
+        DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
+        45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
+        CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
+        2 + MOD(CAST(s.seq AS UNSIGNED), 10),
+        1,
+        0,
+        'Manager'
+    FROM (
+        SELECT @sdl_batch_base + 11 + n AS seq
+        FROM (
+            SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+            UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14 UNION ALL SELECT 15 UNION ALL SELECT 16 UNION ALL SELECT 17 UNION ALL SELECT 18 UNION ALL SELECT 19
+            UNION ALL SELECT 20 UNION ALL SELECT 21 UNION ALL SELECT 22 UNION ALL SELECT 23 UNION ALL SELECT 24 UNION ALL SELECT 25 UNION ALL SELECT 26 UNION ALL SELECT 27 UNION ALL SELECT 28 UNION ALL SELECT 29
+            UNION ALL SELECT 30 UNION ALL SELECT 31 UNION ALL SELECT 32 UNION ALL SELECT 33 UNION ALL SELECT 34 UNION ALL SELECT 35 UNION ALL SELECT 36 UNION ALL SELECT 37 UNION ALL SELECT 38 UNION ALL SELECT 39
+            UNION ALL SELECT 40 UNION ALL SELECT 41 UNION ALL SELECT 42 UNION ALL SELECT 43 UNION ALL SELECT 44 UNION ALL SELECT 45 UNION ALL SELECT 46 UNION ALL SELECT 47 UNION ALL SELECT 48 UNION ALL SELECT 49
+            UNION ALL SELECT 50 UNION ALL SELECT 51 UNION ALL SELECT 52 UNION ALL SELECT 53 UNION ALL SELECT 54 UNION ALL SELECT 55 UNION ALL SELECT 56 UNION ALL SELECT 57 UNION ALL SELECT 58 UNION ALL SELECT 59
+            UNION ALL SELECT 60 UNION ALL SELECT 61 UNION ALL SELECT 62 UNION ALL SELECT 63 UNION ALL SELECT 64 UNION ALL SELECT 65 UNION ALL SELECT 66 UNION ALL SELECT 67 UNION ALL SELECT 68 UNION ALL SELECT 69
+            UNION ALL SELECT 70 UNION ALL SELECT 71 UNION ALL SELECT 72 UNION ALL SELECT 73 UNION ALL SELECT 74 UNION ALL SELECT 75 UNION ALL SELECT 76 UNION ALL SELECT 77 UNION ALL SELECT 78 UNION ALL SELECT 79
+            UNION ALL SELECT 80 UNION ALL SELECT 81 UNION ALL SELECT 82 UNION ALL SELECT 83 UNION ALL SELECT 84 UNION ALL SELECT 85 UNION ALL SELECT 86 UNION ALL SELECT 87 UNION ALL SELECT 88 UNION ALL SELECT 89
+            UNION ALL SELECT 90 UNION ALL SELECT 91 UNION ALL SELECT 92 UNION ALL SELECT 93 UNION ALL SELECT 94 UNION ALL SELECT 95 UNION ALL SELECT 96 UNION ALL SELECT 97 UNION ALL SELECT 98 UNION ALL SELECT 99
+            UNION ALL SELECT 100 UNION ALL SELECT 101 UNION ALL SELECT 102 UNION ALL SELECT 103 UNION ALL SELECT 104 UNION ALL SELECT 105 UNION ALL SELECT 106 UNION ALL SELECT 107 UNION ALL SELECT 108 UNION ALL SELECT 109
+            UNION ALL SELECT 110 UNION ALL SELECT 111 UNION ALL SELECT 112 UNION ALL SELECT 113 UNION ALL SELECT 114 UNION ALL SELECT 115 UNION ALL SELECT 116 UNION ALL SELECT 117 UNION ALL SELECT 118 UNION ALL SELECT 119
+            UNION ALL SELECT 120 UNION ALL SELECT 121 UNION ALL SELECT 122 UNION ALL SELECT 123 UNION ALL SELECT 124 UNION ALL SELECT 125 UNION ALL SELECT 126 UNION ALL SELECT 127 UNION ALL SELECT 128 UNION ALL SELECT 129
+            UNION ALL SELECT 130 UNION ALL SELECT 131 UNION ALL SELECT 132 UNION ALL SELECT 133 UNION ALL SELECT 134 UNION ALL SELECT 135 UNION ALL SELECT 136 UNION ALL SELECT 137 UNION ALL SELECT 138 UNION ALL SELECT 139
+            UNION ALL SELECT 140 UNION ALL SELECT 141 UNION ALL SELECT 142 UNION ALL SELECT 143 UNION ALL SELECT 144 UNION ALL SELECT 145 UNION ALL SELECT 146 UNION ALL SELECT 147 UNION ALL SELECT 148 UNION ALL SELECT 149
+            UNION ALL SELECT 150 UNION ALL SELECT 151 UNION ALL SELECT 152 UNION ALL SELECT 153 UNION ALL SELECT 154 UNION ALL SELECT 155 UNION ALL SELECT 156 UNION ALL SELECT 157 UNION ALL SELECT 158 UNION ALL SELECT 159
+            UNION ALL SELECT 160 UNION ALL SELECT 161 UNION ALL SELECT 162 UNION ALL SELECT 163 UNION ALL SELECT 164 UNION ALL SELECT 165 UNION ALL SELECT 166 UNION ALL SELECT 167 UNION ALL SELECT 168 UNION ALL SELECT 169
+            UNION ALL SELECT 170 UNION ALL SELECT 171 UNION ALL SELECT 172 UNION ALL SELECT 173 UNION ALL SELECT 174 UNION ALL SELECT 175 UNION ALL SELECT 176 UNION ALL SELECT 177 UNION ALL SELECT 178 UNION ALL SELECT 179
+            UNION ALL SELECT 180 UNION ALL SELECT 181 UNION ALL SELECT 182 UNION ALL SELECT 183 UNION ALL SELECT 184 UNION ALL SELECT 185 UNION ALL SELECT 186 UNION ALL SELECT 187 UNION ALL SELECT 188 UNION ALL SELECT 189
+            UNION ALL SELECT 190 UNION ALL SELECT 191 UNION ALL SELECT 192 UNION ALL SELECT 193 UNION ALL SELECT 194 UNION ALL SELECT 195 UNION ALL SELECT 196 UNION ALL SELECT 197 UNION ALL SELECT 198 UNION ALL SELECT 199
+        ) t
+    ) s
+
+    UNION ALL
+
+    -- EMPLOYEE ROLE: 789 records (all other departments/designations)
+    SELECT
+        CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
+            'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
+            'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
+            'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
+            'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
+            'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
+            'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
+            'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
+            'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
+            'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
+            'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
+        ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
+            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
+            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
+            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
+            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
+            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
+            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
+            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
+            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
+            'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
+            'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
+        IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
+        DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
+        CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'Sports & Technical','Medical & Performance','Finance'),
+        CASE MOD(CAST(s.seq AS UNSIGNED), 3)
+            WHEN 0 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Head Coach','Coach','Team Manager','Event Manager','Referee')
+            WHEN 1 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'Sports Doctor','Physiotherapist','Strength & Conditioning Coach')
+            ELSE ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'Finance Manager','Payroll Executive')
+        END,
+        DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
+        45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
+        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
+        CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
+        2 + MOD(CAST(s.seq AS UNSIGNED), 10),
+        0,
+        0,
+        'Employee'
+    FROM (
+        SELECT @sdl_batch_base + 211 + (ones.n + tens.n * 10 + hundreds.n * 100) AS seq
+        FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
+        CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
+        CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) hundreds
+    ) s;
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_projects;
 CREATE TEMPORARY TABLE tmp_hrms_projects (
@@ -569,17 +667,6 @@ FROM (
     SELECT 'Finance & Payroll Aptitude', 'Technical' UNION ALL
     SELECT 'HR & Compliance Awareness', 'Technical' UNION ALL
     SELECT 'Event & Operations Planning', 'Technical'
-) c
-WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = c.cat_name);
-
-INSERT INTO question_category_mstr (category_name, cat_type, is_active)
-SELECT c.cat_name, c.cat_type, 1
-FROM (
-    SELECT 'PHP & CodeIgniter' AS cat_name, 'Technical' AS cat_type UNION ALL
-    SELECT 'MySQL & Database',  'Technical' UNION ALL
-    SELECT 'QA & Automation',   'Technical' UNION ALL
-    SELECT 'DevOps & Cloud',    'Technical' UNION ALL
-    SELECT 'Logical Aptitude',  'Aptitude'
 ) c
 WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = c.cat_name);
 
@@ -1051,13 +1138,6 @@ INSERT INTO tmp_hrms_holidays VALUES
 ('2025-01-01','New Year''s Day'),('2025-01-20','Martin Luther King Jr. Day'),('2025-01-20','Inauguration Day'),('2025-02-17','Washington''s Birthday'),('2025-05-26','Memorial Day'),('2025-06-19','Juneteenth'),('2025-07-04','Independence Day'),('2025-09-01','Labor Day'),('2025-10-13','Columbus Day'),('2025-11-11','Veterans Day'),('2025-11-27','Thanksgiving Day'),('2025-12-25','Christmas Day'),
 ('2026-01-01','New Year''s Day'),('2026-01-19','Martin Luther King Jr. Day'),('2026-02-16','Washington''s Birthday'),('2026-05-25','Memorial Day'),('2026-06-19','Juneteenth'),('2026-07-03','Independence Day (Observed)'),('2026-09-07','Labor Day'),('2026-10-12','Columbus Day'),('2026-11-11','Veterans Day'),('2026-11-26','Thanksgiving Day'),('2026-12-25','Christmas Day');
 
-INSERT INTO tmp_hrms_holidays VALUES
-('2022-01-26','Republic Day'),('2022-03-18','Holi'),('2022-08-15','Independence Day'),('2022-10-24','Diwali'),('2022-12-25','Christmas'),
-('2023-01-26','Republic Day'),('2023-03-08','Holi'),('2023-08-15','Independence Day'),('2023-11-12','Diwali'),('2023-12-25','Christmas'),
-('2024-01-26','Republic Day'),('2024-03-25','Holi'),('2024-08-15','Independence Day'),('2024-11-01','Diwali'),('2024-12-25','Christmas'),
-('2025-01-26','Republic Day'),('2025-03-14','Holi'),('2025-08-15','Independence Day'),('2025-10-20','Diwali'),('2025-12-25','Christmas'),
-('2026-01-26','Republic Day'),('2026-03-04','Holi'),('2026-08-15','Independence Day'),('2026-11-08','Diwali'),('2026-12-25','Christmas');
-
 INSERT INTO holiday_master (hldm_date, hldm_title, hldm_message, hldm_created_date, hldm_created_by, hldm_updated_by, hldm_is_active)
 SELECT h.h_date, GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '),
        CONCAT(GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '), ' - Office Closed'),
@@ -1188,7 +1268,6 @@ FROM (
 JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND ud.is_delete = 0
 WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id AND pt.pract_name = t.pract_name AND pt.is_delete = 0);
 
-
 -- ============================================================================
 -- SECTION 3: MAIN DYNAMIC DATA LOAD PROCEDURE
 -- ============================================================================
@@ -1276,11 +1355,18 @@ BEGIN
     DECLARE v_l_start DATE;
     DECLARE v_data_end DATE DEFAULT '2025-12-31';
     DECLARE v_created_count INT DEFAULT 0;
+DECLARE v_emp_role VARCHAR(20);
+DECLARE v_pw_email_id INT;
+DECLARE v_pw_payroll_id INT;
+DECLARE v_pw_aws_id INT;
+DECLARE v_pw_hris_id INT;
+DECLARE v_pw_grp_id INT;
+DECLARE v_pw_share_id INT;
 
-    DECLARE cur_users CURSOR FOR
-        SELECT emp_code, first_name, last_name, gender, dob, contact_no,
-               dept_name, desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no, exp_years, is_manager, is_resigned
-        FROM tmp_hrms_users;
+DECLARE cur_users CURSOR FOR
+    SELECT emp_code, first_name, last_name, gender, dob, contact_no,
+           dept_name, desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no, exp_years, is_manager, is_resigned, emp_role
+    FROM tmp_hrms_users;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -1359,11 +1445,11 @@ BEGIN
         CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
     ) s;
 
-    OPEN cur_users;
-    user_loop: LOOP
-        SET v_done = 0;
-        FETCH cur_users INTO v_emp_code, v_first, v_last, v_gender, v_dob, v_contact,
-                             v_dept_name, v_desg_name, v_join_date, v_gross, v_bank, v_ifsc, v_pan, v_exp, v_is_mgr, v_is_resigned;
+OPEN cur_users;
+user_loop: LOOP
+    SET v_done = 0;
+    FETCH cur_users INTO v_emp_code, v_first, v_last, v_gender, v_dob, v_contact,
+                         v_dept_name, v_desg_name, v_join_date, v_gross, v_bank, v_ifsc, v_pan, v_exp, v_is_mgr, v_is_resigned, v_emp_role;
         IF v_done = 1 THEN
             LEAVE user_loop;
         END IF;
@@ -1547,28 +1633,137 @@ BEGIN
             1, CONCAT(v_join_date, ' 10:00:00')
         );
 
-        -- Role / group: distribute users across all 8 SDL roles in user_groups
-        IF v_desg_name = 'CEO / Managing Director' THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'primary hrms admin' AND is_delete = 0 LIMIT 1), @mgr_group_id);
-            SET v_role_uuid = @mgr_role_uuid;
-        ELSEIF v_desg_name = 'Operations Manager' THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hrms admin' AND is_delete = 0 LIMIT 1), @mgr_group_id);
-            SET v_role_uuid = @mgr_role_uuid;
-        ELSEIF v_desg_name = 'HR Manager' THEN
+        -- --------------------------------------------------------------------
+        -- D. SNOWFLAKES / PASSWORD MANAGEMENT DATA
+        -- --------------------------------------------------------------------
+        -- Every 5th employee owns a password group with manager as member
+        SET @pw_is_group_owner = IF(MOD(v_uacc_id, 5) = 0, 1, 0);
+        SET v_pw_grp_id = NULL;
+        IF @pw_is_group_owner = 1 THEN
+            SET v_pw_grp_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM password_group);
+            INSERT INTO password_group (
+                id, title, description, uacc_id, created_by, updated_by,
+                created_date, updated_date, is_delete
+            ) VALUES (
+                v_pw_grp_id, CONCAT(v_dept_name, ' Vault'), CONCAT('Shared team credentials for ', v_dept_name),
+                v_uacc_id, v_uacc_id, v_uacc_id,
+                CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+            );
+            INSERT INTO password_group_users (
+                password_group_id, uacc_id, user_role, created_by, updated_by,
+                created_date, updated_date, is_delete
+            ) VALUES (
+                v_pw_grp_id, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+                CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+            );
+            IF v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
+                INSERT INTO password_group_users (
+                    password_group_id, uacc_id, user_role, created_by, updated_by,
+                    created_date, updated_date, is_delete
+                ) VALUES (
+                    v_pw_grp_id, v_mgr_uacc_id, 0, v_uacc_id, v_uacc_id,
+                    CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+                );
+            END IF;
+        END IF;
+
+        -- Password 1: Work Email (owned by employee)
+        SET v_pw_email_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        INSERT INTO passwords (
+            id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
+            favourite, created_by, updated_by, created_date, updated_date, is_delete
+        ) VALUES (
+            v_pw_email_id, CONCAT(v_first, ' Work Email'), v_email,
+            CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 7919, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 13, 10))),
+            'https://outlook.office.com', 'Corporate Microsoft 365 email account',
+            v_uacc_id, v_pw_grp_id, NULL,
+            IF(MOD(v_uacc_id, 3) = 0, 1, 0), v_uacc_id, v_uacc_id,
+            CONCAT(v_join_date, ' 09:00:00'), CONCAT(v_join_date, ' 09:05:00'), 0
+        );
+
+        -- Password 2: Payroll Portal
+        SET v_pw_payroll_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        INSERT INTO passwords (
+            id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
+            favourite, created_by, updated_by, created_date, updated_date, is_delete
+        ) VALUES (
+            v_pw_payroll_id, 'Payroll Portal', LOWER(CONCAT(v_first, '.', v_last)),
+            CONCAT(UPPER(LEFT(v_last, 1)), LOWER(SUBSTRING(v_first, 1, 4)), LPAD(MOD(v_uacc_id * 3571, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 1, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 17, 10))),
+            'https://payroll.sdlhrms.us', 'ADP payroll and compensation portal',
+            v_uacc_id, NULL, NULL,
+            IF(MOD(v_uacc_id, 4) = 0, 1, 0), v_uacc_id, v_uacc_id,
+            CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:10:00'), 0
+        );
+
+        -- Password 3: AWS Console
+        SET v_pw_aws_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        INSERT INTO passwords (
+            id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
+            favourite, created_by, updated_by, created_date, updated_date, is_delete
+        ) VALUES (
+            v_pw_aws_id, 'AWS Console', CONCAT('aws_', LOWER(v_first)),
+            CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 9973, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 2, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 23, 10))),
+            'https://console.aws.amazon.com', 'Amazon Web Services management console',
+            v_uacc_id, v_pw_grp_id, NULL,
+            IF(MOD(v_uacc_id, 5) = 0, 1, 0), v_uacc_id, v_uacc_id,
+            CONCAT(v_join_date, ' 11:00:00'), CONCAT(v_join_date, ' 11:15:00'), 0
+        );
+
+        -- Password 4: HRIS System (managers only)
+        IF v_is_mgr = 1 THEN
+            SET v_pw_hris_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+            INSERT INTO passwords (
+                id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
+                favourite, created_by, updated_by, created_date, updated_date, is_delete
+            ) VALUES (
+                v_pw_hris_id, 'HRIS System', CONCAT('hris_', LOWER(v_first)),
+                CONCAT(UPPER(LEFT(v_last, 1)), LOWER(SUBSTRING(v_first, 1, 4)), LPAD(MOD(v_uacc_id * 3331, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 3, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 29, 10))),
+                'https://hris.sdlhrms.us', 'Human resources information system',
+                v_uacc_id, v_pw_grp_id, NULL,
+                0, v_uacc_id, v_uacc_id,
+                CONCAT(v_join_date, ' 12:00:00'), CONCAT(v_join_date, ' 12:10:00'), 0
+            );
+        END IF;
+
+        -- Favourites records (favourite section coverage)
+        IF MOD(v_uacc_id, 3) = 0 THEN
+            INSERT INTO password_favourites (
+                fav_password_creation_id, fav_password_group_id, fav_uacc_id, fav_status,
+                created_by, updated_by, created_date, updated_date, is_delete
+            ) VALUES (
+                v_pw_email_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+                CONCAT(v_join_date, ' 09:00:00'), CONCAT(v_join_date, ' 09:05:00'), 0
+            );
+        END IF;
+        IF MOD(v_uacc_id, 5) = 0 THEN
+            INSERT INTO password_favourites (
+                fav_password_creation_id, fav_password_group_id, fav_uacc_id, fav_status,
+                created_by, updated_by, created_date, updated_date, is_delete
+            ) VALUES (
+                v_pw_aws_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+                CONCAT(v_join_date, ' 11:00:00'), CONCAT(v_join_date, ' 11:15:00'), 0
+            );
+        END IF;
+
+        -- Share Work Email with manager (items i shared / shared with me coverage)
+        IF v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
+            SET v_pw_share_id = (SELECT COALESCE(MAX(share_id), 900000) + 1 FROM password_shares);
+            INSERT INTO password_shares (
+                share_id, password_creation_id, password_group_id, to_uacc_id, from_uacc_id,
+                password_permission, created_by, updated_by, created_date, updated_date, is_delete
+            ) VALUES (
+                v_pw_share_id, v_pw_email_id, NULL, v_mgr_uacc_id, v_uacc_id, 2,
+                v_uacc_id, v_uacc_id, CONCAT(v_join_date, ' 09:10:00'), CONCAT(v_join_date, ' 09:10:00'), 0
+            );
+        END IF;
+
+        -- Role / group: assign based on emp_role from tmp_hrms_users
+        IF v_emp_role = 'HR' THEN
             SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr manager' AND is_delete = 0 LIMIT 1), @hr_group_id);
             SET v_role_uuid = @hr_role_uuid;
-        ELSEIF v_desg_name = 'HR Executive' THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr executive' AND is_delete = 0 LIMIT 1), @hr_group_id);
-            SET v_role_uuid = @hr_role_uuid;
-        ELSEIF v_desg_name IN ('Finance Manager', 'Payroll Executive') THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'payroll manager' AND is_delete = 0 LIMIT 1), @mgr_group_id);
-            SET v_role_uuid = @mgr_role_uuid;
-        ELSEIF v_desg_name IN ('General Manager', 'Head Coach', 'Sports Doctor') OR v_is_mgr = 1 THEN
+        ELSEIF v_emp_role = 'Manager' THEN
             SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'department head' AND is_delete = 0 LIMIT 1), @mgr_group_id);
-            SET v_role_uuid = @lead_role_uuid;
-        ELSEIF MOD(v_uacc_id, 25) = 0 THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hrms auditor' AND is_delete = 0 LIMIT 1), @emp_group_id);
-            SET v_role_uuid = @emp_role_uuid;
+            SET v_role_uuid = @mgr_role_uuid;
         ELSE
             SET v_grp_id    = @emp_group_id;
             SET v_role_uuid = @emp_role_uuid;
@@ -1584,7 +1779,10 @@ BEGIN
 
         -- Skills
         INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
-        SELECT sm.id, v_uacc_id, v_exp, '4', 'Verified during technical assessment', 1, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), NOW(), 0
+        SELECT sm.id, v_uacc_id, v_exp,
+               CASE MOD(v_uacc_id + sm.id, 5) WHEN 0 THEN '3.5' WHEN 1 THEN '4.0' WHEN 2 THEN '4.5' WHEN 3 THEN '5.0' ELSE '3.0' END,
+               CONCAT('Applied ', LOWER(sm.name), ' in US-based SDL sports operations with ', v_exp, ' years of hands-on experience.'),
+               1, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
         FROM skill_masters sm WHERE sm.dep_id = v_dept_id AND sm.is_delete = 0 LIMIT 3;
 
         -- Resignation + Snowflake handover
@@ -1611,48 +1809,202 @@ BEGIN
         END IF;
 
         -- --------------------------------------------------------------------
-        -- C. LEAVE ENTITLEMENT, APPLICATIONS & AUDIT
+        -- C. LEAVE ENTITLEMENT, APPLICATIONS & AUDIT (Year-wise 2018-2025)
         -- --------------------------------------------------------------------
-        SET v_leave_dt_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_details);
-        INSERT INTO leave_details (id, uacc_id, start_year, end_year, total_paid_leave, total_sick_leave, total_probation_leave, is_probation, total_intern_leave, is_intern, created_by, updated_by, created_date, updated_date, is_delete)
-        VALUES (v_leave_dt_id, v_uacc_id, YEAR(v_data_end), YEAR(v_data_end) + 1, '12', '6', '0', 0, '0', 0, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_data_end, ' 12:00:00'), 0);
+        -- Determine employee leave status based on experience
+        SET @v_emp_is_probation = IF(v_exp < 1, 1, 0);
+        SET @v_emp_is_intern = IF(v_exp = 0 AND MOD(v_uacc_id, 20) = 19, 1, 0);
 
+        -- Calculate financial year start based on join date (Apr-Mar cycle)
         SET v_fy = YEAR(v_join_date);
-        WHILE v_fy <= LEAST(YEAR(v_data_end), IFNULL(YEAR(v_lwd), YEAR(v_data_end))) DO
-            SET v_l_start = DATE_ADD(CONCAT(v_fy, '-01-05'), INTERVAL ((v_uacc_id * 37 + v_fy * 53) % 330) DAY);
-            IF DAYOFWEEK(v_l_start) = 1 THEN
-                SET v_l_start = DATE_ADD(v_l_start, INTERVAL 1 DAY);
-            ELSEIF DAYOFWEEK(v_l_start) = 7 THEN
-                SET v_l_start = DATE_ADD(v_l_start, INTERVAL 2 DAY);
-            END IF;
-            IF v_l_start >= v_join_date AND v_l_start < IFNULL(v_lwd, v_data_end) THEN
-                SET @v_l_days = 1 + ((v_uacc_id + v_fy) % 3);
-                SET @v_l_type = IF((v_uacc_id + v_fy) % 4 = 0, 1, 2);
-                SET @v_l_reason = ELT(1 + ((v_uacc_id + v_fy) % 5),
-                    'Personal time off', 'Family event', 'Medical appointment', 'Annual vacation', 'Rest and recovery');
-                SET v_leav_id = (SELECT COALESCE(MAX(leav_id), 900000) + 1 FROM leave_master);
-                INSERT INTO leave_master (
-                    leav_id, leav_uacc_id, leav_reason, leav_start_date, leav_end_date,
-                    leav_type, leav_primary_type, leav_no_of_days, leav_status,
-                    leav_created_by, leav_updated_by, leav_created_date, leav_is_delete
-                ) VALUES (
-                    v_leav_id, v_uacc_id, @v_l_reason,
-                    CONCAT(v_l_start, ' 00:00:00'), CONCAT(DATE_ADD(v_l_start, INTERVAL (@v_l_days - 1) DAY), ' 00:00:00'),
-                    1, @v_l_type, @v_l_days, 2, v_uacc_id, v_mgr_uacc_id, CONCAT(DATE_SUB(v_l_start, INTERVAL (2 + (v_uacc_id % 5)) DAY), ' 11:00:00'), 0
-                );
+        IF MONTH(v_join_date) < 4 THEN
+            SET v_fy = YEAR(v_join_date) - 1;
+        END IF;
 
-                SET v_audit_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_balance_audit);
-                INSERT INTO leave_balance_audit (id, uacc_id, start_year, end_year, reason, leave_type, prev_leave_balance, updated_leave_balance, created_by, created_at)
-                VALUES (
-                    v_audit_id, v_uacc_id, v_fy, v_fy + 1,
-                    CONCAT('Approved ', @v_l_days, ' day(s) ', IF(@v_l_type = 1, 'Sick Leave', 'Paid Leave')),
-                    @v_l_type,
-                    IF(@v_l_type = 1, 6, 12),
-                    IF(@v_l_type = 1, 6 - @v_l_days, 12 - @v_l_days),
-                    v_mgr_uacc_id, CONCAT(v_l_start, ' 12:00:00')
-                );
+        -- Year-wise leave entitlement records (one per financial year)
+        WHILE v_fy <= 2024 DO
+            IF @v_emp_is_intern = 1 THEN
+                SET @v_total_paid = '0';
+                SET @v_total_sick = '2';
+                SET @v_total_probation = '0';
+                SET @v_total_intern = '10';
+                SET @v_is_prob = 0;
+                SET @v_is_intern_flag = 1;
+            ELSEIF @v_emp_is_probation = 1 THEN
+                SET @v_total_paid = '6';
+                SET @v_total_sick = '3';
+                SET @v_total_probation = '5';
+                SET @v_total_intern = '0';
+                SET @v_is_prob = 1;
+                SET @v_is_intern_flag = 0;
+            ELSE
+                SET @v_total_paid = '12';
+                SET @v_total_sick = '6';
+                SET @v_total_probation = '0';
+                SET @v_total_intern = '0';
+                SET @v_is_prob = 0;
+                SET @v_is_intern_flag = 0;
             END IF;
+
+            SET v_leave_dt_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_details);
+            INSERT INTO leave_details (
+                id, uacc_id, start_year, end_year, total_paid_leave, total_sick_leave,
+                total_probation_leave, is_probation, total_intern_leave, is_intern,
+                created_by, updated_by, created_date, updated_date, is_delete
+            ) VALUES (
+                v_leave_dt_id, v_uacc_id, v_fy, v_fy + 1,
+                @v_total_paid, @v_total_sick, @v_total_probation, @v_is_prob,
+                @v_total_intern, @v_is_intern_flag,
+                @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+            );
+
+            -- Leave applications within this financial year (Apr 1 - Mar 31)
+            SET @v_num_leaves = MOD(v_uacc_id + v_fy, 4);
+            SET @v_leave_counter = 0;
+            WHILE @v_leave_counter < @v_num_leaves DO
+                SET @v_month_offset = MOD(v_uacc_id * 7 + v_fy * 11 + @v_leave_counter * 13, 12);
+                SET @v_leave_start = DATE_ADD(CONCAT(v_fy, '-04-01'), INTERVAL @v_month_offset MONTH);
+                SET @v_leave_start = DATE_ADD(@v_leave_start, INTERVAL MOD(v_uacc_id * 5 + @v_leave_counter, 28) DAY);
+
+                IF @v_leave_start >= v_join_date AND @v_leave_start < IFNULL(v_lwd, '2025-12-31') AND @v_leave_start < CONCAT(v_fy + 1, '-04-01') THEN
+                    SET @v_l_days = 0.5 + MOD(v_uacc_id * 7 + v_fy + @v_leave_counter, 4);
+                    SET @v_l_type = IF(MOD(v_uacc_id + v_fy + @v_leave_counter, 3) = 0, 1, 2);
+                    IF @v_emp_is_probation = 1 AND MOD(v_uacc_id + v_fy, 2) = 0 THEN
+                        SET @v_l_type = 3;
+                    END IF;
+                    IF @v_emp_is_intern = 1 THEN
+                        SET @v_l_type = 10;
+                    END IF;
+
+                    SET @v_l_reason = ELT(1 + MOD(v_uacc_id + v_fy + @v_leave_counter, 6),
+                        'Personal time off', 'Family event', 'Medical appointment',
+                        'Annual vacation', 'Rest and recovery', 'Sports event attendance');
+
+                    SET v_leav_id = (SELECT COALESCE(MAX(leav_id), 900000) + 1 FROM leave_master);
+                    INSERT INTO leave_master (
+                        leav_id, leav_uacc_id, leav_reason, leav_start_date, leav_end_date,
+                        leav_type, leav_primary_type, leav_no_of_days, leav_status,
+                        leav_created_by, leav_updated_by, leav_created_date, leav_updated_date, leav_is_delete, leave_certificate
+                    ) VALUES (
+                        v_leav_id, v_uacc_id, @v_l_reason,
+                        CONCAT(@v_leave_start, ' 09:00:00'),
+                        CONCAT(DATE_ADD(@v_leave_start, INTERVAL FLOOR(@v_l_days) DAY), ' 17:00:00'),
+                        1, @v_l_type, @v_l_days, 2,
+                        v_uacc_id, v_mgr_uacc_id,
+                        CONCAT(@v_leave_start, ' 09:00:00'), CONCAT(@v_leave_start, ' 09:00:00'), 0, ''
+                    );
+
+                    SET v_audit_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_balance_audit);
+                    INSERT INTO leave_balance_audit (id, uacc_id, start_year, end_year, reason, leave_type, prev_leave_balance, updated_leave_balance, created_by, created_at)
+                    VALUES (
+                        v_audit_id, v_uacc_id, v_fy, v_fy + 1,
+                        CONCAT('Approved ', @v_l_days, ' day(s) ',
+                            CASE @v_l_type
+                                WHEN 1 THEN 'Sick Leave'
+                                WHEN 2 THEN 'Paid Leave'
+                                WHEN 3 THEN 'Probation Leave'
+                                WHEN 10 THEN 'Internship Leave'
+                                ELSE 'Leave'
+                            END),
+                        @v_l_type,
+                        IF(@v_l_type = 1, @v_total_sick, IF(@v_l_type = 2, @v_total_paid, IF(@v_l_type = 3, @v_total_probation, @v_total_intern))),
+                        IF(@v_l_type = 1, CAST(@v_total_sick AS DECIMAL(10,2)) - @v_l_days,
+                           IF(@v_l_type = 2, CAST(@v_total_paid AS DECIMAL(10,2)) - @v_l_days,
+                              IF(@v_l_type = 3, CAST(@v_total_probation AS DECIMAL(10,2)) - @v_l_days,
+                                 CAST(@v_total_intern AS DECIMAL(10,2)) - @v_l_days))),
+                        v_mgr_uacc_id, CONCAT(@v_leave_start, ' 12:00:00')
+                    );
+                END IF;
+                SET @v_leave_counter = @v_leave_counter + 1;
+            END WHILE;
+
             SET v_fy = v_fy + 1;
+        END WHILE;
+
+        -- --------------------------------------------------------------------
+        -- E. WORK EXPERIENCE (US-based SDL sports industry)
+        -- --------------------------------------------------------------------
+        SET @v_we_count = 1 + MOD(v_uacc_id, 3);
+        SET @v_we_counter = 0;
+        WHILE @v_we_counter < @v_we_count DO
+            SET @v_we_years_back = 2 + MOD(v_uacc_id * 5 + @v_we_counter, 8);
+            SET @v_we_end_date = IF(@v_we_years_back >= YEAR(v_join_date),
+                DATE_SUB(v_join_date, INTERVAL 1 MONTH),
+                DATE_ADD(CONCAT(YEAR(v_join_date) - @v_we_years_back, '-06-01'), INTERVAL MOD(v_uacc_id * 3, 6) MONTH));
+            SET @v_we_start_date = DATE_SUB(@v_we_end_date, INTERVAL (1 + MOD(v_uacc_id * 3 + @v_we_counter, 4)) YEAR);
+
+            SET @v_we_id = (SELECT COALESCE(MAX(exp_id), 900000) + 1 FROM work_expierance_mstr);
+            INSERT INTO work_expierance_mstr (
+                exp_id, uacc_id, company, designation, exp_period, salary,
+                reason_for_leave, company_contact_details, hr_email_id,
+                reporting_manager_name_id, in_hand_pm, last_increase_month_year,
+                cand_id
+            ) VALUES (
+                @v_we_id, v_uacc_id,
+                ELT(1 + MOD(v_uacc_id + @v_we_counter, 12),
+                    'ESPN Sports', 'NFL Enterprises', 'NBA Operations', 'MLB Advanced Media',
+                    'NHL Productions', 'MLS Soccer United', 'Nike Sports Division',
+                    'Adidas Sports US', 'Under Armour Athletics', 'Tennis Channel',
+                    'Golf Digest Media', 'Sports Illustrated'),
+                ELT(1 + MOD(v_uacc_id + @v_we_counter, 10),
+                    'Head Coach', 'Sports Operations Manager', 'Athlete Development Coordinator',
+                    'Event Manager', 'Sports Marketing Specialist', 'Team Manager',
+                    'Referee Coordinator', 'Sports Analyst', 'Fitness & Conditioning Coach',
+                    'Sports Administration Executive'),
+                CONCAT(DATE_FORMAT(@v_we_start_date, '%Y-%m-%d'), ' to ', DATE_FORMAT(@v_we_end_date, '%Y-%m-%d')),
+                CONCAT('$', 40000 + MOD(v_uacc_id * 17 + @v_we_counter, 80000)),
+                ELT(1 + MOD(v_uacc_id + @v_we_counter, 6),
+                    'Career advancement', 'Relocation', 'Better opportunity',
+                    'Contract ended', 'Higher education', 'Family reasons'),
+                CONCAT('+1-202-555-', LPAD(MOD(v_uacc_id * 13 + @v_we_counter, 9000), 4, '0')),
+                CONCAT(LOWER(v_first), '.', LOWER(v_last), '@', ELT(1 + MOD(v_uacc_id, 5), 'espn.com', 'nfl.com', 'nba.com', 'mlb.com', 'nike.com')),
+                CONCAT(ELT(1 + MOD(v_uacc_id, 6), 'Robert', 'William', 'John', 'Thomas', 'Charles', 'George'), ' ', ELT(1 + MOD(v_uacc_id, 6), 'Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia')),
+                45000 + MOD(v_uacc_id * 11, 40000),
+                CONCAT(YEAR(@v_we_end_date), '-03'),
+                v_cand_id
+            );
+            SET @v_we_counter = @v_we_counter + 1;
+        END WHILE;
+
+        -- --------------------------------------------------------------------
+        -- F. EDUCATION QUALIFICATION (US-based institutions)
+        -- --------------------------------------------------------------------
+        SET @v_eq_count = 1 + MOD(v_uacc_id, 3);
+        SET @v_eq_counter = 0;
+        WHILE @v_eq_counter < @v_eq_count DO
+            SET @v_eq_level = MOD(v_uacc_id + @v_eq_counter, 4);
+            SET @v_eq_passing_year = YEAR(v_join_date) - (2 + MOD(v_uacc_id * 3 + @v_eq_counter, 8));
+            SET @v_eq_qualification = CASE @v_eq_level
+                WHEN 0 THEN ELT(1 + MOD(v_uacc_id, 6), 'High School Diploma', 'GED Certificate')
+                WHEN 1 THEN ELT(1 + MOD(v_uacc_id, 8), 'Associate Degree', 'Bachelor of Science', 'Bachelor of Arts', 'Bachelor of Business Administration')
+                WHEN 2 THEN ELT(1 + MOD(v_uacc_id, 6), 'Master of Business Administration', 'Master of Science', 'Master of Arts', 'Master of Education')
+                ELSE ELT(1 + MOD(v_uacc_id, 3), 'Doctor of Philosophy', 'Doctor of Education', 'Juris Doctor')
+            END;
+            SET @v_eq_university = ELT(1 + MOD(v_uacc_id + @v_eq_counter, 15),
+                'University of Texas at Austin', 'University of California Los Angeles', 'University of Michigan',
+                'University of North Carolina', 'Stanford University', 'Duke University',
+                'University of Florida', 'Ohio State University', 'Pennsylvania State University',
+                'University of Georgia', 'Syracuse University', 'Indiana University',
+                'University of Wisconsin', 'University of Washington', 'University of Arizona');
+            SET @v_eq_specialization = ELT(1 + MOD(v_uacc_id + @v_eq_counter, 10),
+                'Sports Management', 'Physical Education', 'Exercise Science',
+                'Business Administration', 'Marketing', 'Communications',
+                'Sports Medicine', 'Kinesiology', 'Finance', 'Hospitality Management');
+            SET @v_eq_percentage = CONCAT(ROUND(60 + MOD(v_uacc_id * 7 + @v_eq_counter, 40), 2), '%');
+
+            SET @v_eq_id = (SELECT COALESCE(MAX(edu_id), 900000) + 1 FROM education_qualification_mstr);
+            INSERT INTO education_qualification_mstr (
+                edu_id, uacc_id, qualification, university, passing_year, percentage,
+                cand_id
+            ) VALUES (
+                @v_eq_id, v_uacc_id,
+                CONCAT(@v_eq_qualification, ' - ', @v_eq_specialization),
+                @v_eq_university,
+                @v_eq_passing_year,
+                @v_eq_percentage,
+                v_cand_id
+            );
+            SET @v_eq_counter = @v_eq_counter + 1;
         END WHILE;
 
         -- --------------------------------------------------------------------
