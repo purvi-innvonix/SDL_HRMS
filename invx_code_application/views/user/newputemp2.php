@@ -1718,7 +1718,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                               }
                              ?> 
                               <div class="panel-body info-emp-data">
-                                 <p class="emp_info_p" id="emp_info_p">Hi Nixter, <span class="emp_info_sp"><?php echo $info_emp_name;  ?></span><br/> 
+                                 <p class="emp_info_p" id="emp_info_p">Hi, <span class="emp_info_sp"><?php echo $info_emp_name;  ?></span><br/> 
                                     you have joined Innvonix on <span class="emp_info_sp"><?php echo $info_joining_date; ?></span>. Your Employee code is <span class="emp_info_sp"><?php echo $info_emp_code;  ?></span>.
                                     <br/>
                                     Your current designation is <span class="emp_info_sp"><?php echo $info_designation; ?>.</span> You are assigned to <span class="emp_info_sp"><?php echo $info_dept_name; ?></span> department and your reporting manager is <span class="emp_info_sp"><?php echo $report_to_name; ?></span>
@@ -1747,7 +1747,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                               $info_document_needed = ($profile_data['document_needed']) ? $profile_data['document_needed'] : "";
                               $info_document = ($profile_data['type_of_document']) ? $profile_data['type_of_document'] : "";
 
-                              $info_offered_salary = ($profile_data['uacc_ext_offered_salary']) ? "<span class='ind-rup-span'>&#8377;</span> ".$profile_data['uacc_ext_offered_salary'] : "";
+                              $info_offered_salary = ($profile_data['uacc_ext_offered_salary']) ? "<span class='ind-rup-span'>$</span> ".$profile_data['uacc_ext_offered_salary'] : "";
 
                               if($profile_data['document_submitted_date']){
                                  $info_doc_sub_date = strtotime($profile_data['document_submitted_date']);
