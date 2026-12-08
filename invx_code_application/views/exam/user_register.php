@@ -14,7 +14,7 @@
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>Register | Innvonix Tech Solutions</title>
+        <title>Register | SDL</title>
 
         <!-- Bootstrap -->
         <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -727,7 +727,7 @@ if (isset($designation_list) && !empty($designation_list) && count($designation_
             <!-- footer content -->
             <footer style="margin-left: 0;">
                 <div class="pull-right">
-                    Innvonix Tech Solutions   </div>
+                    SDL   </div>
                 <div class="clearfix"></div>
             </footer>
             <!-- /footer content -->

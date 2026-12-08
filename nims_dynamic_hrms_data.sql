@@ -22,19 +22,19 @@
 -- tasks, timesheets, KRA, assets, resignation, and extra recruitment pipeline.
 -- ============================================================================
 
-SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+SET NAMES utf8mb4;
 SET SESSION character_set_client = utf8mb4;
 SET SESSION character_set_connection = utf8mb4;
 SET SESSION character_set_results = utf8mb4;
-SET SESSION collation_connection = utf8mb4_unicode_ci;
+SET SESSION collation_connection = utf8mb4_0900_ai_ci;
 SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION';
 -- This loader is append-only.  It never deletes, truncates, or resets data.
 -- The procedure obtains a named lock before calculating its next batch.
-SET @sdl_data_end = DATE('2025-12-31');
+SET @sdl_data_end = DATE('2026-12-04');
 SET @sdl_batch_base = (
     SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 6) AS UNSIGNED)), 0)
     FROM user_accounts
-    WHERE emp_id REGEXP '^SDL-[0-9]+$'
+    WHERE emp_id REGEXP '^SDL-[0-9]+'
 );
 START TRANSACTION;
 
@@ -46,198 +46,171 @@ SET @admin_id = COALESCE(
 );
 SET @admin_uuid = COALESCE((SELECT uuid FROM user_accounts WHERE uacc_id = @admin_id LIMIT 1), UUID());
 
--- Ensure SDL HRMS roles exist in user_groups and map Privilege Matrix to user_privilege_groups.
-INSERT INTO user_groups (ugrp_name, ugrp_desc, ugrp_admin, is_delete)
-SELECT r.ugrp_name, r.ugrp_desc, r.ugrp_admin, 0
-FROM (
-    SELECT 'Primary HRMS Admin' AS ugrp_name, 'Organization-wide HRMS control, including admins, roles and settings.' AS ugrp_desc, 1 AS ugrp_admin UNION ALL
-    SELECT 'HRMS Admin', 'Organization-wide settings, master-data and employee management.', 1 UNION ALL
-    SELECT 'HR Manager', 'Organization-wide HR operations, recruitment, leave, attendance, performance and documents.', 0 UNION ALL
-    SELECT 'HR Executive', 'Day-to-day HR operations without delete, salary, or setup access.', 0 UNION ALL
-    SELECT 'Payroll Manager', 'Organization-wide payroll, payslips, deductions and payroll reporting.', 0 UNION ALL
-    SELECT 'Department Head', 'Approvals and employee visibility limited to headed departments.', 0 UNION ALL
-    SELECT 'HRMS Auditor', 'Read-only access to authorized organization records and reports.', 0 UNION ALL
-    SELECT 'Employee', 'Standard employee self-service access (own records, leave, payslips, performance, documents, assets).', 0
-) r
+-- Ensure Admin and non-admin SDL HRMS roles exist in user_groups (no duplicates)
+-- and map Privilege Matrix to user_privilege_groups.
+INSERT INTO user_groups (ugrp_name, ugrp_desc, ugrp_admin, ugrp_default, is_delete, created_by, updated_by, created_date)
+SELECT 'Admin', 'Organization-wide HRMS control and administration.', 1, 0, 0, @admin_id, @admin_id, '2018-02-13'
+FROM DUAL
 WHERE NOT EXISTS (
     SELECT 1 FROM user_groups ug
-    WHERE CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(r.ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    WHERE (ug.ugrp_admin = 1 OR CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) = 'admin')
       AND ug.is_delete = 0
 );
 
+INSERT INTO user_groups (ugrp_name, ugrp_desc, ugrp_admin, ugrp_default, is_delete, created_by, updated_by, created_date)
+SELECT r.ugrp_name, r.ugrp_desc, r.ugrp_admin, 0, 0, @admin_id, @admin_id, '2018-02-13'
+FROM (
+    SELECT 'HR' AS ugrp_name, 'Organization-wide HR operations, recruitment, leave, attendance, performance and documents.' AS ugrp_desc, 0 AS ugrp_admin UNION ALL
+    SELECT 'Manager' AS ugrp_name, 'Approvals and employee visibility limited to headed departments.' AS ugrp_desc, 0 AS ugrp_admin UNION ALL
+    SELECT 'Employee' AS ugrp_name, 'Standard employee self-service access (own records, leave, payslips, performance, documents, assets).' AS ugrp_desc, 0 AS ugrp_admin
+) r
+WHERE NOT EXISTS (
+    SELECT 1 FROM user_groups ug
+    WHERE CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) = CONVERT(LOWER(r.ugrp_name) USING utf8mb4)
+      AND ug.is_delete = 0
+);
+
+SET @admin_group_id = COALESCE(
+    (SELECT ugrp_id FROM user_groups WHERE ugrp_admin = 1 AND is_delete = 0 ORDER BY ugrp_id ASC LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'admin' AND is_delete = 0 ORDER BY ugrp_id ASC LIMIT 1),
+    1
+);
 SET @emp_group_id = COALESCE(
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND is_delete = 0 LIMIT 1),
-    (SELECT ugrp_id FROM user_groups WHERE ugrp_admin = 0 AND is_delete = 0 ORDER BY ugrp_id ASC LIMIT 1),
-    6
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'employee' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE ugrp_admin = 0 AND is_delete = 0 ORDER BY ugrp_id DESC LIMIT 1),
+    4
 );
 SET @mgr_group_id = COALESCE(
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'department head' AND is_delete = 0 LIMIT 1),
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE '%manager%' AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'manager' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) LIKE '%manager%' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1),
     @emp_group_id
 );
 SET @hr_group_id = COALESCE(
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr manager' AND is_delete = 0 LIMIT 1),
-    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE '%hr%' AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'hr' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1),
+    (SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) LIKE '%hr%' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1),
     @mgr_group_id
 );
 
+-- Ensure Admin role has full V,I,U,D access to all active privileges/menus/submenus
+UPDATE user_privilege_groups
+SET can_view = 1,
+    can_add = 1,
+    can_update = 1,
+    can_delete = 1,
+    is_delete = 0,
+    updated_by = @admin_id
+WHERE upriv_groups_ugrp_fk = @admin_group_id
+  AND (can_view <> 1 OR can_add <> 1 OR can_update <> 1 OR can_delete <> 1 OR is_delete <> 0);
+
+INSERT INTO user_privilege_groups (
+    upriv_groups_ugrp_fk, upriv_groups_upriv_fk, can_view, can_add, can_update, can_delete,
+    is_delete, created_by, updated_by, created_date
+)
+SELECT
+    @admin_group_id, up.upriv_id, 1, 1, 1, 1,
+    0, @admin_id, @admin_id, NOW()
+FROM user_privileges up
+WHERE up.is_delete = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM user_privilege_groups upg
+      WHERE upg.upriv_groups_ugrp_fk = @admin_group_id
+        AND upg.upriv_groups_upriv_fk = up.upriv_id
+        AND upg.is_delete = 0
+  );
+
 -- Map Privilege Matrix (V=can_view, I=can_add, U=can_update, D=can_delete) into user_privilege_groups
+-- Non-admin roles (HR, Manager, Employee)
 INSERT INTO user_privilege_groups (upriv_groups_ugrp_fk, upriv_groups_upriv_fk, can_view, can_add, can_update, can_delete)
 SELECT ug.ugrp_id, up.upriv_id, m.can_view, m.can_add, m.can_update, m.can_delete
 FROM user_groups ug
 JOIN (
-    -- Primary HRMS Admin & HRMS Admin: full V,I,U,D on all modules (V only on Reports & Dashboard)
-    SELECT 'Primary HRMS Admin' AS grp, '%' AS priv_like, 1 AS can_view, 1 AS can_add, 1 AS can_update, 1 AS can_delete UNION ALL
-    SELECT 'HRMS Admin', '%', 1, 1, 1, 1 UNION ALL
+    -- HR: V,I,U on Employee, Dept/Desg, Attendance/Leave, Time Track, Recruitment, Performance, Documents, Assets, Snowflakes, Salary; V on Reports
+    SELECT 'HR' AS grp, '%employee%' AS priv_like, 1 AS can_view, 1 AS can_add, 1 AS can_update, 0 AS can_delete UNION ALL
+    SELECT 'HR', '%user%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%department%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%designation%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%attendance%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%leave%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%timesheet%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%time_track%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%candidate%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%applicant%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%question%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%kra%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%skill%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%document%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%letter%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%asset%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%snowflake%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%password%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%salary%', 1, 1, 1, 0 UNION ALL
+    SELECT 'HR', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'HR', '%dashboard%', 1, 0, 0, 0 UNION ALL
 
-    -- HR Manager: V,I,U on Employee, Dept/Desg, Attendance/Leave, Recruitment, Performance, Documents, Assets; V on Reports
-    SELECT 'HR Manager', '%employee%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%user%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%department%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%designation%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%attendance%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%leave%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%timesheet%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%candidate%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%applicant%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%question%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%kra%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%skill%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%document%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%letter%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%asset%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Manager', '%report%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HR Manager', '%dashboard%', 1, 0, 0, 0 UNION ALL
+    -- Manager: V,U on Attendance/Leave, Time Track; V,I,U on Performance; V on Employee, Dept/Desg, Documents, Assets, Reports
+    SELECT 'Manager', '%attendance%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Manager', '%leave%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Manager', '%timesheet%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Manager', '%time_track%', 1, 0, 1, 0 UNION ALL
+    SELECT 'Manager', '%kra%', 1, 1, 1, 0 UNION ALL
+    SELECT 'Manager', '%skill%', 1, 1, 1, 0 UNION ALL
+    SELECT 'Manager', '%employee%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%user%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%department%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%designation%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%document%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%asset%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%report%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Manager', '%dashboard%', 1, 0, 0, 0 UNION ALL
 
-    -- HR Executive: V,I,U on Employee, Attendance/Leave, Recruitment, Documents; V on Dept/Desg, Performance, Assets, Reports
-    SELECT 'HR Executive', '%employee%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%user%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%department%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HR Executive', '%designation%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HR Executive', '%attendance%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%leave%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%timesheet%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%candidate%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%applicant%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%document%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%letter%', 1, 1, 1, 0 UNION ALL
-    SELECT 'HR Executive', '%kra%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HR Executive', '%asset%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HR Executive', '%report%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HR Executive', '%dashboard%', 1, 0, 0, 0 UNION ALL
-
-    -- Payroll Manager: V,I,U on Payroll/Salary; V on Employee, Attendance/Leave, Reports
-    SELECT 'Payroll Manager', '%salary%', 1, 1, 1, 0 UNION ALL
-    SELECT 'Payroll Manager', '%payroll%', 1, 1, 1, 0 UNION ALL
-    SELECT 'Payroll Manager', '%employee%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Payroll Manager', '%user%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Payroll Manager', '%attendance%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Payroll Manager', '%leave%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Payroll Manager', '%report%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Payroll Manager', '%dashboard%', 1, 0, 0, 0 UNION ALL
-
-    -- Department Head: V,U on Attendance/Leave; V,I,U on Performance; V on Employee, Dept/Desg, Documents, Assets, Reports
-    SELECT 'Department Head', '%attendance%', 1, 0, 1, 0 UNION ALL
-    SELECT 'Department Head', '%leave%', 1, 0, 1, 0 UNION ALL
-    SELECT 'Department Head', '%timesheet%', 1, 0, 1, 0 UNION ALL
-    SELECT 'Department Head', '%kra%', 1, 1, 1, 0 UNION ALL
-    SELECT 'Department Head', '%skill%', 1, 1, 1, 0 UNION ALL
-    SELECT 'Department Head', '%employee%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%user%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%department%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%designation%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%document%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%asset%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%report%', 1, 0, 0, 0 UNION ALL
-    SELECT 'Department Head', '%dashboard%', 1, 0, 0, 0 UNION ALL
-
-    -- HRMS Auditor: V (read-only) on all modules except Settings/Roles
-    SELECT 'HRMS Auditor', '%employee%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%user%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%department%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%designation%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%attendance%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%leave%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%salary%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%payroll%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%candidate%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%kra%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%document%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%asset%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%report%', 1, 0, 0, 0 UNION ALL
-    SELECT 'HRMS Auditor', '%dashboard%', 1, 0, 0, 0 UNION ALL
-
-    -- Employee: V,U on Employee; V,I on Attendance/Leave; V on Salary, Performance, Documents, Assets
+    -- Employee: V,U on Employee; V,I on Attendance/Leave, Time Track; V on Performance, Documents, Assets
     SELECT 'Employee', '%employee%', 1, 0, 1, 0 UNION ALL
     SELECT 'Employee', '%user%', 1, 0, 1, 0 UNION ALL
     SELECT 'Employee', '%attendance%', 1, 1, 0, 0 UNION ALL
     SELECT 'Employee', '%leave%', 1, 1, 0, 0 UNION ALL
     SELECT 'Employee', '%timesheet%', 1, 1, 0, 0 UNION ALL
-    SELECT 'Employee', '%salary%', 1, 0, 0, 0 UNION ALL
+    SELECT 'Employee', '%time_track%', 1, 1, 0, 0 UNION ALL
     SELECT 'Employee', '%kra%', 1, 0, 0, 0 UNION ALL
     SELECT 'Employee', '%document%', 1, 0, 0, 0 UNION ALL
     SELECT 'Employee', '%asset%', 1, 0, 0, 0
-) m ON CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(m.grp) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+) m ON CONVERT(LOWER(ug.ugrp_name) USING utf8mb4) = CONVERT(LOWER(m.grp) USING utf8mb4)
 JOIN user_privileges up ON (
-    CONVERT(LOWER(up.upriv_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE m.priv_like
-    OR CONVERT(LOWER(up.upriv_title) USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE m.priv_like
+    CONVERT(LOWER(up.upriv_name) USING utf8mb4) LIKE m.priv_like
+    OR CONVERT(LOWER(up.upriv_title) USING utf8mb4) LIKE m.priv_like
 )
 WHERE ug.is_delete = 0
+  AND ug.ugrp_admin = 0
   AND up.is_delete = 0
   AND NOT EXISTS (
       SELECT 1 FROM user_privilege_groups upg
       WHERE upg.upriv_groups_ugrp_fk = ug.ugrp_id
         AND upg.upriv_groups_upriv_fk = up.upriv_id
   );
-INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
-SELECT UUID(), 'Employee', 'Standard employee access', 1, 0, @admin_uuid, NOW(), NOW()
-FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND deleted_at IS NULL);
 
-INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
-SELECT UUID(), 'Manager', 'People manager access', 1, 0, @admin_uuid, NOW(), NOW()
-FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'manager' AND deleted_at IS NULL);
+-- ============================================================================
+-- SDL Salary Class Records
+-- ============================================================================
+INSERT INTO salary_classes (
+    scls_title, scls_basic_type, scls_basic_value,
+    scls_hra_type, scls_hra_value,
+    scls_lta_type, scls_lta_value,
+    scls_conveyance_type, scls_conveyance_value,
+    scls_medical_type, scls_medical_value,
+    scls_special_type, scls_special_value,
+    scls_professional_tax_type, scls_professional_tax_value,
+    scls_provident_fund_type, scls_provident_fund_value,
+    scls_esic_employer_type, scls_esic_employer_value,
+    scls_esic_employee_type, scls_esic_employee_value,
+    scls_esic_gross_limit,
+    scls_is_acid, scls_created_by, scls_updated_by,
+    scls_created_date, scls_updated_date, scls_is_active
+) VALUES
+('Entry Level Salary', 1, 40, 1, 20, 1, 10, 1, 8, 1, 5, 1, 10, 1, 2, 1, 12, 1, 3.25, 1, 0.75, 25000, 0, @admin_id, @admin_id, '2018-02-13', '2018-02-13', 1),
+('Junior Level Salary', 1, 45, 1, 25, 1, 10, 1, 8, 1, 5, 1, 15, 1, 2, 1, 12, 1, 3.25, 1, 0.75, 25000, 0, @admin_id, @admin_id, '2018-02-13', '2018-02-13', 1),
+('Mid Level Salary', 1, 50, 1, 30, 1, 10, 1, 8, 1, 5, 1, 20, 1, 2, 1, 12, 1, 3.25, 1, 0.75, 25000, 0, @admin_id, @admin_id, '2018-02-13', '2018-02-13', 1),
+('Senior Level Salary', 1, 55, 1, 35, 1, 10, 1, 8, 1, 5, 1, 25, 1, 2, 1, 12, 1, 3.25, 1, 0.75, 25000, 0, @admin_id, @admin_id, '2018-02-13', '2018-02-13', 1),
+('Management Level Salary', 1, 60, 1, 40, 1, 10, 1, 8, 1, 5, 1, 30, 1, 2, 1, 12, 1, 3.25, 1, 0.75, 25000, 0, @admin_id, @admin_id, '2018-02-13', '2018-02-13', 1);
 
-INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
-SELECT UUID(), 'HR', 'Human resources access', 1, 0, @admin_uuid, NOW(), NOW()
-FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr' AND deleted_at IS NULL);
-
-INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
-SELECT UUID(), 'Team Lead', 'Delivery team lead access', 1, 0, @admin_uuid, NOW(), NOW()
-FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci IN ('team lead', 'teamlead') AND deleted_at IS NULL);
-
-INSERT INTO new_roles (uuid, role_name, role_description, is_active, is_default, created_by, created_at, updated_at)
-SELECT UUID(), r.role_name, r.role_description, 1, r.is_default, @admin_uuid, NOW(), NOW()
-FROM (
-    SELECT 'Primary HRMS Admin' role_name, 'Organization-wide HRMS control, including admins, roles and settings.' role_description, 0 is_default UNION ALL
-    SELECT 'HRMS Admin', 'Organization-wide settings, master-data and employee management.', 0 UNION ALL
-    SELECT 'HR Manager', 'Organization-wide HR operations, recruitment, leave, attendance, performance and documents.', 1 UNION ALL
-    SELECT 'HR Executive', 'Day-to-day HR operations without delete, salary, or setup access.', 1 UNION ALL
-    SELECT 'Payroll Manager', 'Organization-wide payroll, payslips, deductions and payroll reporting.', 1 UNION ALL
-    SELECT 'Department Head', 'Approvals and employee visibility limited to headed departments.', 1 UNION ALL
-    SELECT 'HRMS Auditor', 'Read-only access to authorized organization records and reports.', 1
-) r
-WHERE NOT EXISTS (
-    SELECT 1 FROM new_roles nr
-    WHERE CONVERT(LOWER(nr.role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(LOWER(r.role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci
-      AND nr.deleted_at IS NULL
-);
-
-SET @emp_role_uuid = COALESCE(
-    (SELECT uuid FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'employee' AND deleted_at IS NULL ORDER BY id ASC LIMIT 1),
-    (SELECT uuid FROM new_roles WHERE is_active = 1 AND deleted_at IS NULL ORDER BY id ASC LIMIT 1)
-);
-SET @mgr_role_uuid = COALESCE(
-    (SELECT uuid FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'manager' AND deleted_at IS NULL ORDER BY id ASC LIMIT 1),
-    @emp_role_uuid
-);
-SET @hr_role_uuid = COALESCE(
-    (SELECT uuid FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr' AND deleted_at IS NULL ORDER BY id ASC LIMIT 1),
-    @mgr_role_uuid
-);
-SET @lead_role_uuid = COALESCE(
-    (SELECT uuid FROM new_roles WHERE CONVERT(LOWER(role_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci IN ('team lead', 'teamlead') AND deleted_at IS NULL ORDER BY id ASC LIMIT 1),
-    @mgr_role_uuid
-);
 SET @sal_class_id = COALESCE(
     (SELECT scls_id FROM salary_classes WHERE scls_is_acid = 0 ORDER BY scls_id ASC LIMIT 1),
     4
@@ -248,7 +221,7 @@ SET @sal_class_id = COALESCE(
 -- ============================================================================
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_depts;
-CREATE TEMPORARY TABLE tmp_hrms_depts (dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_desc VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
+CREATE TEMPORARY TABLE tmp_hrms_depts (dept_name VARCHAR(100) CHARACTER SET utf8mb4, dept_desc VARCHAR(255) CHARACTER SET utf8mb4);
 INSERT INTO tmp_hrms_depts VALUES
 ('Leadership & Administration', 'Code: ADM | Executive leadership, strategic planning, operations and overall administration of the sports organization.'),
 ('People & Culture', 'Code: HR | Recruitment, staff records, training, employee engagement and workplace culture.'),
@@ -257,8 +230,9 @@ INSERT INTO tmp_hrms_depts VALUES
 ('Finance', 'Code: FIN | Budgeting, accounting, payroll, financial reporting and audits.');
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_desgs;
-CREATE TEMPORARY TABLE tmp_hrms_desgs (dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, desg_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
+CREATE TEMPORARY TABLE tmp_hrms_desgs (dept_name VARCHAR(100) CHARACTER SET utf8mb4, desg_name VARCHAR(100) CHARACTER SET utf8mb4, desg_code VARCHAR(32) CHARACTER SET utf8mb4);
 INSERT INTO tmp_hrms_desgs VALUES
+('Leadership & Administration', 'CEO / Managing Director', 'CEO'),
 ('Leadership & Administration', 'General Manager', 'GM'),
 ('Leadership & Administration', 'Operations Manager', 'OPMGR'),
 ('People & Culture', 'HR Manager', 'HRMGR'),
@@ -275,7 +249,7 @@ INSERT INTO tmp_hrms_desgs VALUES
 ('Finance', 'Payroll Executive', 'PAYEXEC');
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_skills;
-CREATE TEMPORARY TABLE tmp_hrms_skills (skill_name VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
+CREATE TEMPORARY TABLE tmp_hrms_skills (skill_name VARCHAR(80) CHARACTER SET utf8mb4, dept_name VARCHAR(100) CHARACTER SET utf8mb4);
 INSERT INTO tmp_hrms_skills VALUES
 ('Strategic Leadership', 'Leadership & Administration'),
 ('Executive Governance', 'Leadership & Administration'),
@@ -303,23 +277,23 @@ INSERT INTO tmp_hrms_skills VALUES
 -- 1D. 1000 Employees Master List (edit any name/salary here — updates everywhere)
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_users;
 CREATE TEMPORARY TABLE tmp_hrms_users (
-    emp_code      VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    first_name    VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    last_name     VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    gender        VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    emp_code      VARCHAR(32) CHARACTER SET utf8mb4,
+    first_name    VARCHAR(60) CHARACTER SET utf8mb4,
+    last_name     VARCHAR(60) CHARACTER SET utf8mb4,
+    gender        VARCHAR(10) CHARACTER SET utf8mb4,
     dob           DATE,
-    contact_no    VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    dept_name     VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    desg_name     VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    contact_no    VARCHAR(20) CHARACTER SET utf8mb4,
+    dept_name     VARCHAR(100) CHARACTER SET utf8mb4,
+    desg_name     VARCHAR(100) CHARACTER SET utf8mb4,
     join_date     DATE,
     monthly_gross INT,
-    bank_name     VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    ifsc_code     VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    pan_no        VARCHAR(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    bank_name     VARCHAR(100) CHARACTER SET utf8mb4,
+    ifsc_code     VARCHAR(20) CHARACTER SET utf8mb4,
+    pan_no        VARCHAR(15) CHARACTER SET utf8mb4,
     exp_years     INT,
     is_manager    TINYINT,
     is_resigned   TINYINT,
-    emp_role      VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+    emp_role      VARCHAR(20) CHARACTER SET utf8mb4
 );
 
 /* Legacy static fixture retained for reference only; it is intentionally not executed.
@@ -429,200 +403,99 @@ CREATE TEMPORARY TABLE tmp_hrms_users (
 -- deliberately cleared before use; each execution builds a fresh 1000-row batch.
 DELETE FROM tmp_hrms_users;
 
--- Generate 1000 employees with controlled role distribution:
--- 10-11 HR (People & Culture: HR Manager, HR Executive)
--- 200 Managers (Leadership & Administration: General Manager, Operations Manager)
--- 789-790 Employees (all other departments/designations)
+-- Generate 1000 non-admin employees with designation-based role assignment:
+-- Existing Admin user (1) remains completely untouched outside this script.
+--   13 HR       (People & Culture: HR Manager, HR Executive)
+--  173 Manager  (Leadership & Administration: General Manager, Operations Manager)
+--  814 Employee (all 10 remaining Sports & Technical, Medical & Performance, Finance designations)
 INSERT INTO tmp_hrms_users
     (emp_code, first_name, last_name, gender, dob, contact_no, dept_name,
      desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
      exp_years, is_manager, is_resigned, emp_role)
-    -- HR ROLE: 11 records (People & Culture department)
-    SELECT
-        CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
-            'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
-            'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
-            'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
-            'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
-            'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
-            'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
-            'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
-            'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
-            'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
-            'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
-        ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
-            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
-            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
-            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
-            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
-            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
-            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
-            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
-            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
-            'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
-            'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
-        IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
-        DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
-        CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
-        'People & Culture',
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'HR Manager','HR Executive'),
-        DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
-        45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
-        CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
-        2 + MOD(CAST(s.seq AS UNSIGNED), 10),
-        0,
-        0,
-        'HR'
-    FROM (
-        SELECT @sdl_batch_base + n AS seq
-        FROM (
-            SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
-            UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
-            UNION ALL SELECT 10
-        ) t
-    ) s
-
-    UNION ALL
-
-    -- MANAGER ROLE: 200 records (Leadership & Administration department)
-    SELECT
-        CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
-            'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
-            'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
-            'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
-            'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
-            'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
-            'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
-            'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
-            'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
-            'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
-            'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
-        ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
-            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
-            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
-            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
-            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
-            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
-            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
-            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
-            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
-            'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
-            'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
-        IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
-        DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
-        CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
-        'Leadership & Administration',
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'General Manager','Operations Manager'),
-        DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
-        45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
-        CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
-        2 + MOD(CAST(s.seq AS UNSIGNED), 10),
-        1,
-        0,
-        'Manager'
-    FROM (
-        SELECT @sdl_batch_base + 11 + n AS seq
-        FROM (
-            SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
-            UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14 UNION ALL SELECT 15 UNION ALL SELECT 16 UNION ALL SELECT 17 UNION ALL SELECT 18 UNION ALL SELECT 19
-            UNION ALL SELECT 20 UNION ALL SELECT 21 UNION ALL SELECT 22 UNION ALL SELECT 23 UNION ALL SELECT 24 UNION ALL SELECT 25 UNION ALL SELECT 26 UNION ALL SELECT 27 UNION ALL SELECT 28 UNION ALL SELECT 29
-            UNION ALL SELECT 30 UNION ALL SELECT 31 UNION ALL SELECT 32 UNION ALL SELECT 33 UNION ALL SELECT 34 UNION ALL SELECT 35 UNION ALL SELECT 36 UNION ALL SELECT 37 UNION ALL SELECT 38 UNION ALL SELECT 39
-            UNION ALL SELECT 40 UNION ALL SELECT 41 UNION ALL SELECT 42 UNION ALL SELECT 43 UNION ALL SELECT 44 UNION ALL SELECT 45 UNION ALL SELECT 46 UNION ALL SELECT 47 UNION ALL SELECT 48 UNION ALL SELECT 49
-            UNION ALL SELECT 50 UNION ALL SELECT 51 UNION ALL SELECT 52 UNION ALL SELECT 53 UNION ALL SELECT 54 UNION ALL SELECT 55 UNION ALL SELECT 56 UNION ALL SELECT 57 UNION ALL SELECT 58 UNION ALL SELECT 59
-            UNION ALL SELECT 60 UNION ALL SELECT 61 UNION ALL SELECT 62 UNION ALL SELECT 63 UNION ALL SELECT 64 UNION ALL SELECT 65 UNION ALL SELECT 66 UNION ALL SELECT 67 UNION ALL SELECT 68 UNION ALL SELECT 69
-            UNION ALL SELECT 70 UNION ALL SELECT 71 UNION ALL SELECT 72 UNION ALL SELECT 73 UNION ALL SELECT 74 UNION ALL SELECT 75 UNION ALL SELECT 76 UNION ALL SELECT 77 UNION ALL SELECT 78 UNION ALL SELECT 79
-            UNION ALL SELECT 80 UNION ALL SELECT 81 UNION ALL SELECT 82 UNION ALL SELECT 83 UNION ALL SELECT 84 UNION ALL SELECT 85 UNION ALL SELECT 86 UNION ALL SELECT 87 UNION ALL SELECT 88 UNION ALL SELECT 89
-            UNION ALL SELECT 90 UNION ALL SELECT 91 UNION ALL SELECT 92 UNION ALL SELECT 93 UNION ALL SELECT 94 UNION ALL SELECT 95 UNION ALL SELECT 96 UNION ALL SELECT 97 UNION ALL SELECT 98 UNION ALL SELECT 99
-            UNION ALL SELECT 100 UNION ALL SELECT 101 UNION ALL SELECT 102 UNION ALL SELECT 103 UNION ALL SELECT 104 UNION ALL SELECT 105 UNION ALL SELECT 106 UNION ALL SELECT 107 UNION ALL SELECT 108 UNION ALL SELECT 109
-            UNION ALL SELECT 110 UNION ALL SELECT 111 UNION ALL SELECT 112 UNION ALL SELECT 113 UNION ALL SELECT 114 UNION ALL SELECT 115 UNION ALL SELECT 116 UNION ALL SELECT 117 UNION ALL SELECT 118 UNION ALL SELECT 119
-            UNION ALL SELECT 120 UNION ALL SELECT 121 UNION ALL SELECT 122 UNION ALL SELECT 123 UNION ALL SELECT 124 UNION ALL SELECT 125 UNION ALL SELECT 126 UNION ALL SELECT 127 UNION ALL SELECT 128 UNION ALL SELECT 129
-            UNION ALL SELECT 130 UNION ALL SELECT 131 UNION ALL SELECT 132 UNION ALL SELECT 133 UNION ALL SELECT 134 UNION ALL SELECT 135 UNION ALL SELECT 136 UNION ALL SELECT 137 UNION ALL SELECT 138 UNION ALL SELECT 139
-            UNION ALL SELECT 140 UNION ALL SELECT 141 UNION ALL SELECT 142 UNION ALL SELECT 143 UNION ALL SELECT 144 UNION ALL SELECT 145 UNION ALL SELECT 146 UNION ALL SELECT 147 UNION ALL SELECT 148 UNION ALL SELECT 149
-            UNION ALL SELECT 150 UNION ALL SELECT 151 UNION ALL SELECT 152 UNION ALL SELECT 153 UNION ALL SELECT 154 UNION ALL SELECT 155 UNION ALL SELECT 156 UNION ALL SELECT 157 UNION ALL SELECT 158 UNION ALL SELECT 159
-            UNION ALL SELECT 160 UNION ALL SELECT 161 UNION ALL SELECT 162 UNION ALL SELECT 163 UNION ALL SELECT 164 UNION ALL SELECT 165 UNION ALL SELECT 166 UNION ALL SELECT 167 UNION ALL SELECT 168 UNION ALL SELECT 169
-            UNION ALL SELECT 170 UNION ALL SELECT 171 UNION ALL SELECT 172 UNION ALL SELECT 173 UNION ALL SELECT 174 UNION ALL SELECT 175 UNION ALL SELECT 176 UNION ALL SELECT 177 UNION ALL SELECT 178 UNION ALL SELECT 179
-            UNION ALL SELECT 180 UNION ALL SELECT 181 UNION ALL SELECT 182 UNION ALL SELECT 183 UNION ALL SELECT 184 UNION ALL SELECT 185 UNION ALL SELECT 186 UNION ALL SELECT 187 UNION ALL SELECT 188 UNION ALL SELECT 189
-            UNION ALL SELECT 190 UNION ALL SELECT 191 UNION ALL SELECT 192 UNION ALL SELECT 193 UNION ALL SELECT 194 UNION ALL SELECT 195 UNION ALL SELECT 196 UNION ALL SELECT 197 UNION ALL SELECT 198 UNION ALL SELECT 199
-        ) t
-    ) s
-
-    UNION ALL
-
-    -- EMPLOYEE ROLE: 789 records (all other departments/designations)
-    SELECT
-        CONCAT('SDL-', LPAD(CAST(s.seq AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST(s.seq AS UNSIGNED) AS CHAR))), '0')),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 100),
-            'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
-            'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
-            'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
-            'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
-            'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
-            'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
-            'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
-            'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
-            'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
-            'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
-        ELT(1 + MOD(FLOOR(CAST(s.seq AS UNSIGNED) / 100), 100),
-            'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
-            'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
-            'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
-            'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
-            'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
-            'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
-            'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
-            'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
-            'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
-            'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
-        IF(MOD(CAST(s.seq AS UNSIGNED), 2) = 0, 'Female', 'Male'),
-        DATE_ADD('1978-01-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 137, 7300) DAY),
-        CONCAT('+1-', LPAD(200 + MOD(CAST(s.seq AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST(s.seq AS UNSIGNED) * 7, 9000), 4, '0')),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'Sports & Technical','Medical & Performance','Finance'),
-        CASE MOD(CAST(s.seq AS UNSIGNED), 3)
-            WHEN 0 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Head Coach','Coach','Team Manager','Event Manager','Referee')
-            WHEN 1 THEN ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 3), 'Sports Doctor','Physiotherapist','Strength & Conditioning Coach')
-            ELSE ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 2), 'Finance Manager','Payroll Executive')
-        END,
-        DATE_ADD('2018-02-01', INTERVAL MOD(CAST(s.seq AS UNSIGNED) * 53, 2860) DAY),
-        45000 + MOD(CAST(s.seq AS UNSIGNED) * 3700, 85000),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
-        ELT(1 + MOD(CAST(s.seq AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
-        CONCAT(CHAR(65 + MOD(CAST(s.seq AS UNSIGNED), 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST(s.seq AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST(s.seq AS UNSIGNED) * 13, 26))),
-        2 + MOD(CAST(s.seq AS UNSIGNED), 10),
-        0,
-        0,
-        'Employee'
-    FROM (
-        SELECT @sdl_batch_base + 211 + (ones.n + tens.n * 10 + hundreds.n * 100) AS seq
-        FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
-        CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
-        CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) hundreds
-    ) s;
+SELECT
+    CONCAT('SDL-', LPAD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) AS CHAR))), '0')),
+    ELT(1 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 100),
+        'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
+        'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
+        'Logan','Owen','Samuel','Jacob','Asher','Aiden','John','Joseph','Wyatt','David',
+        'Leo','Luke','Julian','Hudson','Grayson','Matthew','Ezra','Gabriel','Carter','Isaac',
+        'Jayden','Luca','Anthony','Dylan','Lincoln','Thomas','Maverick','Elias','Josiah','Charles',
+        'Olivia','Emma','Charlotte','Amelia','Ava','Sophia','Isabella','Mia','Evelyn','Harper',
+        'Luna','Camila','Gianna','Elizabeth','Eleanor','Ella','Abigail','Sofia','Avery','Scarlett',
+        'Emily','Aria','Penelope','Chloe','Layla','Mila','Nora','Hazel','Madison','Ellie',
+        'Lily','Nova','Isla','Grace','Violet','Aurora','Riley','Zoey','Willow','Emilia',
+        'Stella','Zoe','Victoria','Hannah','Addison','Leah','Lucy','Eliana','Ivy','Everly'),
+    ELT(1 + MOD(FLOOR(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) / 100), 100),
+        'Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez',
+        'Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin',
+        'Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson',
+        'Walker','Young','Allen','King','Wright','Scott','Torres','Nguyen','Hill','Flores',
+        'Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts',
+        'Gomez','Phillips','Evans','Turner','Diaz','Parker','Cruz','Edwards','Collins','Reyes',
+        'Stewart','Morris','Morales','Murphy','Cook','Rogers','Gutierrez','Ortiz','Morgan','Cooper',
+        'Peterson','Bailey','Reed','Kelly','Howard','Ramos','Kim','Cox','Ward','Richardson',
+        'Watson','Brooks','Chavez','Wood','James','Bennett','Gray','Mendoza','Ruiz','Hughes',
+        'Price','Alvarez','Castillo','Sanders','Patel','Myers','Long','Ross','Foster','Jimenez'),
+    IF(MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 2) = 0, 'Female', 'Male'),
+    DATE_ADD('1978-01-01', INTERVAL MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 137, 7300) DAY),
+    CONCAT('+1-', LPAD(200 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 13, 799), 3, '0'), '-555-', LPAD(MOD(1000 + CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 7, 9000), 4, '0')),
+    CASE
+        WHEN s.row_idx <= 13 THEN 'People & Culture'
+        WHEN s.row_idx <= 186 THEN 'Leadership & Administration'
+        WHEN MOD(s.row_idx - 187, 18) IN (0, 1, 2, 6, 7, 8, 12, 13, 14, 15) THEN 'Sports & Technical'
+        WHEN MOD(s.row_idx - 187, 18) IN (3, 4, 9, 10, 16) THEN 'Medical & Performance'
+        ELSE 'Finance'
+    END,
+    CASE
+        WHEN s.row_idx <= 13 THEN ELT(1 + MOD(s.row_idx, 2), 'HR Manager', 'HR Executive')
+        WHEN s.row_idx <= 186 THEN ELT(1 + MOD(s.row_idx, 2), 'General Manager', 'Operations Manager')
+        ELSE ELT(1 + MOD(s.row_idx - 187, 18),
+            'Coach', 'Referee', 'Team Manager', 'Physiotherapist',
+            'Strength & Conditioning Coach', 'Payroll Executive',
+            'Coach', 'Referee', 'Team Manager', 'Physiotherapist',
+            'Strength & Conditioning Coach', 'Payroll Executive',
+            'Coach', 'Referee',
+            'Head Coach', 'Event Manager', 'Sports Doctor', 'Finance Manager')
+    END,
+    DATE_ADD('2018-02-01', INTERVAL MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 53, 3170) DAY),
+    45000 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 3700, 85000),
+    ELT(1 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','US Bank'),
+    ELT(1 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 5), 'CHASUS33','BOFAUS3N','WFBIUS6S','CITIUS33','USBKUS44'),
+    CONCAT(CHAR(65 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 26)), CHAR(65 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 3, 26)), CHAR(65 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 7, 26)), 'P', CHAR(65 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 11, 26)), LPAD(MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 10000), 4, '0'), CHAR(65 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) * 13, 26))),
+    2 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 10),
+    IF(s.row_idx BETWEEN 14 AND 186, 1, 0),
+    0,
+    CASE
+        WHEN s.row_idx <= 13 THEN 'HR'
+        WHEN s.row_idx <= 186 THEN 'Manager'
+        ELSE 'Employee'
+    END
+FROM (
+    SELECT (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS row_idx
+    FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
+    CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
+    CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
+) s;
 
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_projects;
 CREATE TEMPORARY TABLE tmp_hrms_projects (
-    proj_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, proj_name VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, client_name VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+    proj_code VARCHAR(32) CHARACTER SET utf8mb4, proj_name VARCHAR(150) CHARACTER SET utf8mb4, client_name VARCHAR(120) CHARACTER SET utf8mb4,
     start_date DATE, end_date DATE, budget INT, est_hours INT
 );
 INSERT INTO tmp_hrms_projects VALUES
-('PRJ-001', 'Harbourline Logistics Portal',  'Harbourline Freight Ltd',  '2021-12-01', '2025-11-30', 180000, 6000),
-('PRJ-002', 'FinTrack Enterprise Billing',   'FinTrack Systems Inc',     '2022-03-01', '2025-12-15', 220000, 7500),
-('PRJ-003', 'MedCore Patient EHR Suite',     'MedCore Health Group',     '2022-07-01', '2025-10-31', 260000, 8200),
-('PRJ-004', 'ShopWave Omnichannel Commerce', 'ShopWave Retail Pvt Ltd',  '2023-01-15', '2025-09-30', 150000, 5000),
-('PRJ-005', 'CloudOps Telemetry Platform',   'Internal R&D',             '2023-06-01', '2025-08-31',  95000, 3200),
-('PRJ-006', 'EduSpark LMS Mobile App',       'EduSpark Learning Corp',   '2024-02-01', '2025-12-31', 140000, 4500);
+('PRJ-001', 'Harbourline Logistics Portal',  'Harbourline Freight Ltd',  '2021-12-01', '2026-11-30', 180000, 6000),
+('PRJ-002', 'FinTrack Enterprise Billing',   'FinTrack Systems Inc',     '2022-03-01', '2026-12-04', 220000, 7500),
+('PRJ-003', 'MedCore Patient EHR Suite',     'MedCore Health Group',     '2022-07-01', '2026-10-31', 260000, 8200),
+('PRJ-004', 'ShopWave Omnichannel Commerce', 'ShopWave Retail Pvt Ltd',  '2023-01-15', '2026-09-30', 150000, 5000),
+('PRJ-005', 'CloudOps Telemetry Platform',   'Internal R&D',             '2023-06-01', '2026-08-31',  95000, 3200),
+('PRJ-006', 'EduSpark LMS Mobile App',       'EduSpark Learning Corp',   '2024-02-01', '2026-12-04', 140000, 4500);
 
 -- Extra candidates (all rounds clear, not yet onboarded + pipeline applicants)
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_extra_applicants;
 CREATE TEMPORARY TABLE tmp_hrms_extra_applicants (
-    first_name VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, last_name VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, gender VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, contact_no VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
-    desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, exp_years INT, current_ctc DOUBLE, expected_ctc DOUBLE,
-    location VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci, canda_status TINYINT, all_rounds_clear TINYINT, comments VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+    first_name VARCHAR(60) CHARACTER SET utf8mb4, last_name VARCHAR(60) CHARACTER SET utf8mb4, gender VARCHAR(10) CHARACTER SET utf8mb4, contact_no VARCHAR(20) CHARACTER SET utf8mb4,
+    desg_name VARCHAR(100) CHARACTER SET utf8mb4, exp_years INT, current_ctc DOUBLE, expected_ctc DOUBLE,
+    location VARCHAR(100) CHARACTER SET utf8mb4, canda_status TINYINT, all_rounds_clear TINYINT, comments VARCHAR(255) CHARACTER SET utf8mb4
 );
 INSERT INTO tmp_hrms_extra_applicants VALUES
 ('Lauren', 'Bennett', 'Female', '+1-202-555-0104', 'HR Executive', 3, 72000, 90000, 'Washington, DC', 3, 1, 'Cleared all rounds; offer letter pending'),
@@ -638,20 +511,123 @@ INSERT INTO tmp_hrms_extra_applicants VALUES
 INSERT INTO user_dept (dept_name, dept_time, dept_desc, is_delete, created_by, updated_by, created_date)
 SELECT t.dept_name, '10:00:00', t.dept_desc, 0, @admin_id, @admin_id, '2021-11-30 10:00:00'
 FROM tmp_hrms_depts t
-WHERE NOT EXISTS (SELECT 1 FROM user_dept d WHERE CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.dept_name AND d.is_delete = 0);
+WHERE NOT EXISTS (SELECT 1 FROM user_dept d WHERE CONVERT(d.dept_name USING utf8mb4) = t.dept_name AND d.is_delete = 0);
 
 INSERT INTO user_desg (dept_fk_id, desg_fk_id, desg_name, desg_code, desg_desc, is_delete, created_by, updated_by, created_date)
 SELECT d.dept_id, 0, t.desg_name, t.desg_code, CONCAT(t.desg_name, ' in ', t.dept_name), 0, @admin_id, @admin_id, '2021-11-30 10:05:00'
 FROM tmp_hrms_desgs t
-JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.dept_name AND d.is_delete = 0
-WHERE NOT EXISTS (SELECT 1 FROM user_desg dg WHERE CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND dg.dept_fk_id = d.dept_id AND dg.is_delete = 0);
+JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) = t.dept_name AND d.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM user_desg dg WHERE CONVERT(dg.desg_name USING utf8mb4) = t.desg_name AND dg.dept_fk_id = d.dept_id AND dg.is_delete = 0);
+
+-- Configure designation-wise reporting hierarchy (user_desg.desg_fk_id)
+-- CEO / Managing Director remains top-level (desg_fk_id = 0).
+DROP TEMPORARY TABLE IF EXISTS tmp_desg_reporting_map;
+CREATE TEMPORARY TABLE tmp_desg_reporting_map (
+    desg_name        VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL PRIMARY KEY,
+    parent_desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL
+);
+INSERT INTO tmp_desg_reporting_map (desg_name, parent_desg_name) VALUES
+('CEO / Managing Director',       NULL),
+('General Manager',               'CEO / Managing Director'),
+('Operations Manager',            'General Manager'),
+('HR Manager',                    'General Manager'),
+('HR Executive',                  'HR Manager'),
+('Head Coach',                    'Operations Manager'),
+('Coach',                         'Head Coach'),
+('Team Manager',                  'Operations Manager'),
+('Event Manager',                 'Operations Manager'),
+('Referee',                       'Event Manager'),
+('Sports Doctor',                 'Operations Manager'),
+('Physiotherapist',               'Sports Doctor'),
+('Strength & Conditioning Coach', 'Head Coach'),
+('Finance Manager',               'General Manager'),
+('Payroll Executive',             'Finance Manager');
+
+DROP TEMPORARY TABLE IF EXISTS tmp_desg_parent_sync;
+CREATE TEMPORARY TABLE tmp_desg_parent_sync (
+    desg_id        INT NOT NULL PRIMARY KEY,
+    parent_desg_id INT NOT NULL
+);
+
+INSERT INTO tmp_desg_parent_sync (desg_id, parent_desg_id)
+SELECT
+    dg.desg_id,
+    CASE
+        WHEN m.desg_name IS NOT NULL AND m.parent_desg_name IS NULL THEN 0
+        WHEN m.parent_desg_name IS NOT NULL THEN COALESCE(
+            (SELECT pdg.desg_id
+             FROM user_desg pdg
+             WHERE pdg.is_delete = 0
+               AND pdg.desg_id <> dg.desg_id
+               AND CONVERT(pdg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = m.parent_desg_name
+             ORDER BY (pdg.dept_fk_id = dg.dept_fk_id) DESC, pdg.desg_id ASC
+             LIMIT 1),
+            0
+        )
+        WHEN CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CEO / Managing Director' THEN 0
+        ELSE COALESCE(
+            (SELECT d_mgr.desg_id
+             FROM user_desg d_mgr
+             WHERE d_mgr.dept_fk_id = dg.dept_fk_id
+               AND d_mgr.is_delete = 0
+               AND d_mgr.desg_id <> dg.desg_id
+               AND CONVERT(d_mgr.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci IN (
+                   'CEO / Managing Director', 'General Manager', 'Operations Manager',
+                   'HR Manager', 'Finance Manager', 'Head Coach', 'Sports Doctor',
+                   'Event Manager', 'Team Manager'
+               )
+             ORDER BY FIELD(
+                 CONVERT(d_mgr.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci,
+                 'CEO / Managing Director', 'General Manager', 'Operations Manager',
+                 'HR Manager', 'Finance Manager', 'Head Coach', 'Sports Doctor',
+                 'Event Manager', 'Team Manager'
+             ) ASC, d_mgr.desg_id ASC
+             LIMIT 1),
+            (SELECT d_dept_mgr.desg_id
+             FROM user_desg d_dept_mgr
+             WHERE d_dept_mgr.dept_fk_id = dg.dept_fk_id
+               AND d_dept_mgr.is_delete = 0
+               AND d_dept_mgr.desg_id <> dg.desg_id
+               AND LOWER(CONVERT(dg.desg_name USING utf8mb4)) NOT REGEXP '(ceo|managing director|manager|head|director|lead)'
+               AND LOWER(CONVERT(d_dept_mgr.desg_name USING utf8mb4)) REGEXP '(manager|head|director|lead)'
+             ORDER BY
+               CASE
+                   WHEN LOWER(CONVERT(d_dept_mgr.desg_name USING utf8mb4)) LIKE '%director%' THEN 1
+                   WHEN LOWER(CONVERT(d_dept_mgr.desg_name USING utf8mb4)) LIKE '%head%' THEN 2
+                   WHEN LOWER(CONVERT(d_dept_mgr.desg_name USING utf8mb4)) LIKE '%manager%' THEN 3
+                   ELSE 4
+               END ASC,
+               d_dept_mgr.desg_id ASC
+             LIMIT 1),
+            (SELECT d_ceo.desg_id
+             FROM user_desg d_ceo
+             WHERE d_ceo.is_delete = 0
+               AND d_ceo.desg_id <> dg.desg_id
+               AND CONVERT(d_ceo.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CEO / Managing Director'
+             ORDER BY d_ceo.desg_id ASC
+             LIMIT 1),
+            0
+        )
+    END AS parent_desg_id
+FROM user_desg dg
+LEFT JOIN tmp_desg_reporting_map m
+  ON m.desg_name = CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
+WHERE dg.is_delete = 0;
+
+UPDATE user_desg dg
+JOIN tmp_desg_parent_sync s ON s.desg_id = dg.desg_id
+SET dg.desg_fk_id = s.parent_desg_id
+WHERE dg.is_delete = 0;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_desg_parent_sync;
+DROP TEMPORARY TABLE IF EXISTS tmp_desg_reporting_map;
 
 -- Careers (Required by candidate_list & candidate_apply_list views!)
 INSERT INTO user_career (car_name, car_desc, car_is_open, no_of_opening, is_delete, created_by, updated_by, created_date)
-SELECT t.desg_name, CONCAT('Open position for ', t.desg_name, ' in ', t.dept_name), 1, 5, 0, @admin_id, @admin_id,
+SELECT t.desg_name, CONCAT('Open position for ', t.desg_name, ' in ', t.dept_name), 1, 1 + MOD(CRC32(t.desg_name), 5), 0, @admin_id, @admin_id,
        DATE_ADD('2019-01-15 10:00:00', INTERVAL (CRC32(t.desg_name) % 2100) DAY)
 FROM tmp_hrms_desgs t
-WHERE NOT EXISTS (SELECT 1 FROM user_career uc WHERE CONVERT(uc.car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND uc.is_delete = 0);
+WHERE NOT EXISTS (SELECT 1 FROM user_career uc WHERE CONVERT(uc.car_name USING utf8mb4) = t.desg_name AND uc.is_delete = 0);
 
 -- Question Categories & Questions
 INSERT INTO question_category_mstr (category_name, cat_type, is_active)
@@ -668,11 +644,11 @@ FROM (
     SELECT 'HR & Compliance Awareness', 'Technical' UNION ALL
     SELECT 'Event & Operations Planning', 'Technical'
 ) c
-WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = c.cat_name);
+WHERE NOT EXISTS (SELECT 1 FROM question_category_mstr qc WHERE CONVERT(qc.category_name USING utf8mb4) = c.cat_name);
 
 SET @qcat_id = COALESCE(
     (SELECT cat_id FROM question_category_mstr
-     WHERE CONVERT(category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'Sports Knowledge & Rules'
+     WHERE CONVERT(category_name USING utf8mb4) = 'Sports Knowledge & Rules'
        AND is_active = 1
      ORDER BY cat_id ASC LIMIT 1),
     (SELECT cat_id FROM question_category_mstr WHERE is_active = 1 ORDER BY cat_id ASC LIMIT 1),
@@ -687,7 +663,7 @@ FROM (
     SELECT 'What is the length of an Olympic-size swimming pool? A) 25 metres B) 50 metres C) 33 metres D) 100 metres', 'MCQ - Single Choice', 'Sports Knowledge & Rules', 'B' UNION ALL
     SELECT 'Which are team sports? A) Basketball B) Boxing C) Volleyball D) Marathon E) Hockey', 'MCQ - Multiple Choice', 'Sports Knowledge & Rules', 'A, C, E' UNION ALL
     SELECT 'How many legal deliveries are in a cricket over? A) 4 B) 5 C) 8 D) 6', 'MCQ - Single Choice', 'Sports Knowledge & Rules', 'D' UNION ALL
-    SELECT 'A $50,000 monthly budget allocates 18% to equipment. How much? A) $8,000 B) $9,000 C) $9,500 D) $10,000', 'MCQ - Single Choice', 'Quantitative Ability', 'B' UNION ALL
+    SELECT 'A 50,000 monthly budget allocates 18% to equipment. How much? A) 8,000 B) 9,000 C) 9,500 D) 10,000', 'MCQ - Single Choice', 'Quantitative Ability', 'B' UNION ALL
     SELECT 'A team won 18 of 30 matches. What is its win percentage? A) 50% B) 55% C) 60% D) 70%', 'MCQ - Single Choice', 'Quantitative Ability', 'C' UNION ALL
     SELECT 'Six courts host eight matches daily for five days. Total matches? A) 200 B) 280 C) 240 D) 300', 'MCQ - Single Choice', 'Quantitative Ability', 'C' UNION ALL
     SELECT 'An athlete runs 400 m in 50 seconds. Average speed? A) 6 m/s B) 7 m/s C) 9 m/s D) 8 m/s', 'MCQ - Single Choice', 'Quantitative Ability', 'D' UNION ALL
@@ -699,7 +675,7 @@ FROM (
     SELECT 'Setup begins 6:00 AM and takes 3 hours; briefing 45 minutes; doors open 15 minutes later. When? A) 9:30 B) 9:45 C) 10:15 D) 10:00 AM', 'MCQ - Single Choice', 'Logical Reasoning', 'D' UNION ALL
     SELECT 'Goals in five matches are 2, 3, 0, 4, 1. Average goals? A) 2.5 B) 3 C) 1.5 D) 2', 'MCQ - Single Choice', 'Data Interpretation', 'D' UNION ALL
     SELECT 'Camp attendance Mon-Fri: 40, 45, 35, 50, 30. Total? A) 210 B) 190 C) 200 D) 220', 'MCQ - Single Choice', 'Data Interpretation', 'C' UNION ALL
-    SELECT 'Revenue grows from $120,000 in Q1 to $150,000 in Q2. Percentage increase? A) 20% B) 30% C) 35% D) 25%', 'MCQ - Single Choice', 'Data Interpretation', 'D' UNION ALL
+    SELECT 'Revenue grows from 120,000 in Q1 to 150,000 in Q2. Percentage increase? A) 20% B) 30% C) 35% D) 25%', 'MCQ - Single Choice', 'Data Interpretation', 'D' UNION ALL
     SELECT 'Of 40 injured athletes, 12 recover in under 4 weeks. What percentage? A) 25% B) 35% C) 30% D) 40%', 'MCQ - Single Choice', 'Data Interpretation', 'C' UNION ALL
     SELECT 'Ticket sales D1 800, D2 1200, D3 1000, D4 1500. Which are true? A) D4 highest B) Total 4500 C) D1 lowest D) Average 1000 E) D3 above D2', 'MCQ - Multiple Choice', 'Data Interpretation', 'A, B, C' UNION ALL
     SELECT 'Choose the correct sentence. A) Coach and physiotherapist has reviewed. B) Coach and physiotherapist have reviewed. C) is reviewing yesterday. D) reviewing.', 'MCQ - Single Choice', 'Verbal & Communication', 'B' UNION ALL
@@ -717,9 +693,9 @@ FROM (
     SELECT 'Energy system mainly used in a 100 m sprint: A) Aerobic B) ATP-PC C) Fat oxidation D) Protein metabolism', 'MCQ - Single Choice', 'Sports Science & Medical Basics', 'B' UNION ALL
     SELECT 'Proper warm-up components: A) Dynamic stretching B) Gradual intensity C) Maximal lifting first D) Sport-specific movements E) Skip it', 'MCQ - Multiple Choice', 'Sports Science & Medical Basics', 'A, B, D' UNION ALL
     SELECT 'Normal healthy adult resting heart-rate range: A) 30-50 B) 110-130 C) 60-100 D) 140-160 bpm', 'MCQ - Single Choice', 'Sports Science & Medical Basics', 'C' UNION ALL
-    SELECT 'Budget $200,000; actual $210,000. Variance? A) $10,000 under B) $10,000 over C) $20,000 over D) $5,000 over', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'B' UNION ALL
-    SELECT 'Gross pay $4,000; deductions $900. Net pay? A) $3,000 B) $3,200 C) $3,100 D) $3,900', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'C' UNION ALL
-    SELECT 'At $20/hour, 45 hours worked, overtime above 40 at 1.5x. Total pay? A) $900 B) $950 C) $975 D) $1,000', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'B' UNION ALL
+    SELECT 'Budget 200,000; actual 210,000. Variance? A) 10,000 under B) 10,000 over C) 20,000 over D) 5,000 over', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'B' UNION ALL
+    SELECT 'Gross pay 4,000; deductions 900. Net pay? A) 3,000 B) 3,200 C) 3,100 D) 3,900', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'C' UNION ALL
+    SELECT 'At 20/hour, 45 hours worked, overtime above 40 at 1.5x. Total pay? A) 900 B) 950 C) 975 D) 1,000', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'B' UNION ALL
     SELECT 'Typical operating expenses: A) Coach salaries B) Venue rental C) Land purchase D) Equipment maintenance E) New stadium construction', 'MCQ - Multiple Choice', 'Finance & Payroll Aptitude', 'A, B, D' UNION ALL
     SELECT 'Income greater than expenses is called: A) Deficit B) Liability C) Depreciation D) Surplus', 'MCQ - Single Choice', 'Finance & Payroll Aptitude', 'D' UNION ALL
     SELECT 'Main purpose of a job description: A) Attendance B) Define duties, responsibilities and requirements C) Payroll tax D) Assets', 'MCQ - Single Choice', 'HR & Compliance Awareness', 'B' UNION ALL
@@ -733,11 +709,11 @@ FROM (
     SELECT '46 people travel; each bus seats 20. Buses required? A) 2 B) 3 C) 4 D) 5', 'MCQ - Single Choice', 'Event & Operations Planning', 'B' UNION ALL
     SELECT 'Two departments request the same limited budget. Best CEO approach? A) Loudest wins B) Equal split C) Cancel both D) Prioritize strategic goals and measurable impact', 'MCQ - Single Choice', 'Event & Operations Planning', 'D'
 ) q
-JOIN question_category_mstr qcm ON CONVERT(qcm.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.tech
-WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) COLLATE utf8mb4_unicode_ci = q.q_text);
+JOIN question_category_mstr qcm ON CONVERT(qcm.category_name USING utf8mb4) = q.tech
+WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) = q.q_text);
 
 UPDATE questions_mstr qm
-JOIN question_category_mstr qcm ON CONVERT(qm.technology USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(qcm.category_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
+JOIN question_category_mstr qcm ON CONVERT(qm.technology USING utf8mb4) = CONVERT(qcm.category_name USING utf8mb4)
 SET qm.technology = qcm.cat_id;
 
 -- The legacy exam UI reads choices from options and expects these exact type
@@ -768,7 +744,7 @@ WHERE q.technology IN (
     'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
     'HR & Compliance Awareness', 'Event & Operations Planning'
 )
-  AND q.true_ans REGEXP '^[A-E](, [A-E])*$'
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*'
   AND x.option_text <> ''
   AND NOT EXISTS (
       SELECT 1 FROM options o
@@ -786,7 +762,7 @@ WHERE q.technology IN (
     'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
     'HR & Compliance Awareness', 'Event & Operations Planning'
 )
-  AND q.true_ans REGEXP '^[A-E](, [A-E])*$'
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*'
   AND FIND_IN_SET(
       CHAR(64 + (SELECT COUNT(*) FROM options o2 WHERE o2.question_id = q.id AND o2.state = 1 AND o2.id <= o.id)),
       REPLACE(q.true_ans, ' ', '')
@@ -803,14 +779,14 @@ WHERE q.technology IN (
     'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
     'HR & Compliance Awareness', 'Event & Operations Planning'
 )
-  AND q.true_ans REGEXP '^[A-E](, [A-E])*$';
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*';
 
 -- Skills
 INSERT INTO skill_masters (name, description, status, is_delete, is_skill_added, dep_id, created_by, updated_by, created_date, updated_date)
 SELECT s.skill_name, CONCAT(s.skill_name, ' - ', s.dept_name, ' competency'), 1, 0, 1, d.dept_id, @admin_id, @admin_id, '2021-11-30 10:00:00', '2021-11-30 10:00:00'
 FROM tmp_hrms_skills s
-JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.dept_name AND d.is_delete = 0
-WHERE NOT EXISTS (SELECT 1 FROM skill_masters sm WHERE CONVERT(sm.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.skill_name AND sm.is_delete = 0);
+JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) = s.dept_name AND d.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM skill_masters sm WHERE CONVERT(sm.name USING utf8mb4) = s.skill_name AND sm.is_delete = 0);
 
 -- ============================================================================
 -- Resignation Reasons & Sub-Reasons (Master Data)
@@ -832,7 +808,7 @@ FROM (
     SELECT 'Work Environment & Culture', '2022-07-15 10:00:00' UNION ALL
     SELECT 'Personal Reasons', '2023-03-10 11:00:00'
 ) t
-WHERE NOT EXISTS (SELECT 1 FROM resignation_reasons rr WHERE CONVERT(rr.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.title AND rr.is_delete = 0);
+WHERE NOT EXISTS (SELECT 1 FROM resignation_reasons rr WHERE CONVERT(rr.title USING utf8mb4) = t.title AND rr.is_delete = 0);
 
 INSERT INTO resignation_sub_reasons (resign_reason_id, title, created_by, updated_by, created_date, updated_date, is_delete, status)
 SELECT rr.id, t.sub_title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
@@ -875,8 +851,8 @@ FROM (
     SELECT 'Personal Reasons', 'Starting own business / entrepreneurship', '2023-03-12 11:30:00' UNION ALL
     SELECT 'Personal Reasons', 'Sabbatical / career break', '2023-03-13 11:45:00'
 ) t
-JOIN resignation_reasons rr ON CONVERT(rr.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.reason_title AND rr.is_delete = 0
-WHERE NOT EXISTS (SELECT 1 FROM resignation_sub_reasons rsr WHERE rsr.resign_reason_id = rr.id AND CONVERT(rsr.title USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.sub_title AND rsr.is_delete = 0);
+JOIN resignation_reasons rr ON CONVERT(rr.title USING utf8mb4) = t.reason_title AND rr.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM resignation_sub_reasons rsr WHERE rsr.resign_reason_id = rr.id AND CONVERT(rsr.title USING utf8mb4) = t.sub_title AND rsr.is_delete = 0);
 
 -- ============================================================================
 -- Practical Tasks (Master Data) - one per designation
@@ -931,8 +907,8 @@ FROM (
            'Objective: Process monthly payroll including tax deductions, benefits administration, and compliance reporting for SDL staff. Responsibilities include time and attendance reconciliation, salary and wage calculations, tax withholding (federal/state/local), benefits deductions, direct-deposit processing, and payroll tax filing. The candidate must address FLSA compliance, record-keeping requirements, and confidentiality of employee compensation data. Expected deliverables: (1) payroll processing calendar, (2) time-and-attendance reconciliation report, (3) payroll register with tax calculations, (4) benefits deduction summary, (5) payroll tax filing checklist, (6) payroll confidentiality and records-retention policy. Evaluation criteria: calculation accuracy, regulatory compliance, timeliness, record completeness, and data-security awareness.' AS pract_desc,
            '2 weeks' AS pract_duration, '2023-11-30 15:15:00'
 ) t
-JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND ud.is_delete = 0
-WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id AND CONVERT(pt.pract_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.pract_name AND pt.is_delete = 0);
+JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) = t.desg_name AND ud.is_delete = 0
+WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id AND CONVERT(pt.pract_name USING utf8mb4) = t.pract_name AND pt.is_delete = 0);
 
 -- ============================================================================
 -- KRA SHEET INFO MODULE (STEPS 1-3: US SPORTS ORGANIZATION, 2018-2025)
@@ -943,9 +919,9 @@ WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id 
 
 DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheets;
 CREATE TEMPORARY TABLE tmp_kra_sheets (
-    dept_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    sheet_title  VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    dept_name    VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+    sheet_title  VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
     created_date DATETIME NOT NULL,
     updated_date DATETIME NOT NULL
 );
@@ -970,16 +946,16 @@ INSERT INTO tmp_kra_sheets (dept_name, desg_name, sheet_title, created_date, upd
 INSERT INTO kra_master (desg_id, sheet_title, created_date, updated_date, is_delete)
 SELECT dg.desg_id, s.sheet_title, s.created_date, s.updated_date, 0
 FROM tmp_kra_sheets s
-JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.dept_name AND d.is_delete = 0
-JOIN user_desg dg ON dg.dept_fk_id = d.dept_id AND CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.desg_name AND dg.is_delete = 0
+JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) = s.dept_name AND d.is_delete = 0
+JOIN user_desg dg ON dg.dept_fk_id = d.dept_id AND CONVERT(dg.desg_name USING utf8mb4) = s.desg_name AND dg.is_delete = 0
 WHERE NOT EXISTS (SELECT 1 FROM kra_master km WHERE km.desg_id = dg.desg_id AND km.is_delete = 0);
 
 DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheet_map;
 CREATE TEMPORARY TABLE tmp_kra_sheet_map (
     kra_sheet_id INT NOT NULL PRIMARY KEY,
     desg_id      INT NOT NULL,
-    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    sheet_title  VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+    sheet_title  VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
     created_date DATETIME NOT NULL,
     updated_date DATETIME NOT NULL
 );
@@ -989,7 +965,7 @@ SELECT km.kra_sheet_id, dg.desg_id, s.desg_name, s.sheet_title, s.created_date, 
 FROM kra_master km
 JOIN user_desg dg ON dg.desg_id = km.desg_id AND dg.is_delete = 0
 JOIN user_dept d ON d.dept_id = dg.dept_fk_id AND d.is_delete = 0
-JOIN tmp_kra_sheets s ON CONVERT(d.dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.dept_name AND CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = s.desg_name
+JOIN tmp_kra_sheets s ON CONVERT(d.dept_name USING utf8mb4) = s.dept_name AND CONVERT(dg.desg_name USING utf8mb4) = s.desg_name
 WHERE km.is_delete = 0;
 
 UPDATE kra_master km
@@ -999,9 +975,9 @@ WHERE km.is_delete = 0;
 
 DROP TEMPORARY TABLE IF EXISTS tmp_kra_functions;
 CREATE TEMPORARY TABLE tmp_kra_functions (
-    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    functions    VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    objective    TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+    desg_name    VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+    functions    VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
+    objective    TEXT CHARACTER SET utf8mb4 NOT NULL,
     weightage    DOUBLE NOT NULL,
     created_date DATETIME NOT NULL,
     updated_date DATETIME NOT NULL
@@ -1076,7 +1052,7 @@ JOIN tmp_kra_sheet_map m ON m.desg_name = f.desg_name
 WHERE NOT EXISTS (
     SELECT 1 FROM kra_details kd
     WHERE kd.fk_kra_sheet_id = m.kra_sheet_id
-      AND CONVERT(kd.functions USING utf8mb4) COLLATE utf8mb4_unicode_ci = f.functions
+      AND CONVERT(kd.functions USING utf8mb4) = f.functions
       AND kd.is_delete = 0
 );
 
@@ -1084,15 +1060,15 @@ DROP TEMPORARY TABLE IF EXISTS tmp_kra_func_map;
 CREATE TEMPORARY TABLE tmp_kra_func_map (
     kra_details_id INT NOT NULL PRIMARY KEY,
     kra_sheet_id   INT NOT NULL,
-    desg_name      VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    functions      VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL
+    desg_name      VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
+    functions      VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL
 );
 
 INSERT INTO tmp_kra_func_map (kra_details_id, kra_sheet_id, desg_name, functions)
 SELECT kd.kra_details_id, m.kra_sheet_id, m.desg_name, f.functions
 FROM kra_details kd
 JOIN tmp_kra_sheet_map m ON m.kra_sheet_id = kd.fk_kra_sheet_id
-JOIN tmp_kra_functions f ON f.desg_name = m.desg_name AND CONVERT(kd.functions USING utf8mb4) COLLATE utf8mb4_unicode_ci = f.functions
+JOIN tmp_kra_functions f ON f.desg_name = m.desg_name AND CONVERT(kd.functions USING utf8mb4) = f.functions
 WHERE kd.is_delete = 0;
 
 -- Step 3: Insert default evaluation criteria into kra_contents for each KRA function
@@ -1126,7 +1102,7 @@ DROP TEMPORARY TABLE IF EXISTS tmp_kra_sheets;
 -- United States federal holidays (2018 - 2026), using the supplied observed
 -- dates where a federal holiday falls on a weekend.
 DROP TEMPORARY TABLE IF EXISTS tmp_hrms_holidays;
-CREATE TEMPORARY TABLE tmp_hrms_holidays (h_date DATE, h_title VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci);
+CREATE TEMPORARY TABLE tmp_hrms_holidays (h_date DATE, h_title VARCHAR(100) CHARACTER SET utf8mb4);
 INSERT INTO tmp_hrms_holidays VALUES
 ('2018-01-01','New Year''s Day'),('2018-01-15','Martin Luther King Jr. Day'),('2018-02-19','Washington''s Birthday'),('2018-05-28','Memorial Day'),('2018-07-04','Independence Day'),('2018-09-03','Labor Day'),('2018-10-08','Columbus Day'),('2018-11-12','Veterans Day (Observed)'),('2018-11-22','Thanksgiving Day'),('2018-12-25','Christmas Day'),
 ('2019-01-01','New Year''s Day'),('2019-01-21','Martin Luther King Jr. Day'),('2019-02-18','Washington''s Birthday'),('2019-05-27','Memorial Day'),('2019-07-04','Independence Day'),('2019-09-02','Labor Day'),('2019-10-14','Columbus Day'),('2019-11-11','Veterans Day'),('2019-11-28','Thanksgiving Day'),('2019-12-25','Christmas Day'),
@@ -1265,7 +1241,7 @@ FROM (
            'Objective: Process monthly payroll including tax deductions, benefits administration, and compliance reporting for SDL staff. Responsibilities include time and attendance reconciliation, salary and wage calculations, tax withholding (federal/state/local), benefits deductions, direct-deposit processing, and payroll tax filing. The candidate must address FLSA compliance, record-keeping requirements, and confidentiality of employee compensation data. Expected deliverables: (1) payroll processing calendar, (2) time-and-attendance reconciliation report, (3) payroll register with tax calculations, (4) benefits deduction summary, (5) payroll tax filing checklist, (6) payroll confidentiality and records-retention policy. Evaluation criteria: calculation accuracy, regulatory compliance, timeliness, record completeness, and data-security awareness.' AS pract_desc,
            '2 weeks' AS pract_duration, '2023-11-30 15:15:00'
 ) t
-JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.desg_name AND ud.is_delete = 0
+JOIN user_desg ud ON CONVERT(ud.desg_name USING utf8mb4) = t.desg_name AND ud.is_delete = 0
 WHERE NOT EXISTS (SELECT 1 FROM practical_task pt WHERE pt.desg_id = ud.desg_id AND pt.pract_name = t.pract_name AND pt.is_delete = 0);
 
 -- ============================================================================
@@ -1277,19 +1253,19 @@ DELIMITER $$
 CREATE PROCEDURE sp_load_sdl_hrms_data()
 BEGIN
     DECLARE v_done INT DEFAULT 0;
-    DECLARE v_emp_code VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_first VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_last VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_gender VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_emp_code VARCHAR(32) CHARACTER SET utf8mb4;
+    DECLARE v_first VARCHAR(60) CHARACTER SET utf8mb4;
+    DECLARE v_last VARCHAR(60) CHARACTER SET utf8mb4;
+    DECLARE v_gender VARCHAR(10) CHARACTER SET utf8mb4;
     DECLARE v_dob DATE;
-    DECLARE v_contact VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_dept_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_desg_name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_contact VARCHAR(20) CHARACTER SET utf8mb4;
+    DECLARE v_dept_name VARCHAR(100) CHARACTER SET utf8mb4;
+    DECLARE v_desg_name VARCHAR(100) CHARACTER SET utf8mb4;
     DECLARE v_join_date DATE;
     DECLARE v_gross INT;
-    DECLARE v_bank VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_ifsc VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_pan VARCHAR(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_bank VARCHAR(100) CHARACTER SET utf8mb4;
+    DECLARE v_ifsc VARCHAR(20) CHARACTER SET utf8mb4;
+    DECLARE v_pan VARCHAR(15) CHARACTER SET utf8mb4;
     DECLARE v_exp INT;
     DECLARE v_is_mgr TINYINT;
     DECLARE v_is_resigned TINYINT;
@@ -1300,9 +1276,9 @@ BEGIN
     DECLARE v_dept_id INT;
     DECLARE v_desg_id INT;
     DECLARE v_car_id INT;
-    DECLARE v_email VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_candidate_pwd VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_uuid VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_email VARCHAR(150) CHARACTER SET utf8mb4;
+    DECLARE v_candidate_pwd VARCHAR(64) CHARACTER SET utf8mb4;
+    DECLARE v_uuid VARCHAR(36) CHARACTER SET utf8mb4;
     DECLARE v_interview_time TIME;
     DECLARE v_written_time TIME;
     DECLARE v_practical_time TIME;
@@ -1314,9 +1290,7 @@ BEGIN
     DECLARE v_cfbk_id INT;
     DECLARE v_inv_id INT;
     DECLARE v_ugrpu_id INT;
-    DECLARE v_role_uid INT;
     DECLARE v_grp_id INT;
-    DECLARE v_role_uuid VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     DECLARE v_mgr_uacc_id INT;
     DECLARE v_leave_dt_id INT;
     DECLARE v_resign_date DATE;
@@ -1324,9 +1298,9 @@ BEGIN
     DECLARE v_resign_id INT;
 
     DECLARE v_loop_date DATE;
-    DECLARE v_month_str VARCHAR(2) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_year_str VARCHAR(4) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-    DECLARE v_month_title VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    DECLARE v_month_str VARCHAR(2) CHARACTER SET utf8mb4;
+    DECLARE v_year_str VARCHAR(4) CHARACTER SET utf8mb4;
+    DECLARE v_month_title VARCHAR(50) CHARACTER SET utf8mb4;
     DECLARE v_cur_gross INT;
     DECLARE v_basic INT;
     DECLARE v_hra INT;
@@ -1353,21 +1327,50 @@ BEGIN
     DECLARE v_audit_id INT;
     DECLARE v_fy INT;
     DECLARE v_l_start DATE;
-    DECLARE v_data_end DATE DEFAULT '2025-12-31';
+    DECLARE v_data_end DATE DEFAULT '2026-12-04';
     DECLARE v_created_count INT DEFAULT 0;
 DECLARE v_emp_role VARCHAR(20);
 DECLARE v_pw_email_id INT;
 DECLARE v_pw_payroll_id INT;
 DECLARE v_pw_aws_id INT;
 DECLARE v_pw_hris_id INT;
+DECLARE v_pw_web1_id INT;
+DECLARE v_pw_web2_id INT;
+DECLARE v_pw_web3_id INT;
+DECLARE v_pw_web4_id INT;
 DECLARE v_pw_grp_id INT;
 DECLARE v_pw_share_id INT;
+
+-- Forgot Card & Mispunch dynamic entry variables
+DECLARE v_fc_done INT DEFAULT 0;
+DECLARE v_fc_uacc_id INT;
+DECLARE v_fc_limit INT DEFAULT 0;
+DECLARE v_fc_count INT DEFAULT 0;
+DECLARE v_fc_entry_limit INT DEFAULT 0;
+DECLARE v_fc_entry_count INT DEFAULT 0;
+DECLARE v_fc_date DATE;
+DECLARE v_fc_in_time TIME;
+DECLARE v_fc_out_time TIME;
+DECLARE v_fc_total_time TIME;
+DECLARE v_fc_type INT DEFAULT 0;
+DECLARE v_fc_status TINYINT(1) DEFAULT 0;
+DECLARE v_fc_created DATETIME;
+
+DECLARE cur_fc_users CURSOR FOR
+    SELECT ua.uacc_id
+    FROM user_accounts ua
+    WHERE ua.first_name LIKE 'A%' AND ua.uacc_active = 1
+    ORDER BY RAND();
 
 DECLARE cur_users CURSOR FOR
     SELECT emp_code, first_name, last_name, gender, dob, contact_no,
            dept_name, desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no, exp_years, is_manager, is_resigned, emp_role
     FROM tmp_hrms_users;
-    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND
+    BEGIN
+        SET v_done = 1;
+        SET v_fc_done = 1;
+    END;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -1384,15 +1387,15 @@ DECLARE cur_users CURSOR FOR
     -- procedure: calling only CALL sp_load_sdl_hrms_data() a second time
     -- must create the next 1000 employees, not reuse the prior temp rows.
     SET @sdl_batch_base = (
-        SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 6) AS UNSIGNED)), 0)
+        SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 5) AS UNSIGNED)), 0)
         FROM user_accounts
-        WHERE emp_id REGEXP '^SDL-[0-9]+$'
+        WHERE emp_id REGEXP '^SDL-[0-9]+'
     );
     DELETE FROM tmp_hrms_users;
     INSERT INTO tmp_hrms_users
         (emp_code, first_name, last_name, gender, dob, contact_no, dept_name,
          desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
-         exp_years, is_manager, is_resigned)
+         exp_years, is_manager, is_resigned, emp_role)
     SELECT
         CONCAT('SDL-', LPAD(s.seq, GREATEST(4, CHAR_LENGTH(CAST(s.seq AS CHAR))), '0')),
         ELT(1 + MOD(s.seq, 100),
@@ -1424,22 +1427,38 @@ DECLARE cur_users CURSOR FOR
         IF(MOD(s.seq, 2) = 0, 'Male', 'Female'),
         DATE_ADD('1978-01-01', INTERVAL MOD(s.seq * 137, 7300) DAY),
         CONCAT('+1-202-555-', LPAD(MOD(1000 + s.seq * 37, 10000), 4, '0')),
-        ELT(1 + MOD(s.seq, 5), 'Leadership & Administration','People & Culture','Sports & Technical','Medical & Performance','Finance'),
-        CASE MOD(s.seq, 5)
-            WHEN 0 THEN ELT(1 + MOD(s.seq, 3), 'CEO / Managing Director','General Manager','Operations Manager')
-            WHEN 1 THEN ELT(1 + MOD(s.seq, 2), 'HR Manager','HR Executive')
-            WHEN 2 THEN ELT(1 + MOD(s.seq, 5), 'Head Coach','Coach','Team Manager','Event Manager','Referee')
-            WHEN 3 THEN ELT(1 + MOD(s.seq, 3), 'Sports Doctor','Physiotherapist','Strength & Conditioning Coach')
-            ELSE ELT(1 + MOD(s.seq, 2), 'Finance Manager','Payroll Executive')
+        CASE
+            WHEN s.row_idx <= 13 THEN 'People & Culture'
+            WHEN s.row_idx <= 186 THEN 'Leadership & Administration'
+            WHEN MOD(s.row_idx - 187, 18) IN (0, 1, 2, 6, 7, 8, 12, 13, 14, 15) THEN 'Sports & Technical'
+            WHEN MOD(s.row_idx - 187, 18) IN (3, 4, 9, 10, 16) THEN 'Medical & Performance'
+            ELSE 'Finance'
         END,
-        DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 2860) DAY),
+        CASE
+            WHEN s.row_idx <= 13 THEN ELT(1 + MOD(s.row_idx, 2), 'HR Manager', 'HR Executive')
+            WHEN s.row_idx <= 186 THEN ELT(1 + MOD(s.row_idx, 2), 'General Manager', 'Operations Manager')
+            ELSE ELT(1 + MOD(s.row_idx - 187, 18),
+                'Coach', 'Referee', 'Team Manager', 'Physiotherapist',
+                'Strength & Conditioning Coach', 'Payroll Executive',
+                'Coach', 'Referee', 'Team Manager', 'Physiotherapist',
+                'Strength & Conditioning Coach', 'Payroll Executive',
+                'Coach', 'Referee',
+                'Head Coach', 'Event Manager', 'Sports Doctor', 'Finance Manager')
+        END,
+        DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 3170) DAY),
         4500 + MOD(s.seq * 370, 8500),
         ELT(1 + MOD(s.seq, 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','Capital One'),
         CONCAT('US', LPAD(MOD(100000000 + s.seq * 7919, 1000000000), 9, '0')),
         CONCAT('9', LPAD(MOD(100000000 + s.seq * 7919, 1000000000), 9, '0')),
-        2 + MOD(s.seq, 10), IF(MOD(s.seq, 9) = 0, 1, 0), 0
+        2 + MOD(s.seq, 10), IF(s.row_idx BETWEEN 14 AND 186, 1, 0), 0,
+        CASE
+            WHEN s.row_idx <= 13 THEN 'HR'
+            WHEN s.row_idx <= 186 THEN 'Manager'
+            ELSE 'Employee'
+        END
     FROM (
-        SELECT @sdl_batch_base + (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS seq
+        SELECT (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS row_idx,
+               @sdl_batch_base + (ones.n + tens.n * 10 + hundreds.n * 100) + 1 AS seq
         FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
         CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
         CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
@@ -1458,9 +1477,9 @@ user_loop: LOOP
         SET v_uuid      = UUID();
         SET v_conf_date = DATE_ADD(v_join_date, INTERVAL 6 MONTH);
         SET v_prob_end  = DATE_SUB(v_conf_date, INTERVAL 1 DAY);
-        SET v_dept_id   = (SELECT dept_id FROM user_dept WHERE CONVERT(dept_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = v_dept_name AND is_delete = 0 LIMIT 1);
-        SET v_desg_id   = (SELECT desg_id FROM user_desg WHERE CONVERT(desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = v_desg_name AND dept_fk_id = v_dept_id AND is_delete = 0 LIMIT 1);
-        SET v_car_id    = COALESCE((SELECT car_id FROM user_career WHERE CONVERT(car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = v_desg_name AND is_delete = 0 LIMIT 1), 1);
+        SET v_dept_id   = (SELECT dept_id FROM user_dept WHERE CONVERT(dept_name USING utf8mb4) = v_dept_name AND is_delete = 0 LIMIT 1);
+        SET v_desg_id   = (SELECT desg_id FROM user_desg WHERE CONVERT(desg_name USING utf8mb4) = v_desg_name AND dept_fk_id = v_dept_id AND is_delete = 0 LIMIT 1);
+        SET v_car_id    = COALESCE((SELECT car_id FROM user_career WHERE CONVERT(car_name USING utf8mb4) = v_desg_name AND is_delete = 0 LIMIT 1), 1);
 
         -- --------------------------------------------------------------------
         -- A. APPLICANT MODULE -> CANDIDATE -> INVITE -> ALL 3 ROUNDS CLEARED (3)
@@ -1565,13 +1584,41 @@ user_loop: LOOP
             ITERATE user_loop;
         END IF;
 
-        SET v_mgr_uacc_id = COALESCE(
-            (SELECT ua.uacc_id FROM user_accounts ua
-             JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
-             WHERE uae.uacc_ext_dept_id = v_dept_id AND ua.uacc_id != v_uacc_id
-             ORDER BY ua.uacc_id ASC LIMIT 1),
-            @admin_id
-        );
+        SET v_mgr_uacc_id = NULL;
+        IF CONVERT(v_desg_name USING utf8mb4) <> 'CEO / Managing Director' THEN
+            SET @v_parent_desg_id = COALESCE(
+                (SELECT desg_fk_id FROM user_desg WHERE desg_id = v_desg_id AND is_delete = 0 LIMIT 1),
+                0
+            );
+            IF @v_parent_desg_id > 0 THEN
+                SET v_mgr_uacc_id = (
+                    SELECT ua.uacc_id
+                    FROM user_accounts ua
+                    JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
+                    WHERE uae.uacc_ext_designation = @v_parent_desg_id
+                      AND ua.uacc_active = 1
+                      AND ua.uacc_suspend = 0
+                      AND ua.uacc_id <> v_uacc_id
+                    ORDER BY MOD(ua.uacc_id + v_uacc_id, 1000), ua.uacc_id ASC
+                    LIMIT 1
+                );
+            END IF;
+            IF v_mgr_uacc_id IS NULL THEN
+                SET v_mgr_uacc_id = COALESCE(
+                    (SELECT ua.uacc_id
+                     FROM user_accounts ua
+                     JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
+                     JOIN user_desg pd ON pd.desg_id = uae.uacc_ext_designation AND pd.is_delete = 0
+                     WHERE CONVERT(pd.desg_name USING utf8mb4) = 'CEO / Managing Director'
+                       AND ua.uacc_active = 1
+                       AND ua.uacc_suspend = 0
+                       AND ua.uacc_id <> v_uacc_id
+                     ORDER BY ua.uacc_id ASC
+                     LIMIT 1),
+                    IF(@admin_id <> v_uacc_id, @admin_id, NULL)
+                );
+            END IF;
+        END IF;
 
         INSERT INTO user_accounts_extrainfo (
             uacc_ext_id, uacc_id, uuid, uacc_ext_join_date, uacc_ext_join_status,
@@ -1595,7 +1642,7 @@ user_loop: LOOP
             uacc_ext_designation, uacc_ext_dept_id, uacc_ext_report_to_uacc_fk,
             uacc_dob, uacc_gender,
             offer_letter_date, document_needed, document_submitted_date, type_of_document,
-            allow_to_show_snoflakes, created_date
+            allow_to_show_snoflakes, uacc_ext_next_increment, uacc_ext_next_increment_date, created_date
         ) VALUES (
             v_ext_id, v_uacc_id, v_uuid, v_join_date, 1,
             v_exp, MOD(v_uacc_id, 12), v_conf_date,
@@ -1630,7 +1677,7 @@ user_loop: LOOP
             v_dob, v_gender,
             DATE_SUB(v_join_date, INTERVAL 15 DAY), 1, DATE_ADD(v_join_date, INTERVAL 2 DAY),
             'Social Security card, government photo ID, degree certificate, previous-employer documentation',
-            1, CONCAT(v_join_date, ' 10:00:00')
+            1, CONCAT(1 + MOD(v_uacc_id, 3), ' Year'), DATE_ADD(v_join_date, INTERVAL (12 + MOD(v_uacc_id, 24)) MONTH), CONCAT(v_join_date, ' 10:00:00')
         );
 
         -- --------------------------------------------------------------------
@@ -1667,63 +1714,214 @@ user_loop: LOOP
             END IF;
         END IF;
 
-        -- Password 1: Work Email (owned by employee)
-        SET v_pw_email_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        -- Snowflakes: designation-wise website accounts per employee (unique name per user)
+        SET v_pw_web1_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
         INSERT INTO passwords (
             id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
             favourite, created_by, updated_by, created_date, updated_date, is_delete
         ) VALUES (
-            v_pw_email_id, CONCAT(v_first, ' Work Email'), v_email,
-            CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 7919, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 13, 10))),
-            'https://outlook.office.com', 'Corporate Microsoft 365 email account',
+            v_pw_web1_id,
+            CONCAT(
+                CASE v_desg_name
+                    WHEN 'CEO / Managing Director' THEN 'Gmail'
+                    WHEN 'General Manager' THEN 'Microsoft Outlook'
+                    WHEN 'Operations Manager' THEN 'Yahoo Mail'
+                    WHEN 'HR Manager' THEN 'Apple iCloud'
+                    WHEN 'HR Executive' THEN 'AOL Mail'
+                    WHEN 'Head Coach' THEN 'ESPN'
+                    WHEN 'Coach' THEN 'BBC Sport'
+                    WHEN 'Team Manager' THEN 'CBS Sports'
+                    WHEN 'Event Manager' THEN 'NBC Sports'
+                    WHEN 'Referee' THEN 'Bleacher Report'
+                    WHEN 'Sports Doctor' THEN 'CNN'
+                    WHEN 'Physiotherapist' THEN 'The New York Times'
+                    WHEN 'Strength & Conditioning Coach' THEN 'Amazon'
+                    WHEN 'Finance Manager' THEN 'Best Buy'
+                    WHEN 'Payroll Executive' THEN 'GitHub'
+                    ELSE 'Gmail'
+                END, ' SDL-', CAST(CAST(SUBSTRING_INDEX(SUBSTRING(v_emp_code, 5), '.', 1) AS UNSIGNED) AS CHAR)
+            ),
+            CONCAT(LOWER(v_first), '.', LOWER(v_last), '_1'),
+            CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 7919, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id, 8), '!', '@', '#', '', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 13, 10))),
+            CASE v_desg_name
+                WHEN 'CEO / Managing Director' THEN 'https://gmail.com'
+                WHEN 'General Manager' THEN 'https://outlook.live.com'
+                WHEN 'Operations Manager' THEN 'https://mail.yahoo.com'
+                WHEN 'HR Manager' THEN 'https://icloud.com'
+                WHEN 'HR Executive' THEN 'https://mail.aol.com'
+                WHEN 'Head Coach' THEN 'https://espn.com'
+                WHEN 'Coach' THEN 'https://bbc.com/sport'
+                WHEN 'Team Manager' THEN 'https://cbssports.com'
+                WHEN 'Event Manager' THEN 'https://nbcsports.com'
+                WHEN 'Referee' THEN 'https://bleacherreport.com'
+                WHEN 'Sports Doctor' THEN 'https://cnn.com'
+                WHEN 'Physiotherapist' THEN 'https://nytimes.com'
+                WHEN 'Strength & Conditioning Coach' THEN 'https://amazon.com'
+                WHEN 'Finance Manager' THEN 'https://bestbuy.com'
+                WHEN 'Payroll Executive' THEN 'https://github.com'
+                ELSE 'https://gmail.com'
+            END,
+            'Designation-wise website account for SDL sports organization',
             v_uacc_id, v_pw_grp_id, NULL,
             IF(MOD(v_uacc_id, 3) = 0, 1, 0), v_uacc_id, v_uacc_id,
             CONCAT(v_join_date, ' 09:00:00'), CONCAT(v_join_date, ' 09:05:00'), 0
         );
 
-        -- Password 2: Payroll Portal
-        SET v_pw_payroll_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        SET v_pw_web2_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
         INSERT INTO passwords (
             id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
             favourite, created_by, updated_by, created_date, updated_date, is_delete
         ) VALUES (
-            v_pw_payroll_id, 'Payroll Portal', LOWER(CONCAT(v_first, '.', v_last)),
-            CONCAT(UPPER(LEFT(v_last, 1)), LOWER(SUBSTRING(v_first, 1, 4)), LPAD(MOD(v_uacc_id * 3571, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 1, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 17, 10))),
-            'https://payroll.sdlhrms.us', 'ADP payroll and compensation portal',
-            v_uacc_id, NULL, NULL,
+            v_pw_web2_id,
+            CONCAT(
+                CASE v_desg_name
+                    WHEN 'CEO / Managing Director' THEN 'LinkedIn'
+                    WHEN 'General Manager' THEN 'LinkedIn'
+                    WHEN 'Operations Manager' THEN 'ESPN'
+                    WHEN 'HR Manager' THEN 'Zoho Mail'
+                    WHEN 'HR Executive' THEN 'Fastmail'
+                    WHEN 'Head Coach' THEN 'Sky Sports'
+                    WHEN 'Coach' THEN 'The Athletic'
+                    WHEN 'Team Manager' THEN 'FOX Sports'
+                    WHEN 'Event Manager' THEN 'Sports Illustrated'
+                    WHEN 'Referee' THEN 'Yahoo Sports'
+                    WHEN 'Sports Doctor' THEN 'BBC News'
+                    WHEN 'Physiotherapist' THEN 'The Washington Post'
+                    WHEN 'Strength & Conditioning Coach' THEN 'eBay'
+                    WHEN 'Finance Manager' THEN 'Etsy'
+                    WHEN 'Payroll Executive' THEN 'Dropbox'
+                    ELSE 'LinkedIn'
+                END, ' SDL-', CAST(CAST(SUBSTRING_INDEX(SUBSTRING(v_emp_code, 5), '.', 1) AS UNSIGNED) AS CHAR)
+            ),
+            CONCAT(LOWER(v_first), '.', LOWER(v_last), '_2'),
+            CONCAT(UPPER(LEFT(v_last, 1)), LOWER(SUBSTRING(v_first, 1, 4)), LPAD(MOD(v_uacc_id * 3571, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 1, 8), '!', '@', '#', '', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 17, 10))),
+            CASE v_desg_name
+                WHEN 'CEO / Managing Director' THEN 'https://linkedin.com'
+                WHEN 'General Manager' THEN 'https://linkedin.com'
+                WHEN 'Operations Manager' THEN 'https://espn.com'
+                WHEN 'HR Manager' THEN 'https://mail.zoho.com'
+                WHEN 'HR Executive' THEN 'https://fastmail.com'
+                WHEN 'Head Coach' THEN 'https://skysports.com'
+                WHEN 'Coach' THEN 'https://theathletic.com'
+                WHEN 'Team Manager' THEN 'https://foxsports.com'
+                WHEN 'Event Manager' THEN 'https://si.com'
+                WHEN 'Referee' THEN 'https://sports.yahoo.com'
+                WHEN 'Sports Doctor' THEN 'https://bbc.com/news'
+                WHEN 'Physiotherapist' THEN 'https://washingtonpost.com'
+                WHEN 'Strength & Conditioning Coach' THEN 'https://ebay.com'
+                WHEN 'Finance Manager' THEN 'https://etsy.com'
+                WHEN 'Payroll Executive' THEN 'https://dropbox.com'
+                ELSE 'https://linkedin.com'
+            END,
+            'Designation-wise website account for SDL sports organization',
+            v_uacc_id, v_pw_grp_id, NULL,
             IF(MOD(v_uacc_id, 4) = 0, 1, 0), v_uacc_id, v_uacc_id,
             CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:10:00'), 0
         );
 
-        -- Password 3: AWS Console
-        SET v_pw_aws_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        SET v_pw_web3_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
         INSERT INTO passwords (
             id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
             favourite, created_by, updated_by, created_date, updated_date, is_delete
         ) VALUES (
-            v_pw_aws_id, 'AWS Console', CONCAT('aws_', LOWER(v_first)),
-            CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 9973, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 2, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 23, 10))),
-            'https://console.aws.amazon.com', 'Amazon Web Services management console',
+            v_pw_web3_id,
+            CONCAT(
+                CASE v_desg_name
+                    WHEN 'CEO / Managing Director' THEN 'Amazon'
+                    WHEN 'General Manager' THEN 'Amazon'
+                    WHEN 'Operations Manager' THEN 'LinkedIn'
+                    WHEN 'HR Manager' THEN 'LinkedIn'
+                    WHEN 'HR Executive' THEN 'LinkedIn'
+                    WHEN 'Head Coach' THEN 'Hudl'
+                    WHEN 'Coach' THEN 'SportsEngine'
+                    WHEN 'Team Manager' THEN 'Stack Sports'
+                    WHEN 'Event Manager' THEN 'GotSport'
+                    WHEN 'Referee' THEN 'TeamLinkt'
+                    WHEN 'Sports Doctor' THEN 'Reuters'
+                    WHEN 'Physiotherapist' THEN 'USA Today'
+                    WHEN 'Strength & Conditioning Coach' THEN 'Walmart'
+                    WHEN 'Finance Manager' THEN 'Costco'
+                    WHEN 'Payroll Executive' THEN 'Google Drive'
+                    ELSE 'Amazon'
+                END, ' SDL-', CAST(CAST(SUBSTRING_INDEX(SUBSTRING(v_emp_code, 5), '.', 1) AS UNSIGNED) AS CHAR)
+            ),
+            CONCAT(LOWER(v_first), '.', LOWER(v_last), '_3'),
+            CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 9973, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 2, 8), '!', '@', '#', '', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 23, 10))),
+            CASE v_desg_name
+                WHEN 'CEO / Managing Director' THEN 'https://amazon.com'
+                WHEN 'General Manager' THEN 'https://amazon.com'
+                WHEN 'Operations Manager' THEN 'https://linkedin.com'
+                WHEN 'HR Manager' THEN 'https://linkedin.com'
+                WHEN 'HR Executive' THEN 'https://linkedin.com'
+                WHEN 'Head Coach' THEN 'https://hudl.com'
+                WHEN 'Coach' THEN 'https://sportsengine.com'
+                WHEN 'Team Manager' THEN 'https://stacksports.com'
+                WHEN 'Event Manager' THEN 'https://gotsport.com'
+                WHEN 'Referee' THEN 'https://teamlinkt.com'
+                WHEN 'Sports Doctor' THEN 'https://reuters.com'
+                WHEN 'Physiotherapist' THEN 'https://usatoday.com'
+                WHEN 'Strength & Conditioning Coach' THEN 'https://walmart.com'
+                WHEN 'Finance Manager' THEN 'https://costco.com'
+                WHEN 'Payroll Executive' THEN 'https://drive.google.com'
+                ELSE 'https://amazon.com'
+            END,
+            'Designation-wise website account for SDL sports organization',
             v_uacc_id, v_pw_grp_id, NULL,
             IF(MOD(v_uacc_id, 5) = 0, 1, 0), v_uacc_id, v_uacc_id,
             CONCAT(v_join_date, ' 11:00:00'), CONCAT(v_join_date, ' 11:15:00'), 0
         );
 
-        -- Password 4: HRIS System (managers only)
-        IF v_is_mgr = 1 THEN
-            SET v_pw_hris_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
-            INSERT INTO passwords (
-                id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
-                favourite, created_by, updated_by, created_date, updated_date, is_delete
-            ) VALUES (
-                v_pw_hris_id, 'HRIS System', CONCAT('hris_', LOWER(v_first)),
-                CONCAT(UPPER(LEFT(v_last, 1)), LOWER(SUBSTRING(v_first, 1, 4)), LPAD(MOD(v_uacc_id * 3331, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 3, 8), '!', '@', '#', '$', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 29, 10))),
-                'https://hris.sdlhrms.us', 'Human resources information system',
-                v_uacc_id, v_pw_grp_id, NULL,
-                0, v_uacc_id, v_uacc_id,
-                CONCAT(v_join_date, ' 12:00:00'), CONCAT(v_join_date, ' 12:10:00'), 0
-            );
-        END IF;
+        SET v_pw_web4_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        INSERT INTO passwords (
+            id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
+            favourite, created_by, updated_by, created_date, updated_date, is_delete
+        ) VALUES (
+            v_pw_web4_id,
+            CONCAT(
+                CASE v_desg_name
+                    WHEN 'CEO / Managing Director' THEN 'Dropbox'
+                    WHEN 'General Manager' THEN 'Google Drive'
+                    WHEN 'Operations Manager' THEN 'Microsoft OneDrive'
+                    WHEN 'HR Manager' THEN 'Canva'
+                    WHEN 'HR Executive' THEN 'Adobe'
+                    WHEN 'Head Coach' THEN 'TeamSnap'
+                    WHEN 'Coach' THEN 'LeagueApps'
+                    WHEN 'Team Manager' THEN 'PlayMetrics'
+                    WHEN 'Event Manager' THEN 'Pitchero'
+                    WHEN 'Referee' THEN 'Spond'
+                    WHEN 'Sports Doctor' THEN 'The Guardian'
+                    WHEN 'Physiotherapist' THEN 'The Independent'
+                    WHEN 'Strength & Conditioning Coach' THEN 'Target'
+                    WHEN 'Finance Manager' THEN 'LinkedIn'
+                    WHEN 'Payroll Executive' THEN 'Microsoft OneDrive'
+                    ELSE 'Dropbox'
+                END, ' SDL-', CAST(CAST(SUBSTRING_INDEX(SUBSTRING(v_emp_code, 5), '.', 1) AS UNSIGNED) AS CHAR)
+            ),
+            CONCAT(LOWER(v_first), '.', LOWER(v_last), '_4'),
+            CONCAT(UPPER(LEFT(v_last, 1)), LOWER(SUBSTRING(v_first, 1, 4)), LPAD(MOD(v_uacc_id * 3331, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id + 3, 8), '!', '@', '#', '', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 29, 10))),
+            CASE v_desg_name
+                WHEN 'CEO / Managing Director' THEN 'https://dropbox.com'
+                WHEN 'General Manager' THEN 'https://drive.google.com'
+                WHEN 'Operations Manager' THEN 'https://onedrive.live.com'
+                WHEN 'HR Manager' THEN 'https://canva.com'
+                WHEN 'HR Executive' THEN 'https://adobe.com'
+                WHEN 'Head Coach' THEN 'https://teamsnap.com'
+                WHEN 'Coach' THEN 'https://leagueapps.com'
+                WHEN 'Team Manager' THEN 'https://playmetrics.com'
+                WHEN 'Event Manager' THEN 'https://pitchero.com'
+                WHEN 'Referee' THEN 'https://spond.app'
+                WHEN 'Sports Doctor' THEN 'https://theguardian.com'
+                WHEN 'Physiotherapist' THEN 'https://independent.co.uk'
+                WHEN 'Strength & Conditioning Coach' THEN 'https://target.com'
+                WHEN 'Finance Manager' THEN 'https://linkedin.com'
+                WHEN 'Payroll Executive' THEN 'https://onedrive.live.com'
+                ELSE 'https://dropbox.com'
+            END,
+            'Designation-wise website account for SDL sports organization',
+            v_uacc_id, v_pw_grp_id, NULL,
+            0, v_uacc_id, v_uacc_id,
+            CONCAT(v_join_date, ' 12:00:00'), CONCAT(v_join_date, ' 12:10:00'), 0
+        );
 
         -- Favourites records (favourite section coverage)
         IF MOD(v_uacc_id, 3) = 0 THEN
@@ -1731,7 +1929,7 @@ user_loop: LOOP
                 fav_password_creation_id, fav_password_group_id, fav_uacc_id, fav_status,
                 created_by, updated_by, created_date, updated_date, is_delete
             ) VALUES (
-                v_pw_email_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+                v_pw_web1_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
                 CONCAT(v_join_date, ' 09:00:00'), CONCAT(v_join_date, ' 09:05:00'), 0
             );
         END IF;
@@ -1740,42 +1938,42 @@ user_loop: LOOP
                 fav_password_creation_id, fav_password_group_id, fav_uacc_id, fav_status,
                 created_by, updated_by, created_date, updated_date, is_delete
             ) VALUES (
-                v_pw_aws_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+                v_pw_web3_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
                 CONCAT(v_join_date, ' 11:00:00'), CONCAT(v_join_date, ' 11:15:00'), 0
             );
         END IF;
 
-        -- Share Work Email with manager (items i shared / shared with me coverage)
+        -- Share first designation-wise website account with manager (items i shared / shared with me coverage)
         IF v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
             SET v_pw_share_id = (SELECT COALESCE(MAX(share_id), 900000) + 1 FROM password_shares);
             INSERT INTO password_shares (
                 share_id, password_creation_id, password_group_id, to_uacc_id, from_uacc_id,
                 password_permission, created_by, updated_by, created_date, updated_date, is_delete
             ) VALUES (
-                v_pw_share_id, v_pw_email_id, NULL, v_mgr_uacc_id, v_uacc_id, 2,
+                v_pw_share_id, v_pw_web1_id, NULL, v_mgr_uacc_id, v_uacc_id, 2,
                 v_uacc_id, v_uacc_id, CONCAT(v_join_date, ' 09:10:00'), CONCAT(v_join_date, ' 09:10:00'), 0
             );
         END IF;
 
-        -- Role / group: assign based on emp_role from tmp_hrms_users
-        IF v_emp_role = 'HR' THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'hr manager' AND is_delete = 0 LIMIT 1), @hr_group_id);
-            SET v_role_uuid = @hr_role_uuid;
-        ELSEIF v_emp_role = 'Manager' THEN
-            SET v_grp_id    = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'department head' AND is_delete = 0 LIMIT 1), @mgr_group_id);
-            SET v_role_uuid = @mgr_role_uuid;
+        -- Role / group: assign strictly based on designation in user_group_users (non-admin only)
+        IF v_desg_name IN ('HR Manager', 'HR Executive') THEN
+            SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'hr' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @hr_group_id);
+        ELSEIF v_desg_name IN ('General Manager', 'Operations Manager') THEN
+            SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'manager' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @mgr_group_id);
         ELSE
-            SET v_grp_id    = @emp_group_id;
-            SET v_role_uuid = @emp_role_uuid;
+            SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'employee' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @emp_group_id);
         END IF;
 
-        SET v_ugrpu_id = (SELECT COALESCE(MAX(ugrpu_id), 900000) + 1 FROM user_group_users);
-        INSERT INTO user_group_users (ugrpu_id, ugrpu_uacc_fk, ugrpu_ugrp_fk, description, is_delete, created_by, updated_by, created_date)
-        VALUES (v_ugrpu_id, v_uacc_id, v_grp_id, 'Assigned during HRMS data load', 0, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'));
-
-        SET v_role_uid = (SELECT COALESCE(MAX(id), 900000) + 1 FROM new_role_users);
-        INSERT INTO new_role_users (id, uuid, role_uuid, user_uuid, created_by, created_at, updated_at)
-        VALUES (v_role_uid, UUID(), v_role_uuid, v_uuid, @admin_uuid, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'));
+        IF NOT EXISTS (
+            SELECT 1 FROM user_group_users ugu
+            WHERE ugu.ugrpu_uacc_fk = v_uacc_id
+              AND ugu.ugrpu_ugrp_fk = v_grp_id
+              AND ugu.is_delete = 0
+        ) THEN
+            SET v_ugrpu_id = (SELECT COALESCE(MAX(ugrpu_id), 900000) + 1 FROM user_group_users);
+            INSERT INTO user_group_users (ugrpu_id, ugrpu_uacc_fk, ugrpu_ugrp_fk, description, is_delete, created_by, updated_by, created_date)
+            VALUES (v_ugrpu_id, v_uacc_id, v_grp_id, 'Assigned during HRMS data load', 0, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'));
+        END IF;
 
         -- Skills
         INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
@@ -1809,7 +2007,7 @@ user_loop: LOOP
         END IF;
 
         -- --------------------------------------------------------------------
-        -- C. LEAVE ENTITLEMENT, APPLICATIONS & AUDIT (Year-wise 2018-2025)
+        -- C. LEAVE ENTITLEMENT, APPLICATIONS & AUDIT (Year-wise 2018-2026)
         -- --------------------------------------------------------------------
         -- Determine employee leave status based on experience
         SET @v_emp_is_probation = IF(v_exp < 1, 1, 0);
@@ -1822,7 +2020,7 @@ user_loop: LOOP
         END IF;
 
         -- Year-wise leave entitlement records (one per financial year)
-        WHILE v_fy <= 2024 DO
+        WHILE v_fy <= 2026 DO
             IF @v_emp_is_intern = 1 THEN
                 SET @v_total_paid = '0';
                 SET @v_total_sick = '2';
@@ -1866,7 +2064,7 @@ user_loop: LOOP
                 SET @v_leave_start = DATE_ADD(CONCAT(v_fy, '-04-01'), INTERVAL @v_month_offset MONTH);
                 SET @v_leave_start = DATE_ADD(@v_leave_start, INTERVAL MOD(v_uacc_id * 5 + @v_leave_counter, 28) DAY);
 
-                IF @v_leave_start >= v_join_date AND @v_leave_start < IFNULL(v_lwd, '2025-12-31') AND @v_leave_start < CONCAT(v_fy + 1, '-04-01') THEN
+                IF @v_leave_start >= v_join_date AND @v_leave_start < IFNULL(v_lwd, '2026-12-04') AND @v_leave_start < CONCAT(v_fy + 1, '-04-01') THEN
                     SET @v_l_days = 0.5 + MOD(v_uacc_id * 7 + v_fy + @v_leave_counter, 4);
                     SET @v_l_type = IF(MOD(v_uacc_id + v_fy + @v_leave_counter, 3) = 0, 1, 2);
                     IF @v_emp_is_probation = 1 AND MOD(v_uacc_id + v_fy, 2) = 0 THEN
@@ -1952,7 +2150,7 @@ user_loop: LOOP
                     'Referee Coordinator', 'Sports Analyst', 'Fitness & Conditioning Coach',
                     'Sports Administration Executive'),
                 CONCAT(DATE_FORMAT(@v_we_start_date, '%Y-%m-%d'), ' to ', DATE_FORMAT(@v_we_end_date, '%Y-%m-%d')),
-                CONCAT('$', 40000 + MOD(v_uacc_id * 17 + @v_we_counter, 80000)),
+                40000 + MOD(v_uacc_id * 17 + @v_we_counter, 80000),
                 ELT(1 + MOD(v_uacc_id + @v_we_counter, 6),
                     'Career advancement', 'Relocation', 'Better opportunity',
                     'Contract ended', 'Higher education', 'Family reasons'),
@@ -1974,12 +2172,12 @@ user_loop: LOOP
         WHILE @v_eq_counter < @v_eq_count DO
             SET @v_eq_level = MOD(v_uacc_id + @v_eq_counter, 4);
             SET @v_eq_passing_year = YEAR(v_join_date) - (2 + MOD(v_uacc_id * 3 + @v_eq_counter, 8));
-            SET @v_eq_qualification = CASE @v_eq_level
-                WHEN 0 THEN ELT(1 + MOD(v_uacc_id, 6), 'High School Diploma', 'GED Certificate')
-                WHEN 1 THEN ELT(1 + MOD(v_uacc_id, 8), 'Associate Degree', 'Bachelor of Science', 'Bachelor of Arts', 'Bachelor of Business Administration')
-                WHEN 2 THEN ELT(1 + MOD(v_uacc_id, 6), 'Master of Business Administration', 'Master of Science', 'Master of Arts', 'Master of Education')
-                ELSE ELT(1 + MOD(v_uacc_id, 3), 'Doctor of Philosophy', 'Doctor of Education', 'Juris Doctor')
-            END;
+            SET @v_eq_qualification = COALESCE(CASE @v_eq_level
+                WHEN 0 THEN ELT(1 + MOD(v_uacc_id + @v_eq_counter, 2), 'High School Diploma', 'General Educational Development (GED)')
+                WHEN 1 THEN ELT(1 + MOD(v_uacc_id + @v_eq_counter, 4), 'Associate of Science in Sports Management', 'Associate of Arts in Business Administration', 'Associate of Science in Exercise Science', 'Associate of Arts in Communications')
+                WHEN 2 THEN ELT(1 + MOD(v_uacc_id + @v_eq_counter, 6), 'Bachelor of Science in Computer Science', 'Bachelor of Business Administration', 'Bachelor of Arts in Communications', 'Bachelor of Science in Exercise Science', 'Bachelor of Science in Sports Management', 'Bachelor of Arts in Human Resources')
+                ELSE ELT(1 + MOD(v_uacc_id + @v_eq_counter, 6), 'Master of Business Administration', 'Master of Science in Sports Science', 'Master of Arts in Human Resources', 'Master of Education in Physical Education', 'Doctor of Philosophy in Sports Science', 'Doctor of Education')
+            END, 'High School Diploma');
             SET @v_eq_university = ELT(1 + MOD(v_uacc_id + @v_eq_counter, 15),
                 'University of Texas at Austin', 'University of California Los Angeles', 'University of Michigan',
                 'University of North Carolina', 'Stanford University', 'Duke University',
@@ -1990,7 +2188,7 @@ user_loop: LOOP
                 'Sports Management', 'Physical Education', 'Exercise Science',
                 'Business Administration', 'Marketing', 'Communications',
                 'Sports Medicine', 'Kinesiology', 'Finance', 'Hospitality Management');
-            SET @v_eq_percentage = CONCAT(ROUND(60 + MOD(v_uacc_id * 7 + @v_eq_counter, 40), 2), '%');
+            SET @v_eq_percentage = ROUND(60 + MOD(v_uacc_id * 7 + @v_eq_counter, 40), 2);
 
             SET @v_eq_id = (SELECT COALESCE(MAX(edu_id), 900000) + 1 FROM education_qualification_mstr);
             INSERT INTO education_qualification_mstr (
@@ -1998,7 +2196,7 @@ user_loop: LOOP
                 cand_id
             ) VALUES (
                 @v_eq_id, v_uacc_id,
-                CONCAT(@v_eq_qualification, ' - ', @v_eq_specialization),
+                COALESCE(NULLIF(TRIM(@v_eq_qualification), ''), 'High School Diploma'),
                 @v_eq_university,
                 @v_eq_passing_year,
                 @v_eq_percentage,
@@ -2156,6 +2354,38 @@ user_loop: LOOP
     END LOOP;
     CLOSE cur_users;
 
+    -- ------------------------------------------------------------------------
+    -- ASSET MASTER DATA (seeded before assets_manage_masters references them)
+    -- ------------------------------------------------------------------------
+    SET @am_main_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_main_masters);
+    INSERT INTO assets_main_masters (id, name, code, description, created_by, updated_by, created_date, updated_date, is_delete)
+    SELECT
+        (@am_main_seq := @am_main_seq + 1),
+        t.asset_name, t.asset_code, t.asset_desc, @admin_id, @admin_id,
+        '2021-12-01 10:00:00', '2021-12-01 10:00:00', 0
+    FROM (
+        SELECT 'Laptop' AS asset_name, 'AST-LAP-001' AS asset_code, 'Standard workstation laptop' AS asset_desc UNION ALL
+        SELECT 'Desktop', 'AST-DESK-002', 'Office desktop workstation' UNION ALL
+        SELECT 'Mobile Phone', 'AST-MOB-003', 'Corporate mobile handset' UNION ALL
+        SELECT 'Tablet', 'AST-TAB-004', 'Productivity tablet device' UNION ALL
+        SELECT 'Printer', 'AST-PRN-005', 'Network printer device'
+    ) t
+    WHERE NOT EXISTS (SELECT 1 FROM assets_main_masters am WHERE am.name = t.asset_name AND am.is_delete = 0);
+
+    SET @ven_seq = (SELECT COALESCE(MAX(id), 900000) FROM vendor_managements);
+    INSERT INTO vendor_managements (id, company_name, type, email, bank_name, branch_name, beneficiary_name, beneficiary_no, ifsc_code, contact_number, service, doc_file, address, description, created_by, updated_by, created_date, updated_date, is_delete, vendor_code)
+    SELECT
+        (@ven_seq := @ven_seq + 1),
+        t.company_name, t.vtype, t.email, t.bank_name, t.branch_name, t.beneficiary_name, t.beneficiary_no, t.ifsc_code, t.contact_number, t.service, NULL, t.address, t.description, @admin_id, @admin_id,
+        '2021-12-01 10:00:00', '2021-12-01 10:00:00', 0,
+        CONCAT('VAN', @ven_seq)
+    FROM (
+        SELECT 'TechPro Solutions' AS company_name, 'Hardware Vendor' AS vtype, 'sales@techpro.com' AS email, 'Chase Bank' AS bank_name, 'Main Branch' AS branch_name, 'TechPro Solutions' AS beneficiary_name, '1234567890' AS beneficiary_no, 'CHASUS33' AS ifsc_code, '+1-202-555-0100' AS contact_number, 'IT hardware and accessories' AS service, '100 Tech Park Drive, Silicon Valley, CA' AS address, 'Primary hardware vendor for workstations and peripherals' AS description UNION ALL
+        SELECT 'OfficeGear Inc', 'Furniture & Equipment', 'orders@officegear.com', 'Bank of America', 'Downtown Branch', 'OfficeGear Inc', '0987654321', 'BOFAUS3N', '+1-202-555-0200', 'Office furniture and equipment', '500 Business Center, New York, NY', 'Office supplies and furniture vendor' UNION ALL
+        SELECT 'MobileConnect', 'Telecom', 'support@mobileconnect.com', 'Wells Fargo', 'Central Branch', 'MobileConnect', '1122334455', 'WFBIUS6S', '+1-202-555-0300', 'Mobile phones and telecom services', '300 Telecom Plaza, Austin, TX', 'Mobile device and service provider'
+    ) t
+    WHERE NOT EXISTS (SELECT 1 FROM vendor_managements vm WHERE vm.company_name = t.company_name AND vm.is_delete = 0);
+
     -- Operational modules: working days, attendance, projects,
     -- tasks, timesheets, KRA, assets, and extra applicant pipeline.
 
@@ -2179,7 +2409,7 @@ user_loop: LOOP
     SELECT
         (@uvwd_seq := @uvwd_seq + 1), ua.uacc_id, ua.uuid, MONTH(m.dt), YEAR(m.dt), 22, m.dt, m.dt
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
     JOIN (
         SELECT DATE_ADD('2021-12-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
@@ -2206,7 +2436,7 @@ user_loop: LOOP
         1,
         CONCAT(d.dt, ' 10:00:00')
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
     JOIN (
         SELECT ADDDATE('2021-01-01', t4.i*1000 + t3.i*100 + t2.i*10 + t1.i) AS dt
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
@@ -2251,7 +2481,7 @@ user_loop: LOOP
         CONCAT(p.start_date, ' 10:00:00'), NOW(), 0, p.proj_code, LOWER(REPLACE(p.proj_name, ' ', '-')),
         p.client_name, @admin_id, p.budget, p.est_hours, 1, 2, 1, 35, 0, @admin_id, 1
     FROM tmp_hrms_projects p
-    WHERE NOT EXISTS (SELECT 1 FROM project_master pm WHERE CONVERT(pm.project_auto_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = p.proj_code);
+    WHERE NOT EXISTS (SELECT 1 FROM project_master pm WHERE CONVERT(pm.project_auto_id USING utf8mb4) = p.proj_code);
 
     SET @spr_seq = (SELECT COALESCE(MAX(id), 900000) FROM project_sprints);
     INSERT INTO project_sprints (id, project_id, sprint_name, duration, start_date, end_date, payment_release, status, created_by, updated_by, created_date, updated_date, is_delete)
@@ -2265,7 +2495,7 @@ user_loop: LOOP
     SELECT (@pr_seq := @pr_seq + 1), UUID(), pm.uuid, 'Team Member', CONCAT('Default role for ', pm.project_name), 1, 1, @admin_uuid, NOW(), NOW()
     FROM project_master pm
     JOIN tmp_hrms_projects p ON p.proj_code = pm.project_auto_id
-    WHERE NOT EXISTS (SELECT 1 FROM new_project_roles npr WHERE CONVERT(npr.project_uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(pm.uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci);
+    WHERE NOT EXISTS (SELECT 1 FROM new_project_roles npr WHERE CONVERT(npr.project_uuid USING utf8mb4) = CONVERT(pm.uuid USING utf8mb4));
 
     SET @pmem_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_project_members);
     INSERT INTO new_project_members (id, project_uuid, user_uuid, is_shadow, user_role, billable_rate, is_billable, is_generic, rate_applicable_date, status, created_by, updated_by, created_date, updated_date, is_delete)
@@ -2273,16 +2503,16 @@ user_loop: LOOP
         (@pmem_seq := @pmem_seq + 1), pm.uuid, ua.uuid, 0, 0, 32.00, 1, 0,
         GREATEST(t.join_date, pm.project_start_date), 1, @admin_uuid, @admin_uuid, NOW(), NOW(), 0
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
-    JOIN project_master pm ON CONVERT(pm.project_auto_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('PRJ-00', (MOD(ua.uacc_id, 6) + 1));
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
+    JOIN project_master pm ON CONVERT(pm.project_auto_id USING utf8mb4) = CONCAT('PRJ-00', (MOD(ua.uacc_id, 6) + 1));
 
     SET @pru_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_project_role_users);
     INSERT INTO new_project_role_users (id, uuid, role_uuid, project_uuid, user_uuid, created_by, created_at, updated_at)
     SELECT (@pru_seq := @pru_seq + 1), UUID(), npr.uuid, npm.project_uuid, npm.user_uuid, @admin_uuid, NOW(), NOW()
     FROM new_project_members npm
-    JOIN new_project_roles npr ON CONVERT(npr.project_uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(npm.project_uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci
-    JOIN user_accounts ua ON CONVERT(ua.uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(npm.user_uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
+    JOIN new_project_roles npr ON CONVERT(npr.project_uuid USING utf8mb4) = CONVERT(npm.project_uuid USING utf8mb4)
+    JOIN user_accounts ua ON CONVERT(ua.uuid USING utf8mb4) = CONVERT(npm.user_uuid USING utf8mb4)
+    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4);
 
     SET @tsk_seq = (SELECT COALESCE(MAX(id), 900000) FROM task_masters);
     INSERT INTO task_masters (id, pro_id, project_uuid, sprint_id, uuid, name, task_description, billable_hours, estimated_hours, start_date, due_date, task_type, is_default, task_status, status, created_by, updated_by, created_date, updated_date, is_delete, is_billable)
@@ -2293,11 +2523,11 @@ user_loop: LOOP
         '160:00:00', '160:00:00', GREATEST(t.join_date, pm.project_start_date), pm.project_expected_end_date,
         1, 0, 1, 1, @admin_id, @admin_id, NOW(), NOW(), 0, 1
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
-    JOIN new_project_members npm ON CONVERT(npm.user_uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci
-    JOIN project_master pm ON CONVERT(pm.uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(npm.project_uuid USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
+    JOIN new_project_members npm ON CONVERT(npm.user_uuid USING utf8mb4) = CONVERT(ua.uuid USING utf8mb4)
+    JOIN project_master pm ON CONVERT(pm.uuid USING utf8mb4) = CONVERT(npm.project_uuid USING utf8mb4)
     JOIN project_sprints ps ON ps.project_id = pm.project_id
-    WHERE NOT EXISTS (SELECT 1 FROM task_masters tm WHERE CONVERT(tm.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci));
+    WHERE NOT EXISTS (SELECT 1 FROM task_masters tm WHERE CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4)));
 
     SET @tau_seq = (SELECT COALESCE(MAX(id), 900000) FROM task_assign_users);
     INSERT INTO task_assign_users (id, task_id, task_uuid, from_uacc_id, to_uacc_id, from_uuid, to_uuid, billable_hours, estimated_hours, actual_hours, task_status, status, created_by, updated_by, created_date, updated_date, is_delete)
@@ -2305,8 +2535,8 @@ user_loop: LOOP
         (@tau_seq := @tau_seq + 1), tm.id, tm.uuid, @admin_id, ua.uacc_id, @admin_uuid, ua.uuid,
         '160:00:00', '160:00:00', '40:00:00', 1, 1, @admin_id, @admin_id, NOW(), NOW(), 0
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
-    JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci);
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
+    JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4));
 
     -- Randomized Timesheets (7.5h to 8.5h daily, aligned with attendance)
     SET @ts_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_task_timesheets);
@@ -2326,8 +2556,8 @@ user_loop: LOOP
         1, ua.uuid, ua.uuid, CONCAT(io.date, ' 18:30:00'), CONCAT(io.date, ' 18:30:00'), 0
     FROM in_out_time io
     JOIN user_accounts ua ON ua.uacc_id = io.uacc_id
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci
-    JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci)
+    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4)
+    JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4))
     WHERE io.date <= @sdl_data_end;
 
     SET @ta_seq = (SELECT COALESCE(MAX(id), 900000) FROM timesheet_acknowledgements);
@@ -2336,10 +2566,10 @@ user_loop: LOOP
         (@ta_seq := @ta_seq + 1), ua.uuid, LAST_DAY(DATE_SUB(@sdl_data_end, INTERVAL 1 MONTH)),
         ua.uuid, ua.uuid, NOW(), NOW(), 0
     FROM user_accounts ua
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
+    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4);
 
     -- ------------------------------------------------------------------------
-    -- H. KRAs & USER KRA RATINGS (Yearly from joining year through 2025)
+    -- H. KRAs & USER KRA RATINGS (Yearly from joining year through 2026)
     -- ------------------------------------------------------------------------
     DROP TEMPORARY TABLE IF EXISTS tmp_kra_user_years;
     CREATE TEMPORARY TABLE tmp_kra_user_years (
@@ -2369,10 +2599,11 @@ user_loop: LOOP
     FROM user_accounts ua
     JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
     JOIN kra_master km ON km.desg_id = uae.uacc_ext_designation AND km.is_delete = 0
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4)
     JOIN (
         SELECT 2018 AS kra_year UNION ALL SELECT 2019 UNION ALL SELECT 2020 UNION ALL SELECT 2021
         UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
+        UNION ALL SELECT 2026
     ) y ON y.kra_year >= YEAR(t.join_date)
     WHERE NOT EXISTS (
         SELECT 1 FROM user_kra uk
@@ -2443,8 +2674,8 @@ user_loop: LOOP
         t.join_date, IF(t.is_resigned = 1, DATE_ADD(t.join_date, INTERVAL 26 MONTH), NULL),
         IF(t.is_resigned = 1, 0, 1), @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), NOW(), 0, t.is_resigned
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = t.emp_code
-    JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONCAT('LP/SDL/', t.emp_code);
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
+    JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) = CONCAT('LP/SDL/', t.emp_code);
 
     -- ------------------------------------------------------------------------
     -- J. EXTRA APPLICANTS (ALL ROUND CLEAR TAB + WEB APPLICANT PIPELINE)
@@ -2464,7 +2695,7 @@ user_loop: LOOP
         CONCAT('Applying for ', a.desg_name), CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'),
         30, a.comments, a.canda_status, a.all_rounds_clear, 1, DATE_SUB(@sdl_data_end, INTERVAL 15 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0
     FROM tmp_hrms_extra_applicants a
-    JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = a.desg_name AND uc.is_delete = 0;
+    JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) = a.desg_name AND uc.is_delete = 0;
 
     -- Create candidate + invite_master + cleared feedback (3) for "All Round Clear" tab
     INSERT INTO candidate (
@@ -2484,7 +2715,7 @@ user_loop: LOOP
         a.comments, @admin_id, @admin_id, DATE_SUB(@sdl_data_end, INTERVAL 12 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0,
         90, 'Single', a.gender, '30 Days', a.location
     FROM tmp_hrms_extra_applicants a
-    JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) COLLATE utf8mb4_unicode_ci = a.desg_name AND uc.is_delete = 0
+    JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) = a.desg_name AND uc.is_delete = 0
     WHERE a.all_rounds_clear = 1;
 
     INSERT INTO invite_master (is_invited, ques_category_id, cand_id, is_attempt)
@@ -2515,21 +2746,710 @@ user_loop: LOOP
     WHERE c.cand_email LIKE '%.applicant@gmail.com'
       AND NOT EXISTS (SELECT 1 FROM candidate_feedback cf WHERE cf.cfbk_candidate_id = c.cand_id);
 
+    -- ============================================================================
+    -- Forgot Card & Mispunch dynamic entries
+    -- Users whose names start with 'A', 1-2 users selected dynamically,
+    -- 1-2 random entries per user for each module, dates 2018-01-01 to 2026-12-04
+    -- ============================================================================
+    SET v_fc_limit = 1 + FLOOR(RAND() * 2);
+    SET v_fc_count = 0;
+    SET v_fc_done = 0;
+
+    OPEN cur_fc_users;
+
+    fc_user_loop: LOOP
+        FETCH cur_fc_users INTO v_fc_uacc_id;
+        IF v_fc_done THEN
+            LEAVE fc_user_loop;
+        END IF;
+
+        IF v_fc_count >= v_fc_limit THEN
+            LEAVE fc_user_loop;
+        END IF;
+
+        -- Forgot Card entries (type=1, status=TRUE): 1-2 entries per user
+        SET v_fc_entry_limit = 1 + FLOOR(RAND() * 2);
+        SET v_fc_entry_count = 0;
+
+        WHILE v_fc_entry_count < v_fc_entry_limit DO
+            SET v_fc_date = DATE_ADD('2018-01-01', INTERVAL FLOOR(RAND() * 3262) DAY);
+            SET v_fc_in_time = SEC_TO_TIME(FLOOR(RAND() * 7200) + 28800);
+            SET v_fc_out_time = ADDTIME(v_fc_in_time, SEC_TO_TIME(FLOOR(RAND() * 21600) + 14400));
+            SET v_fc_total_time = TIMEDIFF(v_fc_out_time, v_fc_in_time);
+            SET v_fc_type = 1;
+            SET v_fc_status = TRUE;
+            SET v_fc_created = NOW();
+
+            INSERT INTO inout_forgot_mispunch (
+                uacc_id, date, in_time, out_time, total_time,
+                status, type, created_date, updated_date
+            ) VALUES (
+                v_fc_uacc_id, v_fc_date, v_fc_in_time, v_fc_out_time,
+                v_fc_total_time, v_fc_status, v_fc_type,
+                v_fc_created, v_fc_created
+            );
+
+            SET v_fc_entry_count = v_fc_entry_count + 1;
+        END WHILE;
+
+        -- Mispunch entries (type=2, status=FALSE): 1-2 entries per user
+        SET v_fc_entry_limit = 1 + FLOOR(RAND() * 2);
+        SET v_fc_entry_count = 0;
+
+        WHILE v_fc_entry_count < v_fc_entry_limit DO
+            SET v_fc_date = DATE_ADD('2018-01-01', INTERVAL FLOOR(RAND() * 3262) DAY);
+            SET v_fc_in_time = SEC_TO_TIME(FLOOR(RAND() * 7200) + 28800);
+            SET v_fc_out_time = ADDTIME(v_fc_in_time, SEC_TO_TIME(FLOOR(RAND() * 21600) + 14400));
+            SET v_fc_total_time = TIMEDIFF(v_fc_out_time, v_fc_in_time);
+            SET v_fc_type = 2;
+            SET v_fc_status = FALSE;
+            SET v_fc_created = NOW();
+
+            INSERT INTO inout_forgot_mispunch (
+                uacc_id, date, in_time, out_time, total_time,
+                status, type, created_date, updated_date
+            ) VALUES (
+                v_fc_uacc_id, v_fc_date, v_fc_in_time, v_fc_out_time,
+                v_fc_total_time, v_fc_status, v_fc_type,
+                v_fc_created, v_fc_created
+            );
+
+            SET v_fc_entry_count = v_fc_entry_count + 1;
+        END WHILE;
+
+        SET v_fc_count = v_fc_count + 1;
+    END LOOP fc_user_loop;
+
+    CLOSE cur_fc_users;
+
     -- End of operational modules
 
     SELECT COUNT(*) INTO v_created_count
     FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(t.emp_code USING utf8mb4) COLLATE utf8mb4_unicode_ci;
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = CONVERT(t.emp_code USING utf8mb4);
     IF v_created_count <> 1000 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'SDL loader validation failed: expected exactly 1000 employees';
     END IF;
     DO RELEASE_LOCK('sdl_hrms_data_loader');
 
-END$$
+END $$
 DELIMITER ;
 
 CALL sp_load_sdl_hrms_data();
 DROP PROCEDURE IF EXISTS sp_load_sdl_hrms_data;
+
+-- ============================================================================
+-- DESIGNATION-WISE NON-ADMIN ROLE RECONCILIATION (user_group_users)
+-- Ensures every non-admin user (ua.is_admin = 0) has exactly one active role
+-- matching their current designation (HR / Manager / Employee), without
+-- creating, modifying, or deleting any Admin user or Admin role record.
+-- ============================================================================
+DROP TEMPORARY TABLE IF EXISTS tmp_nonadmin_role_targets;
+CREATE TEMPORARY TABLE tmp_nonadmin_role_targets (
+    uacc_id INT NOT NULL PRIMARY KEY,
+    target_ugrp_id INT NOT NULL,
+    keep_ugrpu_id INT NULL
+);
+
+INSERT INTO tmp_nonadmin_role_targets (uacc_id, target_ugrp_id, keep_ugrpu_id)
+SELECT
+    ua.uacc_id,
+    CASE
+        WHEN CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci IN ('HR Manager', 'HR Executive')
+            THEN @hr_group_id
+        WHEN CONVERT(dg.desg_name USING utf8mb4) COLLATE utf8mb4_unicode_ci IN ('General Manager', 'Operations Manager')
+            THEN @mgr_group_id
+        ELSE @emp_group_id
+    END AS target_ugrp_id,
+    NULL AS keep_ugrpu_id
+FROM user_accounts ua
+JOIN (
+    SELECT uacc_id, MAX(uacc_ext_id) AS max_ext_id
+    FROM user_accounts_extrainfo
+    GROUP BY uacc_id
+) le ON le.uacc_id = ua.uacc_id
+JOIN user_accounts_extrainfo uae ON uae.uacc_ext_id = le.max_ext_id
+LEFT JOIN user_desg dg ON dg.desg_id = uae.uacc_ext_designation AND dg.is_delete = 0
+WHERE ua.is_admin = 0;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_nonadmin_keep_ugu;
+CREATE TEMPORARY TABLE tmp_nonadmin_keep_ugu (
+    uacc_id INT NOT NULL PRIMARY KEY,
+    keep_ugrpu_id INT NOT NULL
+);
+
+INSERT INTO tmp_nonadmin_keep_ugu (uacc_id, keep_ugrpu_id)
+SELECT t.uacc_id, MIN(ugu.ugrpu_id) AS keep_ugrpu_id
+FROM tmp_nonadmin_role_targets t
+JOIN user_group_users ugu
+  ON ugu.ugrpu_uacc_fk = t.uacc_id
+ AND ugu.ugrpu_ugrp_fk = t.target_ugrp_id
+ AND ugu.is_delete = 0
+GROUP BY t.uacc_id;
+
+UPDATE tmp_nonadmin_role_targets t
+JOIN tmp_nonadmin_keep_ugu k ON k.uacc_id = t.uacc_id
+SET t.keep_ugrpu_id = k.keep_ugrpu_id;
+
+-- Stage stale/wrong/duplicate non-admin user_group_users IDs (never touches Admin group or is_admin=1 users)
+DROP TEMPORARY TABLE IF EXISTS tmp_stale_nonadmin_ugu;
+CREATE TEMPORARY TABLE tmp_stale_nonadmin_ugu (
+    ugrpu_id INT NOT NULL PRIMARY KEY
+);
+
+INSERT INTO tmp_stale_nonadmin_ugu (ugrpu_id)
+SELECT ugu.ugrpu_id
+FROM user_group_users ugu
+JOIN tmp_nonadmin_role_targets t ON t.uacc_id = ugu.ugrpu_uacc_fk
+LEFT JOIN user_groups ug ON ug.ugrp_id = ugu.ugrpu_ugrp_fk AND ug.is_delete = 0
+WHERE COALESCE(ug.ugrp_admin, 0) = 0
+  AND (
+      ug.ugrp_id IS NULL
+      OR ugu.ugrpu_ugrp_fk <> t.target_ugrp_id
+      OR (t.keep_ugrpu_id IS NOT NULL AND ugu.ugrpu_id <> t.keep_ugrpu_id)
+      OR ugu.is_delete <> 0
+  );
+
+-- Also stage orphaned non-admin group links whose user account no longer exists
+INSERT IGNORE INTO tmp_stale_nonadmin_ugu (ugrpu_id)
+SELECT ugu.ugrpu_id
+FROM user_group_users ugu
+LEFT JOIN user_accounts ua ON ua.uacc_id = ugu.ugrpu_uacc_fk
+LEFT JOIN user_groups ug ON ug.ugrp_id = ugu.ugrpu_ugrp_fk AND ug.is_delete = 0
+WHERE ua.uacc_id IS NULL
+  AND COALESCE(ug.ugrp_admin, 0) = 0
+  AND ugu.ugrpu_ugrp_fk <> @admin_group_id;
+
+DELETE ugu
+FROM user_group_users ugu
+JOIN tmp_stale_nonadmin_ugu s ON s.ugrpu_id = ugu.ugrpu_id;
+
+-- Insert missing designation-wise role assignment for non-admin users
+SET @ugu_reconcile_seq = (SELECT COALESCE(MAX(ugrpu_id), 900000) FROM user_group_users);
+INSERT INTO user_group_users (
+    ugrpu_id, ugrpu_uacc_fk, ugrpu_ugrp_fk, description, is_delete, created_by, updated_by, created_date
+)
+SELECT
+    (@ugu_reconcile_seq := @ugu_reconcile_seq + 1),
+    t.uacc_id,
+    t.target_ugrp_id,
+    'Designation-wise role assignment',
+    0,
+    @admin_id,
+    @admin_id,
+    NOW()
+FROM tmp_nonadmin_role_targets t
+WHERE t.keep_ugrpu_id IS NULL;
+
+-- Ensure existing active Admin user(s) remain mapped to the Admin role (no duplicates, no hardcoded email)
+SET @ugu_admin_seq = (SELECT COALESCE(MAX(ugrpu_id), 900000) FROM user_group_users);
+INSERT INTO user_group_users (
+    ugrpu_id, ugrpu_uacc_fk, ugrpu_ugrp_fk, description, is_delete, created_by, updated_by, created_date
+)
+SELECT
+    (@ugu_admin_seq := @ugu_admin_seq + 1),
+    ua.uacc_id,
+    @admin_group_id,
+    'Admin role assignment',
+    0,
+    @admin_id,
+    @admin_id,
+    NOW()
+FROM user_accounts ua
+WHERE ua.is_admin = 1
+  AND ua.uacc_active = 1
+  AND ua.uacc_suspend = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM user_group_users ugu
+      WHERE ugu.ugrpu_uacc_fk = ua.uacc_id
+        AND ugu.ugrpu_ugrp_fk = @admin_group_id
+        AND ugu.is_delete = 0
+  );
+
+DROP TEMPORARY TABLE IF EXISTS tmp_stale_nonadmin_ugu;
+DROP TEMPORARY TABLE IF EXISTS tmp_nonadmin_keep_ugu;
+DROP TEMPORARY TABLE IF EXISTS tmp_nonadmin_role_targets;
+
+-- ============================================================================
+-- DESIGNATION-WISE REPORTING HIERARCHY RECONCILIATION & VALIDATION
+-- Assigns exactly one valid designation-wise reporting manager per employee
+-- using user_desg.desg_fk_id, keeps CEO / Managing Director at top level
+-- (uacc_ext_report_to_uacc_fk = NULL), determines lowest-level designations
+-- from actual employee data, prevents cycles, and validates every rule.
+-- ============================================================================
+DROP PROCEDURE IF EXISTS sp_reconcile_reporting_hierarchy;
+DELIMITER $$
+CREATE PROCEDURE sp_reconcile_reporting_hierarchy()
+BEGIN
+    DECLARE v_ceo_cnt INT DEFAULT 0;
+    DECLARE v_ceo_uacc_id INT DEFAULT NULL;
+    DECLARE v_ceo_has_mgr_cnt INT DEFAULT 0;
+    DECLARE v_invalid_non_ceo_mgr_cnt INT DEFAULT 0;
+    DECLARE v_insufficient_children_cnt INT DEFAULT 0;
+    DECLARE v_err_msg VARCHAR(255) DEFAULT NULL;
+    DECLARE v_hop INT DEFAULT 0;
+    DECLARE v_cycle_cnt INT DEFAULT 0;
+    DECLARE v_remaining_walks INT DEFAULT 0;
+    DECLARE v_post_ceo_no_report INT DEFAULT 0;
+    DECLARE v_post_non_leaf_zero INT DEFAULT 0;
+    DECLARE v_post_leaf_nonzero INT DEFAULT 0;
+
+    SET v_ceo_cnt = (
+        SELECT COUNT(*)
+        FROM user_accounts ua
+        JOIN (
+            SELECT uacc_id, MAX(uacc_ext_id) AS max_ext_id
+            FROM user_accounts_extrainfo
+            GROUP BY uacc_id
+        ) le ON le.uacc_id = ua.uacc_id
+        JOIN user_accounts_extrainfo uae ON uae.uacc_ext_id = le.max_ext_id
+        LEFT JOIN user_desg dg ON dg.desg_id = uae.uacc_ext_designation AND dg.is_delete = 0
+        WHERE ua.uacc_active = 1
+          AND ua.uacc_suspend = 0
+          AND (
+              CONVERT(COALESCE(dg.desg_name, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CEO / Managing Director'
+              OR ua.is_admin = 1
+          )
+    );
+
+    IF v_ceo_cnt = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: no active CEO / Managing Director found';
+    END IF;
+
+    SET v_ceo_uacc_id = (
+        SELECT ua.uacc_id
+        FROM user_accounts ua
+        JOIN (
+            SELECT uacc_id, MAX(uacc_ext_id) AS max_ext_id
+            FROM user_accounts_extrainfo
+            GROUP BY uacc_id
+        ) le ON le.uacc_id = ua.uacc_id
+        JOIN user_accounts_extrainfo uae ON uae.uacc_ext_id = le.max_ext_id
+        LEFT JOIN user_desg dg ON dg.desg_id = uae.uacc_ext_designation AND dg.is_delete = 0
+        WHERE ua.uacc_active = 1
+          AND ua.uacc_suspend = 0
+          AND (
+              CONVERT(COALESCE(dg.desg_name, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CEO / Managing Director'
+              OR ua.is_admin = 1
+          )
+        ORDER BY ua.is_admin DESC, ua.uacc_id ASC
+        LIMIT 1
+    );
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_mgr_pool;
+    CREATE TEMPORARY TABLE tmp_hier_mgr_pool (
+        desg_id INT NOT NULL,
+        mgr_rn  INT NOT NULL,
+        uacc_id INT NOT NULL,
+        PRIMARY KEY (desg_id, mgr_rn)
+    );
+
+    INSERT INTO tmp_hier_mgr_pool (desg_id, mgr_rn, uacc_id)
+    SELECT
+        uae.uacc_ext_designation AS desg_id,
+        ROW_NUMBER() OVER (PARTITION BY uae.uacc_ext_designation ORDER BY ua.is_admin DESC, ua.uacc_id ASC) AS mgr_rn,
+        ua.uacc_id
+    FROM user_accounts ua
+    JOIN (
+        SELECT uacc_id, MAX(uacc_ext_id) AS max_ext_id
+        FROM user_accounts_extrainfo
+        GROUP BY uacc_id
+    ) le ON le.uacc_id = ua.uacc_id
+    JOIN user_accounts_extrainfo uae ON uae.uacc_ext_id = le.max_ext_id
+    JOIN user_desg dg ON dg.desg_id = uae.uacc_ext_designation AND dg.is_delete = 0
+    WHERE ua.uacc_active = 1
+      AND ua.uacc_suspend = 0;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_mgr_cnt;
+    CREATE TEMPORARY TABLE tmp_hier_mgr_cnt (
+        desg_id INT NOT NULL PRIMARY KEY,
+        mgr_cnt INT NOT NULL
+    );
+
+    INSERT INTO tmp_hier_mgr_cnt (desg_id, mgr_cnt)
+    SELECT desg_id, COUNT(*) AS mgr_cnt
+    FROM tmp_hier_mgr_pool
+    GROUP BY desg_id;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_emp_list;
+    CREATE TEMPORARY TABLE tmp_hier_emp_list (
+        uacc_id             INT NOT NULL PRIMARY KEY,
+        uacc_ext_id         INT NOT NULL,
+        desg_id             INT NOT NULL,
+        parent_desg_id      INT NOT NULL,
+        grandparent_desg_id INT NOT NULL,
+        is_ceo              TINYINT(1) NOT NULL,
+        is_active           TINYINT(1) NOT NULL,
+        emp_rn              INT NOT NULL
+    );
+
+    INSERT INTO tmp_hier_emp_list (
+        uacc_id, uacc_ext_id, desg_id, parent_desg_id, grandparent_desg_id, is_ceo, is_active, emp_rn
+    )
+    SELECT
+        ua.uacc_id,
+        uae.uacc_ext_id,
+        COALESCE(dg.desg_id, 0) AS desg_id,
+        COALESCE(dg.desg_fk_id, 0) AS parent_desg_id,
+        COALESCE(pdg.desg_fk_id, 0) AS grandparent_desg_id,
+        IF(
+            CONVERT(COALESCE(dg.desg_name, '') USING utf8mb4) COLLATE utf8mb4_unicode_ci = 'CEO / Managing Director'
+            OR ua.is_admin = 1,
+            1,
+            0
+        ) AS is_ceo,
+        IF(ua.uacc_active = 1 AND ua.uacc_suspend = 0, 1, 0) AS is_active,
+        ROW_NUMBER() OVER (
+            PARTITION BY COALESCE(dg.desg_fk_id, 0)
+            ORDER BY IF(ua.uacc_active = 1 AND ua.uacc_suspend = 0, 0, 1) ASC,
+                     COALESCE(dg.desg_id, 0) ASC,
+                     ua.uacc_id ASC
+        ) AS emp_rn
+    FROM user_accounts ua
+    JOIN (
+        SELECT uacc_id, MAX(uacc_ext_id) AS max_ext_id
+        FROM user_accounts_extrainfo
+        GROUP BY uacc_id
+    ) le ON le.uacc_id = ua.uacc_id
+    JOIN user_accounts_extrainfo uae ON uae.uacc_ext_id = le.max_ext_id
+    LEFT JOIN user_desg dg ON dg.desg_id = uae.uacc_ext_designation AND dg.is_delete = 0
+    LEFT JOIN user_desg pdg ON pdg.desg_id = dg.desg_fk_id AND pdg.is_delete = 0;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_report_sync;
+    CREATE TEMPORARY TABLE tmp_hier_report_sync (
+        uacc_id            INT NOT NULL PRIMARY KEY,
+        emp_desg_id        INT NOT NULL,
+        is_ceo             TINYINT(1) NOT NULL,
+        is_active          TINYINT(1) NOT NULL,
+        target_mgr_uacc_id INT NULL,
+        target_mgr_desg_id INT NULL
+    );
+
+    -- Primary parent designation assignment (balanced round-robin per parent designation)
+    INSERT INTO tmp_hier_report_sync (
+        uacc_id, emp_desg_id, is_ceo, is_active, target_mgr_uacc_id, target_mgr_desg_id
+    )
+    SELECT
+        e.uacc_id,
+        e.desg_id,
+        e.is_ceo,
+        e.is_active,
+        CASE
+            WHEN e.is_ceo = 1 THEN NULL
+            WHEN mp.uacc_id IS NOT NULL AND mp.uacc_id <> e.uacc_id THEN mp.uacc_id
+            ELSE NULL
+        END AS target_mgr_uacc_id,
+        CASE
+            WHEN e.is_ceo = 1 THEN NULL
+            WHEN mp.uacc_id IS NOT NULL AND mp.uacc_id <> e.uacc_id THEN e.parent_desg_id
+            ELSE NULL
+        END AS target_mgr_desg_id
+    FROM tmp_hier_emp_list e
+    LEFT JOIN tmp_hier_mgr_cnt mc
+      ON mc.desg_id = e.parent_desg_id
+    LEFT JOIN tmp_hier_mgr_pool mp
+      ON mp.desg_id = e.parent_desg_id
+     AND mc.mgr_cnt > 0
+     AND mp.mgr_rn = 1 + MOD(e.emp_rn - 1, mc.mgr_cnt);
+
+    -- Fallback 1: grandparent designation if parent designation has zero active holders
+    UPDATE tmp_hier_report_sync s
+    JOIN tmp_hier_emp_list e ON e.uacc_id = s.uacc_id
+    JOIN tmp_hier_mgr_cnt mc ON mc.desg_id = e.grandparent_desg_id AND mc.mgr_cnt > 0
+    JOIN tmp_hier_mgr_pool mp
+      ON mp.desg_id = e.grandparent_desg_id
+     AND mp.mgr_rn = 1 + MOD(e.emp_rn - 1, mc.mgr_cnt)
+    SET s.target_mgr_uacc_id = mp.uacc_id,
+        s.target_mgr_desg_id = e.grandparent_desg_id
+    WHERE s.is_ceo = 0
+      AND s.target_mgr_uacc_id IS NULL
+      AND mp.uacc_id <> s.uacc_id;
+
+    -- Fallback 2: active CEO / Managing Director
+    UPDATE tmp_hier_report_sync s
+    JOIN user_accounts_extrainfo uae_ceo
+      ON uae_ceo.uacc_id = v_ceo_uacc_id
+    SET s.target_mgr_uacc_id = v_ceo_uacc_id,
+        s.target_mgr_desg_id = COALESCE(uae_ceo.uacc_ext_designation, 0)
+    WHERE s.is_ceo = 0
+      AND s.target_mgr_uacc_id IS NULL
+      AND s.uacc_id <> v_ceo_uacc_id;
+
+    -- Determine non-lowest-level designations dynamically from actual employee data
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_actual_desg_cnt;
+    CREATE TEMPORARY TABLE tmp_hier_actual_desg_cnt (
+        desg_id        INT NOT NULL PRIMARY KEY,
+        is_ceo         TINYINT(1) NOT NULL,
+        active_emp_cnt INT NOT NULL
+    );
+
+    INSERT INTO tmp_hier_actual_desg_cnt (desg_id, is_ceo, active_emp_cnt)
+    SELECT desg_id, MAX(is_ceo) AS is_ceo, COUNT(*) AS active_emp_cnt
+    FROM tmp_hier_emp_list
+    WHERE is_active = 1
+    GROUP BY desg_id;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_actual_child_cnt;
+    CREATE TEMPORARY TABLE tmp_hier_actual_child_cnt (
+        mgr_desg_id      INT NOT NULL PRIMARY KEY,
+        active_child_cnt INT NOT NULL
+    );
+
+    INSERT INTO tmp_hier_actual_child_cnt (mgr_desg_id, active_child_cnt)
+    SELECT target_mgr_desg_id, COUNT(*) AS active_child_cnt
+    FROM tmp_hier_report_sync
+    WHERE is_active = 1
+      AND target_mgr_uacc_id IS NOT NULL
+      AND target_mgr_desg_id IS NOT NULL
+    GROUP BY target_mgr_desg_id;
+
+    -- Pre-update validation: ensure feasibility before writing hierarchy
+    SELECT COUNT(*) INTO v_ceo_has_mgr_cnt
+    FROM tmp_hier_report_sync
+    WHERE is_ceo = 1 AND target_mgr_uacc_id IS NOT NULL;
+
+    SELECT COUNT(*) INTO v_invalid_non_ceo_mgr_cnt
+    FROM tmp_hier_report_sync s
+    LEFT JOIN user_accounts ua_m ON ua_m.uacc_id = s.target_mgr_uacc_id
+    WHERE s.is_ceo = 0
+      AND (
+          s.target_mgr_uacc_id IS NULL
+          OR s.target_mgr_uacc_id = s.uacc_id
+          OR ua_m.uacc_id IS NULL
+          OR ua_m.uacc_active <> 1
+          OR ua_m.uacc_suspend <> 0
+      );
+
+    SELECT COUNT(*),
+           GROUP_CONCAT(
+               CONCAT(COALESCE(dg.desg_name, CONCAT('desg#', d.desg_id)),
+                      ' (', d.active_emp_cnt, ' mgrs < ', c.active_child_cnt, ' reports)')
+               SEPARATOR '; '
+           )
+    INTO v_insufficient_children_cnt, v_err_msg
+    FROM tmp_hier_actual_desg_cnt d
+    JOIN tmp_hier_actual_child_cnt c ON c.mgr_desg_id = d.desg_id
+    LEFT JOIN user_desg dg ON dg.desg_id = d.desg_id
+    WHERE c.active_child_cnt < d.active_emp_cnt;
+
+    IF v_ceo_has_mgr_cnt > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: CEO / Managing Director must not have a reporting manager';
+    END IF;
+
+    IF v_invalid_non_ceo_mgr_cnt > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: one or more non-CEO employees lack a valid active reporting manager';
+    END IF;
+
+    IF v_insufficient_children_cnt > 0 THEN
+        SET @hier_signal_msg = LEFT(
+            CONCAT('Reporting hierarchy limitation: cannot give every non-lowest-level employee at least 1 direct report -> ', v_err_msg),
+            128
+        );
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = @hier_signal_msg;
+    END IF;
+
+    -- Bounded iterative cycle detection on staged assignments
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_walk;
+    CREATE TEMPORARY TABLE tmp_hier_walk (
+        emp_uacc_id INT NOT NULL PRIMARY KEY,
+        cur_mgr_id  INT NULL
+    );
+
+    INSERT INTO tmp_hier_walk (emp_uacc_id, cur_mgr_id)
+    SELECT uacc_id, target_mgr_uacc_id
+    FROM tmp_hier_report_sync
+    WHERE target_mgr_uacc_id IS NOT NULL;
+
+    SET v_hop = 0;
+    walk_loop: WHILE v_hop < 25 DO
+        SELECT COUNT(*) INTO v_cycle_cnt
+        FROM tmp_hier_walk
+        WHERE cur_mgr_id = emp_uacc_id;
+
+        IF v_cycle_cnt > 0 THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: self-reporting or circular hierarchy detected';
+        END IF;
+
+        SELECT COUNT(*) INTO v_remaining_walks
+        FROM tmp_hier_walk
+        WHERE cur_mgr_id IS NOT NULL;
+
+        IF v_remaining_walks = 0 THEN
+            LEAVE walk_loop;
+        END IF;
+
+        UPDATE tmp_hier_walk w
+        JOIN tmp_hier_report_sync s ON s.uacc_id = w.cur_mgr_id
+        SET w.cur_mgr_id = s.target_mgr_uacc_id
+        WHERE w.cur_mgr_id IS NOT NULL;
+
+        SET v_hop = v_hop + 1;
+    END WHILE walk_loop;
+
+    SELECT COUNT(*) INTO v_remaining_walks
+    FROM tmp_hier_walk
+    WHERE cur_mgr_id IS NOT NULL;
+
+    IF v_remaining_walks > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: cycle or depth > 25 detected';
+    END IF;
+
+    -- Persist validated reporting hierarchy across all extrainfo rows per employee
+    UPDATE user_accounts_extrainfo uae
+    JOIN tmp_hier_report_sync s ON s.uacc_id = uae.uacc_id
+    SET uae.uacc_ext_report_to_uacc_fk = s.target_mgr_uacc_id;
+
+    -- Post-update database verification
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_post_reports;
+    CREATE TEMPORARY TABLE tmp_hier_post_reports (
+        mgr_uacc_id       INT NOT NULL PRIMARY KEY,
+        direct_report_cnt INT NOT NULL
+    );
+
+    INSERT INTO tmp_hier_post_reports (mgr_uacc_id, direct_report_cnt)
+    SELECT uae.uacc_ext_report_to_uacc_fk, COUNT(*) AS direct_report_cnt
+    FROM user_accounts ua
+    JOIN (
+        SELECT uacc_id, MAX(uacc_ext_id) AS max_ext_id
+        FROM user_accounts_extrainfo
+        GROUP BY uacc_id
+    ) le ON le.uacc_id = ua.uacc_id
+    JOIN user_accounts_extrainfo uae ON uae.uacc_ext_id = le.max_ext_id
+    WHERE ua.uacc_active = 1
+      AND ua.uacc_suspend = 0
+      AND uae.uacc_ext_report_to_uacc_fk IS NOT NULL
+    GROUP BY uae.uacc_ext_report_to_uacc_fk;
+
+    SELECT COUNT(*) INTO v_post_ceo_no_report
+    FROM tmp_hier_emp_list e
+    LEFT JOIN tmp_hier_post_reports pr ON pr.mgr_uacc_id = e.uacc_id
+    WHERE e.is_active = 1
+      AND e.is_ceo = 1
+      AND COALESCE(pr.direct_report_cnt, 0) = 0;
+
+    IF v_post_ceo_no_report > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: CEO / Managing Director has zero direct reports';
+    END IF;
+
+    -- Every non-lowest-level active employee (designation with active child reports) must have >= 1 direct report
+    SELECT COUNT(*) INTO v_post_non_leaf_zero
+    FROM tmp_hier_emp_list e
+    JOIN tmp_hier_actual_child_cnt c ON c.mgr_desg_id = e.desg_id
+    LEFT JOIN tmp_hier_post_reports pr ON pr.mgr_uacc_id = e.uacc_id
+    WHERE e.is_active = 1
+      AND COALESCE(pr.direct_report_cnt, 0) = 0;
+
+    IF v_post_non_leaf_zero > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: non-lowest-level employee has zero direct reports';
+    END IF;
+
+    -- Every lowest-level active employee (designation with 0 child designations) must have 0 direct reports
+    SELECT COUNT(*) INTO v_post_leaf_nonzero
+    FROM tmp_hier_emp_list e
+    LEFT JOIN tmp_hier_actual_child_cnt c ON c.mgr_desg_id = e.desg_id
+    JOIN tmp_hier_post_reports pr ON pr.mgr_uacc_id = e.uacc_id
+    WHERE e.is_active = 1
+      AND e.is_ceo = 0
+      AND c.mgr_desg_id IS NULL
+      AND pr.direct_report_cnt > 0;
+
+    IF v_post_leaf_nonzero > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Reporting hierarchy validation failed: lowest-level employee has direct reports';
+    END IF;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_post_reports;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_walk;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_actual_child_cnt;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_actual_desg_cnt;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_report_sync;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_emp_list;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_mgr_cnt;
+    DROP TEMPORARY TABLE IF EXISTS tmp_hier_mgr_pool;
+END $$
+DELIMITER ;
+
+CALL sp_reconcile_reporting_hierarchy();
+DROP PROCEDURE IF EXISTS sp_reconcile_reporting_hierarchy;
+
+
+-- ============================================================================
+-- PASSWORD HISTORY (password_archives) for Info popup
+-- ============================================================================
+-- Created records for every SDL password (status 1)
+INSERT INTO password_archives (
+    password_id, status, uacc_id, share_with, share_permission,
+    created_by, updated_by, created_date, updated_date, is_delete
+)
+SELECT p.id, 1, p.uacc_id, NULL, NULL,
+       p.uacc_id, p.uacc_id, p.created_date, p.created_date, 0
+FROM passwords p
+WHERE p.is_delete = 0
+  AND p.uacc_id IN (SELECT uacc_id FROM user_accounts WHERE emp_id LIKE 'SDL-%')
+  AND NOT EXISTS (
+      SELECT 1 FROM password_archives pa WHERE pa.password_id = p.id AND pa.status = 1
+  );
+
+-- Edited records (status 2) for every 3rd SDL password
+INSERT INTO password_archives (
+    password_id, status, uacc_id, share_with, share_permission,
+    previous_name, new_name, previous_user_name, new_user_name,
+    previous_url, new_url, previous_description, new_description,
+    created_by, updated_by, created_date, updated_date, is_delete
+)
+SELECT p.id, 2, p.uacc_id, NULL, NULL,
+       p.name, CONCAT(p.name, ' (updated)'), p.user_name, p.user_name,
+       p.url, p.url, p.description, p.description,
+       p.uacc_id, p.uacc_id, p.updated_date, p.updated_date, 0
+FROM passwords p
+WHERE p.is_delete = 0
+  AND p.uacc_id IN (SELECT uacc_id FROM user_accounts WHERE emp_id LIKE 'SDL-%')
+  AND MOD(p.id, 3) = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM password_archives pa WHERE pa.password_id = p.id AND pa.status = 2
+  );
+
+-- Shared records (status 4) for every 5th SDL password
+INSERT INTO password_archives (
+    password_id, status, uacc_id, share_with, share_permission,
+    created_by, updated_by, created_date, updated_date, is_delete
+)
+SELECT p.id, 4, p.uacc_id, ua2.uacc_id, 2,
+       p.uacc_id, p.uacc_id, p.updated_date, p.updated_date, 0
+FROM passwords p
+JOIN user_accounts ua1 ON ua1.uacc_id = p.uacc_id
+LEFT JOIN user_accounts ua2 ON ua2.uacc_id <> p.uacc_id AND ua2.emp_id LIKE 'SDL-%'
+WHERE p.is_delete = 0
+  AND ua1.emp_id LIKE 'SDL-%'
+  AND MOD(p.id, 5) = 0
+  AND ua2.uacc_id IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM password_archives pa WHERE pa.password_id = p.id AND pa.status = 4
+  )
+GROUP BY p.id;
+
+-- Deleted records (status 3) for every 7th SDL password
+INSERT INTO password_archives (
+    password_id, status, uacc_id, share_with, share_permission,
+    created_by, updated_by, created_date, updated_date, is_delete
+)
+SELECT p.id, 3, p.uacc_id, NULL, NULL,
+       p.uacc_id, p.uacc_id, p.updated_date, p.updated_date, 0
+FROM passwords p
+WHERE p.is_delete = 0
+  AND p.uacc_id IN (SELECT uacc_id FROM user_accounts WHERE emp_id LIKE 'SDL-%')
+  AND MOD(p.id, 7) = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM password_archives pa WHERE pa.password_id = p.id AND pa.status = 3
+  );
+
 
 COMMIT;
 
@@ -2543,10 +3463,11 @@ COMMIT;
 --   SELECT uacc_ext_mother_name, uacc_ext_adhaar_card, uacc_ext_add1, uacc_ext_uan_number
 --     FROM user_accounts_extrainfo e JOIN user_accounts ua ON ua.uacc_id=e.uacc_id
 --    WHERE ua.emp_id='SDL-0001';
---   SELECT nr.role_name, COUNT(*) c FROM new_role_users nru
---     JOIN new_roles nr ON nr.uuid=nru.role_uuid
---     JOIN user_accounts ua ON ua.uuid=nru.user_uuid
---    WHERE CONVERT(ua.emp_id USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE 'SDL-%' GROUP BY nr.role_name;
+--   SELECT ug.ugrp_name, COUNT(DISTINCT ugu.ugrpu_uacc_fk) c
+--     FROM user_group_users ugu
+--     JOIN user_groups ug ON ug.ugrp_id = ugu.ugrpu_ugrp_fk AND ug.is_delete = 0
+--     JOIN user_accounts ua ON ua.uacc_id = ugu.ugrpu_uacc_fk
+--    WHERE ugu.is_delete = 0 GROUP BY ug.ugrp_name;
 --   SELECT COUNT(*) payslips FROM salary_master WHERE salm_employee_code LIKE 'SDL-%';
 --
 -- Generate the PDFs in Salary Management after importing.  The standard

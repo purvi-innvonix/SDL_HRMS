@@ -140,9 +140,9 @@ class User_m extends CI_Model {
 		$user_id = $this->current_user["uacc_id"];
 		if (isset($modal_data) && intval($modal_data)) {
 			$email = $this->input->post('uacc_email');
-			$email = $email."@innvonix.com";
+			$email = $email."@gmail.com";
 			$username = $this->input->post('uacc_email');
-			$username = $username."@innvonix.com";
+			$username = $username."@gmail.com";
 			$password = 'G6}yJBTD(W{8Krmn';
 			$user_data = FALSE;
 			//$group_id = $this->input->post('user_group');
@@ -303,7 +303,7 @@ class User_m extends CI_Model {
 						$_POST['emp_id'] = str_replace("_", "", $_POST['emp_id']);
 					}
 					
-					// $generateUUID = uniqid(); //Generate UUID of ADD TO NIMS STEP
+					// $generateUUID = uniqid(); //Generate UUID of ADD TO SDL STEP
 					$generateUUID = generate_uuid(); // new generate uuid code added for PMS
 
 					$user_data = array(
@@ -357,7 +357,7 @@ class User_m extends CI_Model {
 
 					$user_data = array(
 						"uacc_id" => $response,
-						'uuid' => $generateUUID, // This is uuid added while adding new user to NIMS
+						'uuid' => $generateUUID, // This is uuid added while adding new user to SDL
 						'uacc_ext_designation' => $this->input->post("uacc_ext_designation"),
 						'uacc_ext_dept_id' => $this->input->post("uacc_ext_dept_id"),
 						"uacc_ext_report_to_uacc_fk" => $this->input->post("uacc_ext_report_to_uacc_fk"),
@@ -3991,7 +3991,7 @@ class User_m extends CI_Model {
 							}
 						}
 				
-						// PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to ₹15,000; for Basic Wage above ₹15,000 and up to ₹25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above ₹25,000, the total PF contribution is capped at ₹6,000.
+						// PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to $15,000; for Basic Wage above $15,000 and up to $25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above $25,000, the total PF contribution is capped at $6,000.
 						$temp_cal_basic = $cal_basic;
 						if ($cal_basic > 25000) {
 							$temp_cal_basic = 25000;

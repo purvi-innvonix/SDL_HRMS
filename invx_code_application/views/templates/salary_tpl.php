@@ -48,7 +48,7 @@
                         <td style="width: 2%;"></td>
                         <td colspan="1" cellpadding="4" class="title-section" style="width: 25%;">
                             <?php $logo = base_url() . $this->config->item("salary_logo_path") . $data->organization_logo;?>
-                            <img class="text-center" style="line-height: 0.0;" src="<?php echo $logo; ?>" alt="Innvonix Tech Solution" />
+                            <img class="text-center" style="line-height: 0.0;" src="<?php echo $logo; ?>" alt="SDL" />
                         </td>
                         <td style="width: 43%;"></td>
                         <td class="title-section" id="company-info" colspan="2" style="line-height: 1.6;width: 30%;"><b><?php echo $data->company_name; ?></b><br/>

@@ -64,7 +64,7 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
             }
         }
 
-        // PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to ₹15,000; for Basic Wage above ₹15,000 and up to ₹25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above ₹25,000, the total PF contribution is capped at ₹6,000.
+        // PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to $15,000; for Basic Wage above $15,000 and up to $25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above $25,000, the total PF contribution is capped at $6,000.
         $temp_cal_basic = $cal_basic;
         if ($cal_basic > 25000) {
             $temp_cal_basic = 25000;

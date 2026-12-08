@@ -364,10 +364,10 @@
                                             echo "<td>".$sr_no."</td>";
                                             //echo "<td><a target='_blank' href='" . $temp_profile_link . "'>" . $title . "</a></td>";
                                             echo "<td>" . $title . "</td>";
-                                            echo "<td >" . "&#8377; " . number_format($value["spap_old_salary"]) . "</td>";
+                                            echo "<td >" . "$ " . number_format($value["spap_old_salary"]) . "</td>";
                                             echo "<td >" . number_format($value["spap_increment_percentage"]) . "</td>";
-                                            echo "<td >" . "&#8377; " . number_format($value["spap_increment_amount"]) . "</td>";
-                                            echo "<td >" . "&#8377; " . number_format($value["spap_new_salary"]) . "</td>";
+                                            echo "<td >" . "$ " . number_format($value["spap_increment_amount"]) . "</td>";
+                                            echo "<td >" . "$ " . number_format($value["spap_new_salary"]) . "</td>";
                                             echo "<td  data-order='" . $spap_applicable_date->getTimestamp() . "'>" . $spap_applicable_date->format('F,Y') . "</td>";
                                             echo "<td  data-order='" . $spap_next_increment_date->getTimestamp() . "'>" . $spap_next_increment_date->format('F,Y') . "</td>";
                                             //echo "<td data-order='" . $created_date->getTimestamp() . "'>" . $created_date->format('j M, Y') . "</td>";

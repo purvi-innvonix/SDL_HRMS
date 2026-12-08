@@ -312,7 +312,7 @@ $apply_for_list = get_apply_for_list();
                                 <div class="multi-select-full">
                                     <select class="multiselect" data-placeholder="All" name="canda_is_website" id="canda_is_website" multiple>
                                         <option value="1" selected>From Website</option>
-                                        <option value="0" selected>From NIMS</option>
+                                        <option value="0" selected>From SDL</option>
                                     </select>
                                 </div>
                             </div>

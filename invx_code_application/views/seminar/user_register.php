@@ -13,7 +13,7 @@
       <meta http-equiv="X-UA-Compatible" content="IE=edge">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="shortcut icon" type="image/png" href="<?php echo base_url(); ?>assets/images/favicon.png"/>
-      <title>Innvonix Technologies</title>
+      <title>SDL</title>
       <!-- Bootstrap -->
       <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
       <!-- Font Awesome -->
@@ -43,7 +43,7 @@
             <div class="container">
                      <div class="row logo_section">
                         <a href="<?php echo base_url() ?>powerups-seminar/" class="d-inline-block">
-                           <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo" class="form-logo" height="60px">
+                           <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo" class="form-logo" height="60px">
                            <?php /*<img src="<?php echo base_url() ?>assets/images/invx_logo1.png" alt="Logo" class="form-logo"> */?>
                         </a>
                      </div>
@@ -206,7 +206,7 @@
             <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
                <div class="dcr_pipeline text-center text-capitalize">
                   <p class="h5">
-                     All Rights Reserved <span class="copyright-symbol">&#169;</span> Innvonix Technologies 2019.
+                     All Rights Reserved <span class="copyright-symbol">&#169;</span> SDL 2018.
                   </p>
                </div>
             </div>

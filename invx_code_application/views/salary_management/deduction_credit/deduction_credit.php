@@ -179,10 +179,10 @@ if (isset($get_user_active_short_list) && !empty($get_user_active_short_list) &&
                             	var user_list = returnData.return_data;
                             	 $.each(user_list, function(key, value) {
                             	 	if(value.deduction_amount_status == 1){
-                            	 		$('tbody').append('<tr><td>'+value.salm_year_id+'</td><td>'+value.salm_month_id+'</td><td>'+'&#8377; ' +value.salm_ded_deduction_policy_amount+'</td><td><label class="label label-success">PAID</label></td></tr>');
+                            	 		$('tbody').append('<tr><td>'+value.salm_year_id+'</td><td>'+value.salm_month_id+'</td><td>'+'$ ' +value.salm_ded_deduction_policy_amount+'</td><td><label class="label label-success">PAID</label></td></tr>');
                             	 	}
                             	 	else{
-                            	 		$('tbody').append('<tr><td>'+value.salm_year_id+'</td><td>'+value.salm_month_id+'</td><td>'+'&#8377; '+value.salm_ded_deduction_policy_amount+'</td><td><span class="radio-btn checkbox mt-0"><input type="checkbox" name="ded_month['+value.id+']" value="'+value.salm_ded_deduction_policy_amount+'" class="form-control answer_select"></span></td></tr>');
+                            	 		$('tbody').append('<tr><td>'+value.salm_year_id+'</td><td>'+value.salm_month_id+'</td><td>'+'$ '+value.salm_ded_deduction_policy_amount+'</td><td><span class="radio-btn checkbox mt-0"><input type="checkbox" name="ded_month['+value.id+']" value="'+value.salm_ded_deduction_policy_amount+'" class="form-control answer_select"></span></td></tr>');
                             	 	}
 
 									});

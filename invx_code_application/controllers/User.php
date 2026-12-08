@@ -637,7 +637,7 @@ class User extends My_CI_controller {
 						// $this->session->set_flashdata($this->auth->get_messages_array());
 						$email_template = $this->email_temp_m->index(NULL, "on_boarding_candidate_email");
 						$email_template = $email_template[0];
-						$email_data["to"] = array($_POST["uacc_email"]. "@innvonix.com");
+						$email_data["to"] = array($_POST["uacc_email"]. "@gmail.com");
 						$email_data["subject"] = $this->parser->parse_string($email_template["emat_email_subject"], TRUE);
 						$email_message_string = $this->parser->parse_string($email_template["emat_email_message"], TRUE);
 						$email_data["message"] = $this->load->view("email/email_tpl", array("mail_body" => $email_message_string), TRUE);
@@ -1866,12 +1866,12 @@ class User extends My_CI_controller {
 				$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 				$pdf->SetPrintHeader(false);
 				$pdf->SetPrintFooter(false);
-				$pdf->SetTitle('Innvonix Techonology');
+				$pdf->SetTitle('SDL');
 				//$pdf->SetHeaderMargin(30);
 				$pdf->SetTopMargin(10);
 				$pdf->setFooterMargin(20);
 				$pdf->SetAutoPageBreak(true);
-				$pdf->SetAuthor("Innvonix Techonology");
+				$pdf->SetAuthor("SDL");
 				$pdf->SetDisplayMode('real', 'default');
 				$pdf->SetFont('helvetica', '', 10);
 				$pdf->AddPage();
@@ -1914,7 +1914,7 @@ class User extends My_CI_controller {
 				// load excel library
 				$this->load->library('excel');
 				$this->load->helper("file");
-				// $path = "C:/xampp/htdocs/NIMS/files/user_excel/2.xlsx";
+				// $path = "C:/xampp/htdocs/SDL/files/user_excel/2.xlsx";
 				// if (file_exists($path)) {
 
 				// 	// last resort setting
@@ -5183,7 +5183,7 @@ class User extends My_CI_controller {
 
 
 	/* public function getShiftGender(){
-		//PATH : http://nims.innvonixtech.com/user/getShiftGender
+		//PATH : http://www.sdl.com/user/getShiftGender
 		$get_user_data = get_user_active_list();
 		
 		foreach ($get_user_data as $key => $value) {
@@ -5284,7 +5284,7 @@ class User extends My_CI_controller {
 			if(count($query->result()) > 0){
 				if(isset($uacc_id) && !empty($uacc_id)){
 
-					$email_data["to"] = 'happy.chaudhari@innvonix.com';
+					$email_data["to"] = 'happy.chaudhari@gmail.com';
 					$email_data["subject"] = 'Invitation mail';
 					$email_data["message"] = "welcome to Nixtner Family";
 					if (!send_email_dynamic($email_data)) {
@@ -5392,7 +5392,7 @@ class User extends My_CI_controller {
 					}
 				}
 
-				//PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to ₹15,000; for Basic Wage above ₹15,000 and up to ₹25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above ₹25,000, the total PF contribution is capped at ₹6,000.
+				//PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to $15,000; for Basic Wage above $15,000 and up to $25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above $25,000, the total PF contribution is capped at $6,000.
 				$temp_cal_basic = $cal_basic;
 				if ($cal_basic > 25000) {
 					$temp_cal_basic = 25000;

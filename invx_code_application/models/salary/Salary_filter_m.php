@@ -295,7 +295,7 @@ class Salary_filter_m extends CI_Model {
 				$generate_m = $generate_start_date->format("F");
 				$salary_master_data["salm_month_year_title"] = strtoupper($generate_m) . "-" . $generate_y;
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$company_name = 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP';
+				$company_name = 'COMPANY NAME : SDL';
 				$count = 1;
 
 				/*start code for get salary month and year*/

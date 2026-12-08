@@ -113,7 +113,7 @@
             <li class="qualification-header"><a href="#colored-justified-tab2" data-toggle="tab"><i class="icon-graduation2 position-left"></i>Qualification</a></li>
             <li><a href="#colored-justified-tab3" data-toggle="tab"><i class="icon-portfolio position-left"></i>Work Experience</a></li>
             <li><a href="#colored-justified-tab5" data-toggle="tab"><i class="icon-library2 position-left"></i>Bank Details</a></li>
-            <li><a href="#colored-justified-tab6" data-toggle="tab"><i class="icon-cog52 position-left"></i>Hardware &amp; Software</a></li>
+            <?php /* <li><a href="#colored-justified-tab6" data-toggle="tab"><i class="icon-cog52 position-left"></i>Hardware &amp; Software</a></li> */ ?>
             <li><a href="#colored-justified-tab7" data-toggle="tab"><i class="icon-file-empty position-left"></i>Documents</a></li>
          </ul>
       </div>
@@ -160,7 +160,7 @@
                                        <?php echo form_error('uacc_email'); ?>
                                     </div>
                                     <div class="col-lg-2 col-md-2 col-sm-2 col-xs-2 div_emp_email_postfix">
-                                       <span class="form-control col-lg-2 col-md-2 col-sm-2 col-xs-2 static_emp_email_postfix">@innvonix.com</span>
+                                       <span class="form-control col-lg-2 col-md-2 col-sm-2 col-xs-2 static_emp_email_postfix">@sdl.com</span>
                                     </div>
                                  </div>
                                  <div class="form-group">
@@ -1488,7 +1488,7 @@
                               <tr data-id="<?php echo $value['exp_id'] ?>" class="emp_user_tr_cls" id="ex_tr_<?php echo $value['exp_id'] ?>">
                                  <td><a  data-id='<?php echo $value['exp_id'] ?>' class='custom-arrow-link' href='javascript:void(0)'><i class='custom-arrow-report icon-arrow-right22 exp-a-icon'></i></a></td>
                                  <td><?php echo $value['company']. "<br/>".$value['designation']; ?></td>
-                                 <td><?php echo "&#8377; ". $value['salary']; ?></td>
+                                 <td><?php echo "$ ". $value['salary']; ?></td>
                                  <td>
                                  <?php 
                                  if($value['exp_period']){
@@ -1511,7 +1511,7 @@
                                     <div class="panel-body">
                                        <p>Company Name:  <b><?php echo $value['company']; ?></b></p>
                                        <p>Designation:  <b><?php echo $value['designation']; ?></b></p>
-                                       <p>Salary PM:  <b><?php echo "&#8377; ". $value['salary']; ?></b></p>
+                                       <p>Salary PM:  <b><?php echo "$ ". $value['salary']; ?></b></p>
                                           <?php 
                                           if($value['exp_period']){
                                              $date_explode = explode(" ",$value['exp_period']);                                             
@@ -1551,7 +1551,7 @@
                         </h4>
                      </div>
                      <div class="panel-body">
-                        <label class="bank_note" style="padding-left: 7px;">Note: Please make sure bank details are correct as salary get credited into this account till you have salary account open by Innvonix.</label>
+                        <label class="bank_note" style="padding-left: 7px;">Note: Please make sure bank details are correct as salary get credited into this account till you have salary account open by SDL.</label>
                         <div class="form-group">
                            <label class="control-label col-lg-3 col-md-3 col-sm-3 col-xs-3 bank-label-cls">Name As Per Bank Account:</label>
                            <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
@@ -1636,73 +1636,73 @@
                   </div>
                </div>
             </div>
-            <div class="tab-pane" id="colored-justified-tab6">
-               <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 ver-content">
-                  <div class="panel panel-white">
-                     <?php
-                        if ($is_assets_available && isset($assets_list) && !empty($assets_list) && count($assets_list) > 0) {
-                        	if (isset($attribute_list) && !empty($attribute_list) && count($attribute_list) > 0) {
-                        		$attribute_list_column_aatb_asst_id = array_column($attribute_list, "aatb_asst_id");
-                        		foreach ($assets_list as $assets_list_key => $assets_list_value) {
-                        			if (in_array($assets_list_value["asst_id"], $attribute_list_column_aatb_asst_id)) {
-                        				?>
-                     <div class="panel-heading">
-                        <h4 class="text-semibold panel-title theme-color">
-                           <?php echo $assets_list_value["asst_title"]; ?>
-                        </h4>
-                     </div>
-                     <div class="panel-body">
-                        <?php
-                           foreach ($attribute_list as $attr_key => $attr_value) {
-                           					if (intval($assets_list_value["asst_id"]) === intval($attr_value["aatb_asst_id"])) {
-                           
-                           						if (intval($attr_value["aatb_type"]) == 1) {
-                           
-                           							$field_value = NULL;
-                           							$temp_value = set_value(strval($attr_value["aatb_id"]));
-                           							if (isset($temp_value) && !empty($temp_value)) {
-                           								$field_value = $temp_value;
-                           							} else {
-                           								if ($is_update && isset($attribute_input_data) && !empty($attribute_input_data)) {
-                           									foreach ($attribute_input_data as $post_key => $post_value) {
-                           										if (intval($attr_value["aatb_id"]) === intval($post_value["field"])) {
-                           											$field_value = strval($post_value["field_value"]);
-                           										}
-                           									}
-                           								}
-                           							}
-                           							?>
-                        <div class="form-group">
-                           <label class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2" for="<?php echo strval($attr_value["aatb_id"]); ?>">
-                           <?php echo $attr_value["aatb_title"]; ?>
-                           <?php echo ((isset($attr_value["aatb_is_require"]) && boolval($attr_value["aatb_is_require"])) ? '<span class="required">*</span>' : NULL); ?>
-                           </label>
-                           <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
-                              <input
-                                 value="<?php echo $field_value; ?>"
-                                 id="<?php echo strval($attr_value["aatb_id"]); ?>"
-                                 name="<?php echo strval($attr_value["aatb_id"]); ?>"
-                                 type="text"
-                                 <?php echo ((isset($attr_value["aatb_is_require"]) && boolval($attr_value["aatb_is_require"])) ? 'required="required"' : NULL); ?>
-                                 class="form-control"/>
-                              <?php echo form_error(strval($attr_value["aatb_id"])); ?>
-                           </div>
-                        </div>
-                        <?php
-                           }
-                           					}
-                           				}
-                           				?>
-                     </div>
-                     <?php
-                        }
-                        		}
-                        	}
-                        }
-                        ?>
-                  </div>
-               </div>
-            </div>
+             <?php /* <div class="tab-pane" id="colored-justified-tab6">
+                <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 ver-content">
+                   <div class="panel panel-white">
+                      <?php
+                         if ($is_assets_available && isset($assets_list) && !empty($assets_list) && count($assets_list) > 0) {
+                         	if (isset($attribute_list) && !empty($attribute_list) && count($attribute_list) > 0) {
+                         		$attribute_list_column_aatb_asst_id = array_column($attribute_list, "aatb_asst_id");
+                         		foreach ($assets_list as $assets_list_key => $assets_list_value) {
+                         			if (in_array($assets_list_value["asst_id"], $attribute_list_column_aatb_asst_id)) {
+                         				?>
+                      <div class="panel-heading">
+                         <h4 class="text-semibold panel-title theme-color">
+                            <?php echo $assets_list_value["asst_title"]; ?>
+                         </h4>
+                      </div>
+                      <div class="panel-body">
+                         <?php
+                            foreach ($attribute_list as $attr_key => $attr_value) {
+                            					if (intval($assets_list_value["asst_id"]) === intval($attr_value["aatb_asst_id"])) {
+                            
+                            						if (intval($attr_value["aatb_type"]) == 1) {
+                            
+                            							$field_value = NULL;
+                            							$temp_value = set_value(strval($attr_value["aatb_id"]));
+                            							if (isset($temp_value) && !empty($temp_value)) {
+                            								$field_value = $temp_value;
+                            							} else {
+                            								if ($is_update && isset($attribute_input_data) && !empty($attribute_input_data)) {
+                            									foreach ($attribute_input_data as $post_key => $post_value) {
+                            										if (intval($attr_value["aatb_id"]) === intval($post_value["field"])) {
+                            											$field_value = strval($post_value["field_value"]);
+                            										}
+                            									}
+                            								}
+                            							}
+                            							?>
+                         <div class="form-group">
+                            <label class="control-label col-lg-2 col-md-2 col-sm-2 col-xs-2" for="<?php echo strval($attr_value["aatb_id"]); ?>">
+                            <?php echo $attr_value["aatb_title"]; ?>
+                            <?php echo ((isset($attr_value["aatb_is_require"]) && boolval($attr_value["aatb_is_require"])) ? '<span class="required">*</span>' : NULL); ?>
+                            </label>
+                            <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
+                               <input
+                                  value="<?php echo $field_value; ?>"
+                                  id="<?php echo strval($attr_value["aatb_id"]); ?>"
+                                  name="<?php echo strval($attr_value["aatb_id"]); ?>"
+                                  type="text"
+                                  <?php echo ((isset($attr_value["aatb_is_require"]) && boolval($attr_value["aatb_is_require"])) ? 'required="required"' : NULL); ?>
+                                  class="form-control"/>
+                               <?php echo form_error(strval($attr_value["aatb_id"])); ?>
+                            </div>
+                         </div>
+                         <?php
+                            }
+                            					}
+                            				}
+                            				?>
+                      </div>
+                      <?php
+                         }
+                         		}
+                         	}
+                         }
+                         ?>
+                   </div>
+                </div>
+             </div> */ ?>
             <div class="tab-pane" id="colored-justified-tab7">
                <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 ver-content">
                   <div class="panel panel-white">

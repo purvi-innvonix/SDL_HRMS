@@ -108,6 +108,89 @@ class Leave_page_m extends CI_Model {
 
 		return $return_data;
 	}
+
+	/**
+	 * Build the leave balance DataTables query (shared by list + count methods).
+	 */
+	private function _build_leave_balance_datatables_query($startYear = NULL, $endYear = NULL) {
+		// Get user statuses for status-based filtering
+		$this->db->select('t3.uacc_ext_join_status');
+		$this->db->from('user_accounts t2');
+		$this->db->join('user_accounts_extrainfo t3', 't2.uacc_id = t3.uacc_id', 'inner');
+		$this->db->where('t2.uacc_active', TRUE);
+		$this->db->where('t2.is_admin', FALSE);
+		$status_query = $this->db->get();
+		$user_statuses = $status_query->result_array();
+		$statuses = array_unique(array_column($user_statuses, 'uacc_ext_join_status'));
+
+		// Main query
+		$sql_select = array("t1.*", "t2.uacc_id", "t2.first_name", "t2.last_name", "t2.uacc_email", "t3.uacc_ext_join_status", "t3.uacc_ext_join_date");
+		$this->db->select($sql_select);
+		$this->db->from('leave_details t1');
+		$this->db->join('user_accounts t2', 't1.uacc_id = t2.uacc_id', 'inner');
+		$this->db->join('user_accounts_extrainfo t3', 't2.uacc_id = t3.uacc_id', 'inner');
+		$this->db->where('t2.uacc_active', TRUE);
+		$this->db->where('t2.is_admin', FALSE);
+		$this->db->order_by('t2.first_name', 'asc');
+
+		if (!empty($startYear) && !empty($endYear)) {
+			$this->db->where('t1.start_year', $startYear);
+			$this->db->where('t1.end_year', $endYear);
+		}
+
+		// Apply status-based conditions
+		if (!empty($statuses)) {
+			$this->db->group_start();
+			foreach ($statuses as $status) {
+				if ($status == 1) {
+					$this->db->or_group_start();
+					$this->db->where('t3.uacc_ext_join_status', 1);
+					$this->db->where('t1.is_intern', 0);
+					$this->db->where('t1.is_probation', 0);
+					$this->db->group_end();
+				} elseif ($status == 2) {
+					$this->db->or_group_start();
+					$this->db->where('t3.uacc_ext_join_status', 2);
+					$this->db->where('t1.is_probation', 1);
+					$this->db->where('t1.is_intern', 0);
+					$this->db->group_end();
+				} elseif ($status == 3) {
+					$this->db->or_group_start();
+					$this->db->where('t3.uacc_ext_join_status', 3);
+					$this->db->where('t1.is_intern', 1);
+					$this->db->where('t1.is_probation', 0);
+					$this->db->group_end();
+				}
+			}
+			$this->db->group_end();
+		}
+	}
+
+	public function get_datatables_leave_balance($startYear = NULL, $endYear = NULL) {
+		$this->_build_leave_balance_datatables_query($startYear, $endYear);
+		if (isset($_POST['length']) && intval($_POST['length']) != -1) {
+			$this->db->limit(intval($_POST['length']), intval($_POST['start']));
+		}
+		return $this->db->get()->result_array();
+	}
+
+	public function count_filtered_leave_balance($startYear = NULL, $endYear = NULL) {
+		$this->_build_leave_balance_datatables_query($startYear, $endYear);
+		return $this->db->get()->num_rows();
+	}
+
+	public function count_all_leave_balance($startYear = NULL, $endYear = NULL) {
+		$this->db->from('leave_details t1');
+		$this->db->join('user_accounts t2', 't1.uacc_id = t2.uacc_id', 'inner');
+		$this->db->join('user_accounts_extrainfo t3', 't2.uacc_id = t3.uacc_id', 'inner');
+		$this->db->where('t2.uacc_active', TRUE);
+		$this->db->where('t2.is_admin', FALSE);
+		if (!empty($startYear) && !empty($endYear)) {
+			$this->db->where('t1.start_year', $startYear);
+			$this->db->where('t1.end_year', $endYear);
+		}
+		return $this->db->count_all_results();
+	}
 	
 	public function is_exits($id = NULL) {
 		$return_value = FALSE;

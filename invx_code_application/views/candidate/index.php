@@ -382,7 +382,7 @@ $user_letters_path = base_url().$user_letters_path;
                 <ul class="nav nav-tabs nav-tabs-highlight can-nav-tab" style="margin-bottom: 0px; display: inline-block; border-bottom: none;">
                     <li class="active can-app-li" id="can-app-li"><a href="#can-list-div" class="letter-home-a text-bold" id="can-list-tab" data-toggle="tab">Applicant </a></li>
                     <li class="can-offer-li" id="can-offer-li"><a href="#can-offer-list-div" class="letter-home-a text-bold" data-toggle="tab" id="can-offer-tab">All Round Clear</a></li>
-                    <li class="can-added-nims-li" id="can-added-nims-li"><a href="#can-added-nims" class="letter-home-a text-bold" data-toggle="tab" id="can-added-nims-tab">Added Into NIMS</a></li>
+                    <li class="can-added-nims-li" id="can-added-nims-li"><a href="#can-added-nims" class="letter-home-a text-bold" data-toggle="tab" id="can-added-nims-tab">Added Into SDL</a></li>
                 </ul>
                 <div class="page-header page-header-default" style="display: inline-block; position: relative; box-shadow: none !important; float: right;">
                         <?php
@@ -1066,10 +1066,10 @@ $user_letters_path = base_url().$user_letters_path;
                                 var desination_path = "<?php echo $desination_path; ?>";
                                 var result_url  = desination_path+candidate_id+"_candidate.pdf";
                                 var result_down = "<a href='"+result_url+"' class='offer-caret-value' target='_blank' title='Result'><i class='icon-profile font-offer-lg theme-color'></i></a>";
-                                result_display = '<label class="off-result-dis offer-caret-label">Innvonix Form:  '+result_down+'</label>';
+                                result_display = '<label class="off-result-dis offer-caret-label">SDL Form:  '+result_down+'</label>';
                             }else if(aws_cand_result){
                                 var result_down = "<a href='"+result_url+"' class='offer-caret-value' target='_blank' title='Result'><i class='icon-profile font-offer-lg theme-color'></i></a>";
-                                result_display = '<label class="off-result-dis offer-caret-label">Innvonix Form:  '+result_down+'</label>';
+                                result_display = '<label class="off-result-dis offer-caret-label">SDL Form:  '+result_down+'</label>';
                             }
 
                             if(aws_cand_offer_letter && !cand_is_emp){

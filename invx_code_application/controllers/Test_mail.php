@@ -26,7 +26,7 @@ class Test_mail extends CI_Controller {
                     $config['smtp_host']    = 'ssl://smtp.gmail.com';
                     $config['smtp_port']    = '465';
                     $config['smtp_timeout'] = '7';
-                    $config['smtp_user']    = 'innvonix2016@gmail.com';
+                    $config['smtp_user']    = 'SDL2016@gmail.com';
                     $config['smtp_pass']    = 'uxuxzcptvhqavbrn';
                     $config['charset']    = 'utf-8';
                     $config['newline']    = "\r\n";
@@ -35,8 +35,8 @@ class Test_mail extends CI_Controller {
 
                     $this->email->initialize($config);
 
-                    $this->email->from('yashpal.modi@innvonix.com', 'Chetan Kukadiya');
-                    $this->email->to('yashpal.modi@innvonix.com'); 
+                    $this->email->from('yashpal.modi@gmail.com', 'Chetan Kukadiya');
+                    $this->email->to('yashpal.modi@gmail.com'); 
                     $this->email->subject('Email');
                     $this->email->message('The email class.');  
 
@@ -70,7 +70,7 @@ class Test_mail extends CI_Controller {
             $config['smtp_host']    = 'ssl://smtp.gmail.com';
             $config['smtp_port']    = '465';
             $config['smtp_timeout'] = '7';
-            $config['smtp_user']    = 'innvonix2016@gmail.com';
+            $config['smtp_user']    = 'SDL2016@gmail.com';
             $config['smtp_pass']    = 'uxuxzcptvhqavbrn';
             $config['charset']    = 'utf-8';
             $config['newline']    = "\r\n";
@@ -79,8 +79,8 @@ class Test_mail extends CI_Controller {
 
             $this->email->initialize($config);
 
-            $this->email->from('yashpal.modi@innvonix.com', 'Chetan Kukadiya');
-            $this->email->to('yashpal.modi@innvonix.com'); 
+            $this->email->from('yashpal.modi@gmail.com', 'Chetan Kukadiya');
+            $this->email->to('yashpal.modi@gmail.com'); 
             $this->email->subject('Email');
             $this->email->message('The email class.');  
 

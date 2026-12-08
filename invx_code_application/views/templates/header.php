@@ -189,7 +189,7 @@ $(document).on('click', "#redirect-link", function(e) {
 <div class="navbar navbar-inverse ">
     <div class="navbar-header">
         <a class="navbar-brand" id="header-logo-a" href="<?php echo base_url_cnt(); ?>">
-            <img id="header-logo-i" src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+            <img id="header-logo-i" src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo1.png'; ?>" alt="Logo">*/ ?>
         </a>
         <ul class="nav navbar-nav pull-right visible-xs-block">

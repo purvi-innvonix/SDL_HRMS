@@ -202,7 +202,7 @@ if ($is_set_new_password) {
                                     <div class="text-center">
                                         <!-- <div class="icon-object border-slate-300 text-slate-300"><i class="icon-reading"></i></div> -->
                                         <div class="invx-logo">
-                                            <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+                                            <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
                                             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo2.png'; ?>" alt="Logo"> */ ?>
                                         </div>
                                         <h2>Hello, Sports Community!!!</h2a>
@@ -263,7 +263,7 @@ if ($is_set_new_password) {
 
                                     <div class="text-center">
                                         <div class="invx-logo">
-                                            <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+                                            <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
                                             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo2.png'; ?>" alt="Logo">*/ ?>
                                         </div>
                                         <hr>
@@ -277,7 +277,7 @@ if ($is_set_new_password) {
                                         <input id="user_name" style="display:none" placeholder="Username" type="text" name="user_name">
                                         <input id="pas1" style="display:none" type="password" name="pas1">
                                         <input type="text" class="form-control" autofill="off" autocomplete="off" placeholder="Username" name="reg_username" id="reg_username" required>
-                                        <span class="input-group-addon usericonbox">@innvonix.com</span>
+                                        <span class="input-group-addon usericonbox">@gmail.com</span>
 
                                         <!-- <div class="form-control-feedback">
                                             <i class="icon-mail5 text-muted"></i>
@@ -287,7 +287,7 @@ if ($is_set_new_password) {
                                             <input id="pas1" style="display:none" type="password" name="pas1">
                                             <span class="input-group-addon"><i class="icon-mail5 text-muted"></i></span>
                                             <input type="text" class="form-control" autofill="off" autocomplete="off" placeholder="Username" name="reg_username" id="reg_username" required>
-                                            <span class="input-group-addon">@innvonix.com</span>
+                                            <span class="input-group-addon">@gmail.com</span>
                                         </div> -->
                                         <?php echo form_error('reg_username'); ?>
                                     </div>
@@ -362,7 +362,7 @@ if ($is_set_new_password) {
 
                                     <div class="text-center">
                                         <div class="invx-logo">
-                                            <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+                                            <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
                                             <?php/*<img src="<?php echo base_url() . 'assets/images/invx_logo2.png'; ?>" alt="Logo">*/?>
                                         </div>
                                         <hr>
@@ -416,7 +416,7 @@ if ($this->uri->segment(4) === FALSE) {
                             <input type="hidden" name="sid" value="<?php echo $sid; ?>"/>
                                     <div class="text-center">
                                         <div class="invx-logo">
-                                            <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+                                            <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
                                             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo2.png'; ?>" alt="Logo"> */?>
                                         </div>
                                         <hr>
@@ -481,7 +481,7 @@ if ($this->uri->segment(4) === FALSE) {
                             <input type="hidden" name="sid" value="<?php echo $sid; ?>"/>
                                     <div class="text-center">
                                         <div class="invx-logo">
-                                            <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+                                            <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
                                             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo2.png'; ?>" alt="Logo"> */?>
                                         </div>
                                         <hr>
@@ -521,7 +521,7 @@ if ($this->uri->segment(4) === FALSE) {
 
                         <!-- Footer -->
                         <div class="footer text-muted text-center">
-                            &copy; 2018. All Rights Reserved. Innvonix Technologies.
+                            &copy; 2018. All Rights Reserved. SDL.
                         </div>
                         <!-- /footer -->
                     </div>
@@ -774,7 +774,7 @@ if ($this->uri->segment(4) === FALSE) {
             //     /*$.validator.addMethod('notAllowName', function (value, element) {
             //         console.log("value", value)
             //             return (value != '@' );
-            //         }, 'Not allow to input  @innvonix.com');*/
+            //         }, 'Not allow to input  @gmail.com');*/
 
             //     $(".form-validate5").validate({
             //         onkeyup: false,
@@ -939,14 +939,14 @@ if ($this->uri->segment(4) === FALSE) {
             //not allow to add @ with below word
             $(document).ready(function () {
                 var txtBox = $('#reg_username');
-                var blackList = ['@', 'innvonix', '.com'];
+                var blackList = ['@', 'sdl', '.com'];
 
                 function checkBlackList(str) {
                     $.each(blackList, function (i, n) {
                         if (new RegExp(n, "i").test(str)) {
                             txtBox.val(txtBox.val().replace(new RegExp(n, "gi"), ""));
                             $(".not-allow-at").remove();
-                            $("#reg_username").after(' <label id="reg_username-error" class="validation-error-label not-allow-at">Not allow to input  @innvonix.com </label>');
+                            $("#reg_username").after(' <label id="reg_username-error" class="validation-error-label not-allow-at">Not allow to input  @gmail.com </label>');
                             return false;
                         }
                     })

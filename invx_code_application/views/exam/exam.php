@@ -8,7 +8,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
 
-        <title>Exam | Innvonix Tech</title>
+        <title>Exam | SDL</title>
 
         <!-- Bootstrap -->
         <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -416,7 +416,7 @@ $disabled_next = (intval($next_id) == (count($output_data['question_list']))) ? 
 <!-- footer content -->
 <footer style="margin-left: 0;">
     <div class="pull-right">
-        Innvonix Tech Solutions</div>
+        SDL</div>
     <div class="clearfix"></div>
 </footer>
 <!-- /footer content -->

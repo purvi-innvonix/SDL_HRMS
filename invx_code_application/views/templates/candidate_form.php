@@ -15,7 +15,7 @@ $orgLogoPath = $logo_path_url.$orgLogo;
 		<tbody>
 			<tr>
 				<td style="text-align:center;">
-					<img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo" width="200">
+					<img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo" width="200">
 					<?php /*<img src="<?php echo FCPATH . 'assets/images/invx_logo2.png'; ?>" width="200" /> */?>
 				</td>
 			</tr>
@@ -153,7 +153,7 @@ $orgLogoPath = $logo_path_url.$orgLogo;
 								<b>Total Experience: </b><?=$candidate['cand_exp_year']?> Year <?=$candidate['cand_exp_month']?> Month
 							</td>
 							<td>
-								<b>Expected CTC p.m.: </b> <span style="font-family: DejaVu Sans; sans-serif;">&#8377; </span> <?=money_format('%!i', $candidate['cand_expectation'])?>
+								<b>Expected CTC p.m.: </b> <span style="font-family: DejaVu Sans; sans-serif;">$ </span> <?=money_format('%!i', $candidate['cand_expectation'])?>
 							</td>
 							<td>
 								<b>Notice Period: </b><?=$candidate['cand_notice_period']?>
@@ -223,8 +223,8 @@ $orgLogoPath = $logo_path_url.$orgLogo;
 								<td height="15"><?=$wk['company']?></td>
 								<td height="15"><?=$wk['designation']?></td>
 								<td height="15"><?=$wk['exp_period']?></td>
-								<td height="15"><span style="font-family: DejaVu Sans; sans-serif;">&#8377; </span> <?=money_format('%!i', $wk['salary'])?></td>
-								<td height="15"><span style="font-family: DejaVu Sans; sans-serif;">&#8377; </span> <?=money_format('%!i', $wk['in_hand_pm'])?></td>
+								<td height="15"><span style="font-family: DejaVu Sans; sans-serif;">$ </span> <?=money_format('%!i', $wk['salary'])?></td>
+								<td height="15"><span style="font-family: DejaVu Sans; sans-serif;">$ </span> <?=money_format('%!i', $wk['in_hand_pm'])?></td>
 								<td height="15"><?=$wk['last_increase_month_year']?></td>
 								<td height="15"><?=$wk['reason_for_leave']?></td>
 							</tr>

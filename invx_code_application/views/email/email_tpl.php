@@ -363,7 +363,7 @@ if (isset($mail_body)) {
                                 <td width='50'>
                                     <div class='contentEditableContainer contentFacebookEditable'>
                                         <div class='contentEditable' style='text-align: center;color:#AAAAAA;'>
-                                            <a href="https://www.facebook.com/InnvonixTechnologies/">
+                                            <a href="https://www.facebook.com/SDL/">
                                             <img src="<?php echo $image_url; ?>facebook.png" alt="facebook" width='40' height='40' data-max-width="40" data-customIcon="true" border="0" >
                                             </a>
                                         </div>
@@ -373,7 +373,7 @@ if (isset($mail_body)) {
                                 <td width='50'>
                                     <div class='contentEditableContainer contentTwitterEditable'>
                                         <div class='contentEditable' style='text-align: center;color:#AAAAAA;'>
-                                        <a href="https://twitter.com/innvonix">
+                                        <a href="https://twitter.com/sdl">
                                             <img src="<?php echo $image_url; ?>twitter.png" alt="twitter" width='40' height='40' data-max-width="40" data-customIcon="true" border="0">
                                         </a>
                                         </div>
@@ -383,7 +383,7 @@ if (isset($mail_body)) {
                                 <td width='50'>
                                     <div class='contentEditableContainer contentImageEditable'>
                                         <div class='contentEditable' style='text-align: center;color:#AAAAAA;'>
-                                        <a href="https://in.pinterest.com/innvonixTech/">
+                                        <a href="https://in.pinterest.com/sdl/">
                                             <img src="<?php echo $image_url; ?>red.png" alt="Pinterest" width='40' height='40' data-max-width="40" border="0">
                                         </a>
                                         </div>
@@ -393,7 +393,7 @@ if (isset($mail_body)) {
                                 <td width='50'>
                                     <div class='contentEditableContainer contentImageEditable'>
                                         <div class='contentEditable' style='text-align: center;color:#AAAAAA;'>
-                                        <a href="https://www.linkedin.com/company/innvonix-technologies">
+                                        <a href="https://www.linkedin.com/company/sdl">
                                             <img src="<?php echo $image_url; ?>blue.png" alt="linkedin" width='40' height='40' data-max-width="40" border="0">
                                         </a>
                                         </div>
@@ -403,7 +403,7 @@ if (isset($mail_body)) {
                                 <td width='50'>
                                     <div class='contentEditableContainer contentImageEditable'>
                                         <div class='contentEditable' style='text-align: center;color:#AAAAAA;'>
-                                        <a href="https://plus.google.com/+InnvonixTechnologiesLLP">
+                                        <a href="https://plus.google.com/+sdl">
                                             <img src="<?php echo $image_url; ?>g+.png" alt="Google+" width='40' height='40' data-max-width="40" data-customIcon="true" border="0">
                                         </a>
                                         </div>
@@ -413,7 +413,7 @@ if (isset($mail_body)) {
                                 <td width='50'>
                                     <div class='contentEditableContainer contentImageEditable'>
                                         <div class='contentEditable' style='text-align: center;color:#AAAAAA;'>
-                                        <a href="https://www.instagram.com/innvonix/">
+                                        <a href="https://www.instagram.com/sdl/">
                                             <img src="<?php echo $image_url; ?>instagram.png" alt="Instagram" width='40' height='40' data-max-width="40" data-customIcon="true" border="0">
                                         </a>
                                         </div>

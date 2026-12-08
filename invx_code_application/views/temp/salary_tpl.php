@@ -5,10 +5,10 @@
                 <img src="<?php echo base_url() . 'assets/images/logo.png'; ?>" alt="" />
             </td>
 
-            <td colspan="4" style="border-left-color:#fff;"><b style="font-size:10pt;" >Innvonix Technologies LLP,</b><br/>
+            <td colspan="4" style="border-left-color:#fff;"><b style="font-size:10pt;" >SDL,</b><br/>
                 210 Atlantis Enclave,Opp Maruti Row House,Subhash Chowk,<br/>
                 Memnagar, Ahmedabad-380052<br/>
-                <b>Website:</b> www.innvonix.com | <b>E-mail:</b> info@innvonix.com
+                <b>Website:</b> www.sdl.com | <b>E-mail:</b> info@sdl.com
             </td>
         </tr>
         <tr>

@@ -197,8 +197,8 @@ if (isset($output_data, $output_data["user_allowance_data"]) && !empty($output_d
         echo '<tr data-id="' . $id . '">';
         echo "<td>".$sr_no."</td>";
         echo "<td class='list_appraisal_title'><a target='_blank' href='" . $temp_profile_link . "'>" . $title . "</a></td>";
-        echo "<td>" . "&#8377; " . number_format($value["spal_old_salary"]) . "</td>";
-        echo "<td>" . "&#8377; " . number_format($value["spal_increment_amount"]) . "</td>";
+        echo "<td>" . "$ " . number_format($value["spal_old_salary"]) . "</td>";
+        echo "<td>" . "$ " . number_format($value["spal_increment_amount"]) . "</td>";
         echo "<td class='list_appraisal_title' data-order='" . $spal_applicable_date->getTimestamp() . "'>" . $spal_applicable_date->format('F,Y') . "</td>";
        // echo "<td data-order='" . $created_date->getTimestamp() . "'>" . $created_date->format('j M, Y') . "</td>";
         //echo "<td >" . $spal_reason . "</td>";

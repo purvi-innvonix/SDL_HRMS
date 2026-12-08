@@ -37,7 +37,7 @@
     <div class="container" style="max-width: 800px;margin: 0 auto;">
         <p>Dear Nixter,</p>
         <p>Warm welcome to Nixter's family..!</p>
-        <p>Please find list of tools, processes and way to use (written in comment) that we're using in Innvonix.</p>
+        <p>Please find list of tools, processes and way to use (written in comment) that we're using in SDL.</p>
         <p>If you find any issues with understanding please <span class="highlight">Khushboo</span> know.</p>
         <p>Please reply this email with update in status column Done / Pending points today.</p>
         <p>I have added you in Clockify and Mattermost. Respective Team Lead, please add in Trello.</p>
@@ -56,11 +56,11 @@
             <tbody>
                 <tr>
                     <td>1</td>
-                    <td>NIMS</td>
+                    <td>SDL</td>
                     <td>HRM System</td>
-                    <td><a href="https://nims.innvonix.com/" style = "color: #004a9f; text-decoration: none;">NIMS</a></td>
+                    <td><a href="https://nims.sdl.com/" style = "color: #004a9f; text-decoration: none;">SDL</a></td>
                     <td></td>
-                    <td>NIMS is essential tools developed by and for Nixters. HR will give you the glimpse how to use it. Keep your NIMS password memorized and NIMS will memorize rest all platform passwords for you.</td>
+                    <td>SDL is essential tools developed by and for Nixters. HR will give you the glimpse how to use it. Keep your SDL password memorized and SDL will memorize rest all platform passwords for you.</td>
                 </tr>
                 <tr>
                     <td>2</td>
@@ -82,7 +82,7 @@
                     <td>4</td>
                     <td>Snowflakes</td>
                     <td>Add Passwords</td>
-                    <td><a href="https://nims.innvonix.com/password/create/" style = "color: #004a9f; text-decoration: none;">NIMS</a></td>
+                    <td><a href="https://nims.sdl.com/password/create/" style = "color: #004a9f; text-decoration: none;">SDL</a></td>
                     <td></td>
                     <td>Add your all above (1 to 11) passwords here by today EOD + VPN password.</td>
                 </tr>
@@ -123,19 +123,19 @@
                     <td>Social Media Accounts</td>
                     <td>Like, Follow & Review on Company Pages</td>
                     <td>
-                        <a href="https://www.innvonix.com/">Google Review</a><br>
-                        <a href="https://www.glassdoor.co.in/Overview/Working-at-Innvonix-Technologies-EI_IE1369015.11,32.htm">Glass Door</a><br>
-                        <a href="https://www.instagram.com/innvonix/">Instagram</a><br>
-                        <a href="https://www.linkedin.com/company/innvonix-techsolutions/">LinkedIn</a><br>
-                        <a href="https://x.com/innvonix">Twitter</a><br>
-                        <a href="https://www.facebook.com/InnvonixTechSolutions/">Facebook</a>
+                        <a href="https://www.sdl.com/">Google Review</a><br>
+                        <a href="https://www.glassdoor.co.in/Overview/Working-at-SDL-Technologies-EI_IE1369015.11,32.htm">Glass Door</a><br>
+                        <a href="https://www.instagram.com/sdl/">Instagram</a><br>
+                        <a href="https://www.linkedin.com/company/sdl/">LinkedIn</a><br>
+                        <a href="https://x.com/sdl">Twitter</a><br>
+                        <a href="https://www.facebook.com/SDL/">Facebook</a>
                     </td>
                     <td></td>
-                    <td>Like & Follow our company pages. Based on your conversation ensued till date, help us with your 1 or 2 linear review on Google Review, Glassdoor and Facebook. Revert us on same mail trail once this process is done. P.N. Make sure you use your Innvonix email account to make these accounts.</td>
+                    <td>Like & Follow our company pages. Based on your conversation ensued till date, help us with your 1 or 2 linear review on Google Review, Glassdoor and Facebook. Revert us on same mail trail once this process is done. P.N. Make sure you use your SDL email account to make these accounts.</td>
                 </tr>
             </tbody>
         </table>
-        <p>P.N. Make sure you use your Innvonix email account to make these accounts.</p>
+        <p>P.N. Make sure you use your SDL email account to make these accounts.</p>
     </div>
 </body>
 </html>

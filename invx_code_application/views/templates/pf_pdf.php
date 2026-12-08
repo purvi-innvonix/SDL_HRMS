@@ -2,7 +2,7 @@
     <tbody>
         <tr>
             <td align="center" colspan="12" style="font-size:12pt;">
-            COMPANY NAME : INNVONIX TECHNOLOGIES LLP (<?php echo $salm_month_year_title; ?>)
+            COMPANY NAME : SDL (<?php echo $salm_month_year_title; ?>)
             </td>
         </tr>
         <tr>

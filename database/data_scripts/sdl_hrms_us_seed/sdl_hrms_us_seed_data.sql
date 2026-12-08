@@ -12,7 +12,7 @@
 --   projects, tasks, timesheets, assets, recruitment, resignation, or files.
 --
 -- * This script creates only the two HRMS-only roles stated in the ODT. Their
---   group privilege rows are copies of the existing NIMS administrator setup;
+--   group privilege rows are copies of the existing SDL administrator setup;
 --   no existing role, privilege, or user assignment is changed.
 -- * user_accounts is the legacy HRMS employee-record owner; creating one does
 --   not create, invite, link, or synchronize an SDL user.
@@ -313,10 +313,10 @@ WHERE NOT EXISTS (
 
 -- ============================================================================
 -- 4. HRMS ROLES REQUIRED BY THE SDL BRIEF
--- These are HRMS-only roles, visible through the existing NIMS Roles screen.
+-- These are HRMS-only roles, visible through the existing SDL Roles screen.
 -- No SDL user, permission, SSO, or synchronization record is created.
 -- The ODT defines no new privilege matrix, so both roles reuse (copy) the
--- already-configured NIMS administrator privileges without changing the
+-- already-configured SDL administrator privileges without changing the
 -- source group or any existing user's permissions.
 -- ============================================================================
 SET @sdl_source_admin_group = (

@@ -1,5 +1,5 @@
 -- ============================================================================
--- NIMS DATA CLEAR SCRIPT
+-- SDL DATA CLEAR SCRIPT
 -- ============================================================================
 -- Purpose: Clear all user data except admin accounts and related content
 -- Safety: Preserves admin users (is_admin = 1) and their roles/privileges
@@ -217,3 +217,58 @@ TRUNCATE TABLE `leave_details`;
 TRUNCATE TABLE `leave_balance_audit`;
 TRUNCATE TABLE `new_task_timesheets`;
 TRUNCATE TABLE `timesheet_acknowledgements`;
+
+-- ============================================================================
+-- 13. TRUNCATE ALL TABLES POPULATED BY nims_dynamic_hrms_data.sql
+-- ============================================================================
+SET FOREIGN_KEY_CHECKS = 0;
+
+TRUNCATE TABLE `options`;
+TRUNCATE TABLE `answers_mstr`;
+TRUNCATE TABLE `resignation_reasons`;
+TRUNCATE TABLE `resignation_sub_reasons`;
+TRUNCATE TABLE `practical_task`;
+TRUNCATE TABLE `kra_master`;
+TRUNCATE TABLE `kra_details`;
+TRUNCATE TABLE `kra_contents`;
+TRUNCATE TABLE `candidate`;
+TRUNCATE TABLE `invite_master`;
+TRUNCATE TABLE `user_account_salary`;
+TRUNCATE TABLE `tds_deduction`;
+TRUNCATE TABLE `salary_credited`;
+TRUNCATE TABLE `monthly_working_days`;
+TRUNCATE TABLE `user_vise_working_days`;
+TRUNCATE TABLE `project_master`;
+TRUNCATE TABLE `project_sprints`;
+TRUNCATE TABLE `task_masters`;
+TRUNCATE TABLE `task_assign_users`;
+TRUNCATE TABLE `user_kra`;
+TRUNCATE TABLE `user_kra_rating`;
+TRUNCATE TABLE `cost_settings`;
+TRUNCATE TABLE `assets_user_masters`;
+TRUNCATE TABLE `assets_manage_masters`;
+TRUNCATE TABLE `assets_main_masters`;
+TRUNCATE TABLE `vendor_managements`;
+TRUNCATE TABLE `password_group`;
+TRUNCATE TABLE `password_group_users`;
+TRUNCATE TABLE `passwords`;
+TRUNCATE TABLE `password_favourites`;
+TRUNCATE TABLE `password_shares`;
+-- TRUNCATE TABLE `user_group_users`;
+TRUNCATE TABLE `skill_user_masters`;
+TRUNCATE TABLE `resignation_master`;
+TRUNCATE TABLE `assign_snowflakes_user`;
+TRUNCATE TABLE `work_expierance_mstr`;
+TRUNCATE TABLE `education_qualification_mstr`;
+TRUNCATE TABLE `salary_classes`;
+
+--  Records with ugrpu_ugrp_fk = 1 will remain untouched. All other records will be deleted. The table structure will remain unchanged.
+DELETE FROM user_group_users
+WHERE ugrpu_ugrp_fk <> 1
+   OR ugrpu_ugrp_fk IS NULL;
+
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================================================================
+-- VALIDATION QUERIES

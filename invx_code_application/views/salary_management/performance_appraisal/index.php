@@ -207,7 +207,7 @@
                                     $desg_name = $v["desg_name"];
                                     echo '<tr>';
                                     echo "<td>".$title."</td>";
-                                    echo "<td> &#8377; " . number_format($salary) ."</td>";
+                                    echo "<td> $ " . number_format($salary) ."</td>";
                                     echo "<td>".$desg_name."</td>";
                                     echo '</tr>';
                                 }

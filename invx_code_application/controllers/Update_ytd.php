@@ -149,12 +149,12 @@ class Update_ytd extends My_CI_controller {
                 $pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
                 $pdf->SetPrintHeader(false);
                 $pdf->SetPrintFooter(false);
-                $pdf->SetTitle('Innvonix Techonology');
+                $pdf->SetTitle('SDL');
                 //$pdf->SetHeaderMargin(30);
                 $pdf->SetTopMargin(10);
                 $pdf->setFooterMargin(20);
                 $pdf->SetAutoPageBreak(true);
-                $pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+                $pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
                 $pdf->SetDisplayMode('real', 'default');
                 $pdf->SetFont('helvetica', '', 10);
                 $pdf->AddPage();

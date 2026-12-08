@@ -802,10 +802,10 @@ if (!isset($value) || empty($value)) {
                     <img src="<?php echo base_url() . "assets/images/logo.png"; ?>"/>
                 </div>
                 <div class="address" style="width:60%; margin-left:40%; ">
-                    <b>Innvonix Technologies LLP,</b></br>
+                    <b>SDL,</b></br>
                     210 Atlantis Enclave,Opp Maruti Row House,Subhash Chowk,</br>
                     Memnagar, Ahmedabad-380052</br>
-                    Website:www.innvonix.com |E-mail: info@innvonix.com 
+                    Website:www.sdl.com |E-mail: info@sdl.com 
                 </div>
             </div>
             <div class="table_heading" style="text-align:center; border:2px solid #000;border-bottom-color:#fff;"><h2>Salary Slip For The Month Of <?php echo $generate_start_date->format("F") . "-" . $generate_start_date->format("Y"); ?></h2></div>

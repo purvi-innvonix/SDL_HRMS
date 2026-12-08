@@ -1241,7 +1241,7 @@ class Candidate extends My_CI_controller {
 					$employee_join_date_data = new DateTime($employee_join_date);
 					$emp_join_record = "<br/>on ". $employee_join_date_data->format('j M, Y');
 				}
-				$round_display = "Joined Innvonix,".$emp_join_record;
+				$round_display = "Joined SDL,".$emp_join_record;
 			}else{
 				$round_display = $cfbk_is_written_str . " " . $cfbk_is_technical_str . " " . $cfbk_is_practical_str . " " . $cfbk_is_hr_str;
 			}

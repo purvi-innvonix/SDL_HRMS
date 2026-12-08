@@ -1737,7 +1737,7 @@ class Create_m extends CI_Model {
 										}
 									}
 
-									// PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to ₹15,000; for Basic Wage above ₹15,000 and up to ₹25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above ₹25,000, the total PF contribution is capped at ₹6,000.
+									// PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to $15,000; for Basic Wage above $15,000 and up to $25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above $25,000, the total PF contribution is capped at $6,000.
 									$temp_cal_basic = $cal_basic;
 									
 									if ($cal_basic > 25000) {
@@ -2355,12 +2355,12 @@ class Create_m extends CI_Model {
 					$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 					$pdf->SetPrintHeader(false);
 					$pdf->SetPrintFooter(false);
-					$pdf->SetTitle('Innvonix Techonology');
+					$pdf->SetTitle('SDL');
 					//$pdf->SetHeaderMargin(30);
 					$pdf->SetTopMargin(10);
 					$pdf->setFooterMargin(20);
 					$pdf->SetAutoPageBreak(true);
-					$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+					$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 					$pdf->SetDisplayMode('real', 'default');
 					$pdf->SetFont('helvetica', '', 10);
 					$pdf->AddPage();
@@ -2488,12 +2488,12 @@ class Create_m extends CI_Model {
 						$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 						$pdf->SetPrintHeader(false);
 						$pdf->SetPrintFooter(false);
-						$pdf->SetTitle('Innvonix Techonology');
+						$pdf->SetTitle('SDL');
 						//$pdf->SetHeaderMargin(30);
 						$pdf->SetTopMargin(10);
 						$pdf->setFooterMargin(20);
 						$pdf->SetAutoPageBreak(true);
-						$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+						$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 						$pdf->SetDisplayMode('real', 'default');
 						$pdf->SetFont('helvetica', '', 10);
 						$pdf->AddPage();
@@ -2759,7 +2759,7 @@ class Create_m extends CI_Model {
 
 						$email_data = array();
 						$email_data["to"] = array($get_user_profile["uacc_email"]);
-						//$email_data["cc"] = array('dhrumi.suthar@innvonix.com');
+						//$email_data["cc"] = array('dhrumi.suthar@gmail.com');
 						$email_data["subject"] = "Salary Slip " . $generate_m . "/" . $generate_y;
 						$email_data["message"] = 'PFA';
 						$email_data["attach"] = $desination_path;
@@ -2986,12 +2986,12 @@ class Create_m extends CI_Model {
 				$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 				$pdf->SetPrintHeader(false);
 				$pdf->SetPrintFooter(false);
-				$pdf->SetTitle('Innvonix Techonology');
+				$pdf->SetTitle('SDL');
 				//$pdf->SetHeaderMargin(30);
 				$pdf->SetTopMargin(10);
 				$pdf->setFooterMargin(20);
 				$pdf->SetAutoPageBreak(true);
-				$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+				$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 				$pdf->SetDisplayMode('real', 'default');
 				$pdf->SetFont('helvetica', '', 10);
 				$pdf->AddPage();
@@ -3842,7 +3842,7 @@ class Create_m extends CI_Model {
 				$delimiter = '|';
 
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$title_data[] = array('', '', '', 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP', '', '', '', '', $Working_days);
+				$title_data[] = array('', '', '', 'COMPANY NAME : SDL', '', '', '', '', $Working_days);
 
 				foreach ($title_data as $data_title) {
 					fputcsv($handle, $data_title);
@@ -3947,7 +3947,7 @@ class Create_m extends CI_Model {
 				$generate_m = $generate_start_date->format("F");
 				$salary_master_data["salm_month_year_title"] = strtoupper($generate_m) . "-" . $generate_y;
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$company_name = 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP';
+				$company_name = 'COMPANY NAME : SDL';
 				$count = 1;
 
 				/*start code for get salary month and year*/
@@ -4659,8 +4659,8 @@ class Create_m extends CI_Model {
 					$salary_data[$key]['space_five'] = "";
 					$salary_data[$key]['space_six'] = "";
 					$salary_data[$key]['space_seven'] = "";
-					//$salary_data[$key]['static_one'] = "Innvonix Salary"." ".$generated_month;
-					//$salary_data[$key]['static_two'] = "Innvonix Salary"." ".$generated_month;
+					//$salary_data[$key]['static_one'] = "SDL Salary"." ".$generated_month;
+					//$salary_data[$key]['static_two'] = "SDL Salary"." ".$generated_month;
 					$salary_data[$key]['static_one'] = $display_first_static_field;
 					$salary_data[$key]['static_two'] = $display_first_static_field;
 					$salary_data[$key]['space_eight'] = "";

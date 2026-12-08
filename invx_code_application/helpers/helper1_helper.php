@@ -10785,7 +10785,7 @@ function isHoliday($date)
 	return ($query->num_rows() > 0);
 }
 
-// Function for assing default role to new added employee in NIMS 
+// Function for assing default role to new added employee in SDL 
 function assignDefaultRole($userUuid)
 {
 	$CI = & get_instance();
