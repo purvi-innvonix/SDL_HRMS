@@ -269,7 +269,11 @@ WHERE ugrpu_ugrp_fk <> 1
 
 
 
-UPDATE `user_accounts` SET `uacc_email` = 'sdladmin@gmail.com', `uacc_username` = 'sdladmin@gmail.com', `first_name` = 'SDL' WHERE `user_accounts`.`uacc_id` = 171
+UPDATE `user_accounts` SET `uacc_email` = 'sdladmin@gmail.com', `uacc_username` = 'sdladmin@gmail.com', `first_name` = 'SDL' WHERE `user_accounts`.`uacc_id` = 171;
+
+UPDATE `preferences` SET `SMTP_from_name` = 'SDL', `smtp_reply_mail` = 'sdlsmtp@gmail.com', `SMTP_username` = 'sdlsmtp@gmail.com', `SMTP_password` = 'sdegipcgujyjchrklmtg', `access_key` = 'HTIAJMLRC2MPKAUXH42A', `secret_key` = '63L2PQ3hbHHHwlOb9gVplbAgSMxqw+vZ0s2Ed8mO', `bucket_name` = 'sdl-buc', `cron_code` = 'sdl' WHERE `preferences`.`pref_id` = 1;
+
+UPDATE `organization` SET `company_name` = 'SDL', `street_line_1` = '2624 Kitsap Ct', `street_line_2` = 'Floor 2', `city` = 'Santa Clara', `state` = 'California', `pin_code` = '95051', `organization_website` = 'www.sdlinfo.com', `primary_email` = 'test@sdlinfo.com', `account_email` = 'sdlinfok@gmail.com', `pan_card` = 'ARAPL1234C', `service_tax_number` = 'EPSGTE56NSD001', `organization_bank_name` = 'BOA', `organization_bank_branch` = 'Citibank', `hr_email` = 'sdlhr@gmail.com', `hr_name` = 'Olivia Bennett', `hr_contact_no` = '+1 (202) 555-0101' WHERE `organization`.`id` = 1;
 
 SET FOREIGN_KEY_CHECKS = 1;
 

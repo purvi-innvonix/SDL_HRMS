@@ -994,7 +994,7 @@ class Preference extends My_CI_controller {
 			$output_data["update_data"] = $this->preference_m->pms_data();
 			$output_data["update_data_2"] = $this->preference_m->getCostSetting($currentDate);
 			$output_data["title"] = "Cost Settings";
-			$output_data["title_2"] = "PMS Settings";
+			$output_data["title_2"] = "SDL Settings";
 			$output_data["title_3"] = "Projects Margin Settings";
 		} else {
 			$this->auth->set_error_message($this->config->item("access_right_msg"));
@@ -1051,7 +1051,7 @@ class Preference extends My_CI_controller {
 
 				if ($this->form_validation->run() === true) {
 					if ($this->preference_m->pms_setting_put() && $this->preference_m->putCostSetting()) {
-						$this->auth->set_status_message(ucfirst("PMS settings saved successfully"));
+						$this->auth->set_status_message(ucfirst("SDL settings saved successfully"));
 						$this->session->set_flashdata($this->auth->get_messages_array());
 						redirect(base_url() . "administrative/preference/pms_settings");
 					}
@@ -1079,7 +1079,7 @@ class Preference extends My_CI_controller {
 			"is_active_menu_update" => TRUE,
 		));
 
-		$output_data["title"] = "PMS Setting";
+		$output_data["title"] = "SDL Setting";
 		$data['output_data'] = $output_data;
 		$data['main_content'] = "administrative/preference_management/pms_setting";
 		$data['page_title'] = $child["full_title"];

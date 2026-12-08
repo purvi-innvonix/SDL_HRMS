@@ -21,7 +21,7 @@
 								<li class="cron"><a href="<?php echo base_url() . "administrative/preference/cron_setting"; ?>"><i class="icon-embed"></i> Cron Setting </a></li>
 								<li class="aws-bucket"><a href="<?php echo base_url() . "administrative/preference/aws_bucket"; ?>"><i class="icon-home4"></i> AWS S3 Bucket </a></li>
 								<!-- <li class="cost-setting"><a href="<?php echo base_url() . "administrative/preference/cost_setting"; ?>"><i class="icon-cash"></i> Cost Setting </a></li> -->
-								<li class="PMS_settings"><a href="<?php echo base_url() . "administrative/preference/PMS_settings"; ?>"><i class="icon-delicious"></i>PMS Setting </a></li></li>
+								<li class="PMS_settings"><a href="<?php echo base_url() . "administrative/preference/PMS_settings"; ?>"><i class="icon-delicious"></i>SDL Setting </a></li></li>
 								<li class="leaves_manage"><a href="<?php echo base_url() . "administrative/preference/leave_manage"; ?>"><i class="icon-sort-numeric-asc"></i> Leaves Manage </a></li>
 								<li class="punch_machine"><a href="<?php echo base_url() . "administrative/preference/punch_machine"; ?>"><i class="icon-mailbox"></i> Punch Machine </a></li>
 							</ul>
