@@ -93,6 +93,7 @@ if (isset($user_list) && !empty($user_list)) {
                             <th>Year</th>
                             <th>Amount</th>
                             <th>id</th>
+                            <th class="text-center" width="6%">Action</th>
                         </tr>
                     </thead>
                      <tbody>
@@ -103,6 +104,7 @@ if (isset($output_data, $output_data["salary_data"]) && !empty($output_data["sal
 		$view_link_td = '<input type="checkbox" class="styled" checked="checked">';
 		//$send_email_link = $cnt["url"] . "send/" . $value["id"];
 		//$send_email_td = "<li><a title='Send' data-popup='tooltip' class='' href='" . $send_email_link . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
+		$release_td = "<a title='Release' data-popup='tooltip' class='release_salary' data-id='" . $value["id"] . "'><i class='icon-unlocked2 theme-color font-lg'></i></a>";
 
 		echo '<tr data-id="' . $value["id"] . '">';
 		echo "<td>" . $value["salm_employee_name"] . "</td>";
@@ -110,6 +112,7 @@ if (isset($output_data, $output_data["salary_data"]) && !empty($output_data["sal
 		echo "<td>" . $value["salm_year_id"] . "</td>";
 		echo "<td>" . $value["salm_net_amount"] . "</td>";
 		echo "<td>" . $value["id"] . "</td>";
+		echo "<td class='text-center' width='6%'>" . $release_td . "</td>";
 		echo '</tr>';
 	}
 }
@@ -152,6 +155,66 @@ if (isset($output_data, $output_data["salary_data"]) && !empty($output_data["sal
         $('#all_user_list tbody').on( 'click', 'tr', function () {
             $(this).toggleClass('selected');
         } );
+
+        $('#all_user_list tbody').on( 'click', 'a.release_salary', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $link = $(this);
+            var id = $link.data('id');
+            var $row = $link.closest('tr');
+            swal({
+            title: "Are you sure you want to release this salary?",
+            type: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#EF5350",
+            confirmButtonText: "Yes, release it!",
+            cancelButtonText: "No, cancel pls!",
+            closeOnConfirm: false
+            }, function(){
+                $.ajax({
+                    url: release_url,
+                    type: "POST",
+                    data: {
+                       dataids : [id]
+                    },
+                    beforeSend: function () {
+                        waitingDialog.show('Loading please wait...');
+                    },
+                    success: function (returnData) {
+                        if (typeof returnData != "undefined"){
+                            if (returnData.is_success){
+                                all_user_list.row($row).remove().draw(false);
+                                swal({
+                                title: returnData.msg_string,
+                                confirmButtonColor: "#66BB6A",
+                                type: "success",
+                                });
+                            }else{
+                                swal({
+                                title: returnData.msg_string,
+                                confirmButtonColor: "#F44336",
+                                type: "error",
+                                });
+                            }
+                        }
+                        else{
+                            swal({
+                                title: "Please try again ! Server encounter an error while releasing salary",
+                                confirmButtonColor: "#F44336",
+                                type: "error",
+                                });
+                        }
+                    },
+                    error: function (xhr, ajaxOptions, thrownError) {
+                        waitingDialog.hide();
+                        show_stack('error','Server encounter an error while releasing salary');
+                    },
+                    complete: function () {
+                        waitingDialog.hide();
+                    }
+                });
+            });
+        });
 
         $("#req_view_month").datetimepicker({
             format: 'MM',

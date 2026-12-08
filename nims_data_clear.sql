@@ -268,6 +268,9 @@ WHERE ugrpu_ugrp_fk <> 1
    OR ugrpu_ugrp_fk IS NULL;
 
 
+
+UPDATE `user_accounts` SET `uacc_email` = 'sdladmin@gmail.com', `uacc_username` = 'sdladmin@gmail.com', `first_name` = 'SDL' WHERE `user_accounts`.`uacc_id` = 171
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================================================

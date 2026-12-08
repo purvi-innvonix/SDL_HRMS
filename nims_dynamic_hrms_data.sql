@@ -2355,6 +2355,62 @@ user_loop: LOOP
     CLOSE cur_users;
 
     -- ------------------------------------------------------------------------
+    -- ADMIN SKILL, WORK EXPERIENCE & EDUCATION QUALIFICATION DATA
+    -- ------------------------------------------------------------------------
+    -- Admin skills
+    INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
+    SELECT sm.id, @admin_id, '10', '5.0', CONCAT('Applied ', LOWER(sm.name), ' in US-based SDL sports operations with 10 years of hands-on experience.'), 1, @admin_id, @admin_id, '2018-02-13 10:00:00', '2018-02-13 10:00:00', 0
+    FROM skill_masters sm WHERE sm.is_delete = 0 LIMIT 3;
+
+    -- Admin work experience
+    SET @v_admin_we_id = (SELECT COALESCE(MAX(exp_id), 900000) + 1 FROM work_expierance_mstr);
+    INSERT INTO work_expierance_mstr (
+        exp_id, uacc_id, company, designation, exp_period, salary,
+        reason_for_leave, company_contact_details, hr_email_id,
+        reporting_manager_name_id, in_hand_pm, last_increase_month_year,
+        cand_id
+    ) VALUES (
+        @v_admin_we_id, @admin_id,
+        'ESPN Sports', 'Head Coach', '2008-01-01 to 2015-12-31', 95000,
+        'Career advancement', '+1-202-555-1000', 'admin@espn.com',
+        'Robert Smith', 90000, '2015-03', NULL
+    );
+
+    SET @v_admin_we_id2 = @v_admin_we_id + 1;
+    INSERT INTO work_expierance_mstr (
+        exp_id, uacc_id, company, designation, exp_period, salary,
+        reason_for_leave, company_contact_details, hr_email_id,
+        reporting_manager_name_id, in_hand_pm, last_increase_month_year,
+        cand_id
+    ) VALUES (
+        @v_admin_we_id2, @admin_id,
+        'NFL Enterprises', 'Sports Operations Manager', '2005-01-01 to 2007-12-31', 85000,
+        'Better opportunity', '+1-202-555-1001', 'admin@nfl.com',
+        'William Johnson', 88000, '2007-03', NULL
+    );
+
+    -- Admin education qualification
+    SET @v_admin_eq_id = (SELECT COALESCE(MAX(edu_id), 900000) + 1 FROM education_qualification_mstr);
+    INSERT INTO education_qualification_mstr (
+        edu_id, uacc_id, qualification, university, passing_year, percentage,
+        cand_id
+    ) VALUES (
+        @v_admin_eq_id, @admin_id,
+        'Master of Business Administration', 'Stanford University', 2005, 88.50,
+        NULL
+    );
+
+    SET @v_admin_eq_id2 = @v_admin_eq_id + 1;
+    INSERT INTO education_qualification_mstr (
+        edu_id, uacc_id, qualification, university, passing_year, percentage,
+        cand_id
+    ) VALUES (
+        @v_admin_eq_id2, @admin_id,
+        'Bachelor of Science in Sports Management', 'University of Texas at Austin', 2003, 85.75,
+        NULL
+    );
+
+    -- ------------------------------------------------------------------------
     -- ASSET MASTER DATA (seeded before assets_manage_masters references them)
     -- ------------------------------------------------------------------------
     SET @am_main_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_main_masters);
