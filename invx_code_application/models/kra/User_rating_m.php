@@ -47,6 +47,87 @@ class User_rating_m extends CI_Model {
 		return $return_data;
 	}
 
+	var $user_rating_dt_column_search = array(
+		't1.user_kra_id',
+		't2.sheet_title',
+		't3.first_name',
+		't3.last_name',
+		't1.month_year',
+	);
+
+	private function _get_datatables_query_user_rating() {
+		$is_admin = $this->auth->is_admin();
+		$current_user_id = $this->current_user['uacc_id'];
+		if (!$is_admin) {
+			$users = get_report_to_uacc($current_user_id);
+			$users_ids = array_column($users, 'uacc_id');
+			array_push($users_ids, $current_user_id);
+			$this->db->where_in('t1.uacc_id', $users_ids);
+		}
+
+		$this->db->select("t1.*, t2.sheet_title, t3.first_name, t3.last_name", FALSE);
+		$this->db->from('user_kra t1');
+		$this->db->join('kra_master t2', 't1.fk_kra_sheet_id = t2.kra_sheet_id', "left");
+		$this->db->join('user_accounts t3', 't1.uacc_id = t3.uacc_id', "left");
+		$this->db->where('t1.is_delete', FALSE);
+		$this->db->where('t2.is_delete', FALSE);
+
+		/* Global search */
+		$search = isset($_POST['search']['value']) ? $_POST['search']['value'] : '';
+		if (!empty($search)) {
+			$this->db->group_start();
+			$first = TRUE;
+			foreach ($this->user_rating_dt_column_search as $item) {
+				if ($first) {
+					$this->db->like($item, $search);
+					$first = FALSE;
+				} else {
+					$this->db->or_like($item, $search);
+				}
+			}
+			$this->db->group_end();
+		}
+
+		/* Ordering */
+		$order_col = isset($_POST['order'][0]['column']) ? intval($_POST['order'][0]['column']) : 0;
+		$order_dir = isset($_POST['order'][0]['dir']) ? $_POST['order'][0]['dir'] : 'desc';
+		$order_columns = array('t1.user_kra_id', 't2.sheet_title', 't1.till_user_date', 't1.till_manager_date', 't1.month_year', 't1.created_date');
+		$order_column = isset($order_columns[$order_col]) ? $order_columns[$order_col] : 't1.created_date';
+		$this->db->order_by($order_column, $order_dir);
+	}
+
+	public function get_datatables_user_rating() {
+		$this->_get_datatables_query_user_rating();
+		if (isset($_POST['length']) && intval($_POST['length']) != -1) {
+			$this->db->limit(intval($_POST['length']), intval($_POST['start']));
+		}
+		return $this->db->get()->result_array();
+	}
+
+	public function count_filtered_user_rating() {
+		$this->_get_datatables_query_user_rating();
+		return $this->db->get()->num_rows();
+	}
+
+	public function count_user_rating() {
+		$is_admin = $this->auth->is_admin();
+		$current_user_id = $this->current_user['uacc_id'];
+		if (!$is_admin) {
+			$users = get_report_to_uacc($current_user_id);
+			$users_ids = array_column($users, 'uacc_id');
+			array_push($users_ids, $current_user_id);
+			$this->db->where_in('t1.uacc_id', $users_ids);
+		}
+		$this->db->select("t1.user_kra_id", FALSE);
+		$this->db->from('user_kra t1');
+		$this->db->join('kra_master t2', 't1.fk_kra_sheet_id = t2.kra_sheet_id', "left");
+		$this->db->join('user_accounts t3', 't1.uacc_id = t3.uacc_id', "left");
+		$this->db->where('t1.is_delete', FALSE);
+		$this->db->where('t2.is_delete', FALSE);
+		return $this->db->get()->num_rows();
+	}
+
+
 	public function user_kra_rating($user_kra_id = NULL, $kra_sheet_id = NULL) {
 		$rating_value = null;
 		$is_success = $your_rating = $senior_rating = false;

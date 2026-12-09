@@ -81,49 +81,7 @@ if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_
             </tr>
         </thead>
         <tbody>
-            <?php
-if (isset($output_data["get_list"]) && !empty($output_data["get_list"]) && count($output_data["get_list"]) > 0) {
-	foreach ($output_data["get_list"] as $key => $value) {
-		$edit_str = NULL;
-		$delete_str = NULL;
-		$view_str = NULL;
-		$temp_put_link = "javascript:;";
-		$id = $value["user_kra_id"];
-		$title = $value["sheet_title"];
-		$created_date_data = new DateTime($value["created_date"]);
-		$created_date_str = date("j M, Y", strtotime($value["created_date"]));
-		$till_user_date = new DateTime($value["till_user_date"]);
-		$till_manager_date = new DateTime($value["till_manager_date"]);
-		$month_year = new DateTime($value["month_year"]);
-
-		if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_update"))) {
-			$temp_put_link = $put_link . $id;
-			//$edit_str = "<a title='Edit " . $title . "' class='' href='" . $temp_put_link . "'><i class='fa fa-edit fa-2x color_green icon_center' aria-hidden='true'></i></a>";
-			$edit_str = "<li><a title='Edit' data-popup='tooltip' class='' href='" . $temp_put_link . "'><i class='icon-pencil7 theme-color font-lg'></i></a></li>";
-		}
-		if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_delete"))) {
-			//$delete_str = "<span data-toggle='modal' data-target='#priv_delete_modal' title='Delete " . $title . "' class='list_delete_btn' ><i class='fa fa-close fa-2x color_red icon_center' aria-hidden='true'></i></span>";
-			$delete_str = "<li><a href='' data-toggle='modal' data-target='#priv_delete_modal' title='Delete' data-popup='tooltip' class='list_delete_btn text-danger' ><i class='icon-bin font-lg'></i></a></li>";
-		}
-
-		echo '<tr data-id="' . $id . '">';
-		//echo "<td></td>";
-		echo "<td>" . $value["first_name"] . ' ' . $value["last_name"] . "</td>";
-		echo "<td>" . $value["sheet_title"] . "</td>";
-		echo "<td>" . $till_user_date->format('j M, Y') . "</td>";
-		echo "<td>" . $till_manager_date->format('j M, Y') . "</td>";
-		echo "<td>" . $month_year->format('M Y') . "</td>";
-
-		echo "<td data-order='" . $created_date_data->getTimestamp() . "'>" . $created_date_str . "</td>";
-
-		if ($value["status"]) {
-			$edit_str = '';
-		}
-		echo "<td class='text-center'><ul class='icons-list'>" . $edit_str . $delete_str . "</ul></td>";
-		echo '</tr>';
-	}
-}
-?>
+            <!-- Rows are loaded via server-side DataTables (ajax_rating_list). -->
         </tbody>
     </table>
 </div>
@@ -135,66 +93,78 @@ if (isset($output_data["get_list"]) && !empty($output_data["get_list"]) && count
 
     $(document).ready(function () {
         var all_user_list = $('#all_user_list').DataTable({
+            "processing": true,
+            "serverSide": true,
+            "pageLength": 10,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
             keys: true,
             "order": [[5, "desc"]],
-            'iDisplayLength': 10,
-            columnDefs: [{orderable: false, targets: [0,6]}],
-        });
-        $('.dataTables_length select').select2({
-            minimumResultsForSearch: Infinity,
-            width: 'auto'
-        });
-        $("#priv_delete_modal button.confirm").on("click", function () {
-            if (typeof delete_user_id != "undefined" && delete_user_id != null && (typeof delete_user_row != "undefined" && delete_user_row != null))
-            {
-                var url = "<?php echo $delete_link; ?>" + delete_user_id;
-                $.ajax({
-                    url: url,
-                    type: "GET",
-                    beforeSend: function () {
-                        $(this).attr('disabled', 'disabled');
-                    },
-                    success: function (returnData) {
+            columnDefs: [{orderable: false, targets: [0, 6]}],
+            "ajax": {
+                "url": "<?php echo $cnt["url"]; ?>ajax_rating_list",
+                "type": "POST"
+            },
+            "createdRow": function (row, data, dataIndex) {
+                var rowId = $(row).find("td:eq(0) a").attr("data-id");
+            },
+            "drawCallback": function (settings) {
+                $("#priv_delete_modal button.confirm").off("click").on("click", function () {
+                    if (typeof delete_user_id != "undefined" && delete_user_id != null && (typeof delete_user_row != "undefined" && delete_user_row != null))
+                    {
+                        var url = "<?php echo $delete_link; ?>" + delete_user_id;
+                        $.ajax({
+                            url: url,
+                            type: "GET",
+                            beforeSend: function () {
+                                $(this).attr('disabled', 'disabled');
+                            },
+                            success: function (returnData) {
 
-                        if (typeof returnData != "undefined")
-                        {
-                            if (returnData.is_success)
-                            {
-                                if((typeof delete_user_row != "undefined" && delete_user_row != null)){
-                                    all_user_list.row(delete_user_row).remove().draw(false);
+                                if (typeof returnData != "undefined")
+                                {
+                                    if (returnData.is_success)
+                                    {
+                                        if((typeof delete_user_row != "undefined" && delete_user_row != null)){
+                                            all_user_list.row(delete_user_row).remove().draw(false);
+                                        }
+                                        show_stack('success',returnData.msg_string);
+                                    } else {
+                                        show_stack('warning',returnData.msg_string);
+                                    }
+                                    $("#priv_delete_modal").modal('hide');
+                                } else {
+                                    show_stack('error','Server encounter an error');
                                 }
-                                show_stack('success',returnData.msg_string);
-                            } else {
-                                show_stack('warning',returnData.msg_string);
-                            }
-                            $("#priv_delete_modal").modal('hide');
-                        } else {
-                            show_stack('error','Server encounter an error');
-                        }
 
-                    },
-                    error: function (xhr, ajaxOptions, thrownError) {
-                        show_stack('error','Server encounter an error');
-                    },
-                    complete: function () {
-                        $(this).removeAttr("disabled");
+                            },
+                            error: function (xhr, ajaxOptions, thrownError) {
+                                show_stack('error','Server encounter an error');
+                            },
+                            complete: function () {
+                                $(this).removeAttr("disabled");
+                            }
+                        });
+                    }
+                });
+                $(document).off("click", ".list_delete_btn").on("click", ".list_delete_btn", function () {
+                    $this = $(this);
+                    var data = $this.closest("tr").attr("data-id");
+                    if (typeof data != "undefined" && data != null && data.length > 0)
+                    {
+                        delete_user_id = data;
+                        delete_user_row = $this.closest("tr");
+                        delete_table_select = $this.closest("table");
+                    } else {
+                        delete_user_id = null;
+                        delete_user_row = null;
+                        delete_table_select = null;
                     }
                 });
             }
         });
-        $(document).on("click", ".list_delete_btn", function () {
-            $this = $(this);
-            var data = $this.closest("tr").attr("data-id");
-            if (typeof data != "undefined" && data != null && data.length > 0)
-            {
-                delete_user_id = data;
-                delete_user_row = $this.closest("tr");
-                delete_table_select = $this.closest("table");
-            } else {
-                delete_user_id = null;
-                delete_user_row = null;
-                delete_table_select = null;
-            }
+        $('.dataTables_length select').select2({
+            minimumResultsForSearch: Infinity,
+            width: 'auto'
         });
     });
 </script>

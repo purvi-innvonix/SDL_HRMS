@@ -320,7 +320,7 @@ float: none;
                                                                                                     <p>
                                                                                                         <?php echo $data->company_name; ?><br/>
                                                                                                         <?php echo $data->street_line_1; ?>, <?php echo $data->street_line_2; ?>, <?php echo $data->city; ?> - <?php echo $data->pin_code; ?><br/>
-                                                                                                        +91 <?=$data->contact_number?> <br/>
+                                                                                                        +1 <?=$data->contact_number?> <br/>
                                                                                                     </p>
                                                                                                 </div>
                                                                                             </div>

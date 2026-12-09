@@ -109,8 +109,8 @@ $orgLogoPath = $logo_path_url.$orgLogo;
 				<td style="margin:0;" border="0">
 					<table style="width:100%;margin:0;" cellspacing="0">
 						<tr>
-							<td><b>Contact No: </b>+91<?=$candidate['cand_contact_no_1']?></td>
-							<td><b>Alternate No: </b>+91<?=$candidate['cand_contact_no_2']?></td>
+							<td><b>Contact No: </b>+1<?=$candidate['cand_contact_no_1']?></td>
+							<td><b>Alternate No: </b>+1<?=$candidate['cand_contact_no_2']?></td>
 						</tr>
 					</table>
 				</td>

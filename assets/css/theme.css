@@ -352,7 +352,7 @@ li.parsley-type:before,
   text-align: center;
 }
 
-/*.switch input {display:none;}*/
+.switch input {display:none;}
 .slider {
   position: absolute;
   cursor: pointer;

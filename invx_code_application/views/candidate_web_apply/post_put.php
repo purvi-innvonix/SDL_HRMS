@@ -172,7 +172,7 @@ if (isset($temp_value) && !empty($temp_value)) {
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="canda_contact_number">Contact Number:<span class="required">*</span></label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <div class="input-group">
-                                        <span class="input-group-addon">+91</span>
+                                        <span class="input-group-addon">+1</span>
                                         <input value="<?php echo $field_value; ?>" id="canda_contact_number" name="canda_contact_number"  type="text"  class="form-control"  required="required" data-parsley-required-message="Please enter contact number" data-parsley-maxlength="10" data-parsley-maxlength-message="Maximum 10 digits allowed" data-parsley-errors-container="#contact-error" onkeypress="return isNumberCheck(event)"/>
                                     </div>
                                     <?php echo form_error('canda_contact_number'); ?>

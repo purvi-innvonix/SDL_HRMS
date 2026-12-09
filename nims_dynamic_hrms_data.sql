@@ -1592,14 +1592,18 @@ user_loop: LOOP
             );
             IF @v_parent_desg_id > 0 THEN
                 SET v_mgr_uacc_id = (
-                    SELECT ua.uacc_id
-                    FROM user_accounts ua
-                    JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
-                    WHERE uae.uacc_ext_designation = @v_parent_desg_id
-                      AND ua.uacc_active = 1
-                      AND ua.uacc_suspend = 0
-                      AND ua.uacc_id <> v_uacc_id
-                    ORDER BY MOD(ua.uacc_id + v_uacc_id, 1000), ua.uacc_id ASC
+                    SELECT mgr_id FROM (
+                        SELECT ua.uacc_id AS mgr_id,
+                               ROW_NUMBER() OVER (ORDER BY ua.uacc_id) AS rn,
+                               COUNT(*) OVER () AS cnt
+                        FROM user_accounts ua
+                        JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
+                        WHERE uae.uacc_ext_designation = @v_parent_desg_id
+                          AND ua.uacc_active = 1
+                          AND ua.uacc_suspend = 0
+                          AND ua.uacc_id <> v_uacc_id
+                    ) t
+                    WHERE cnt > 0 AND rn = MOD(v_uacc_id, cnt) + 1
                     LIMIT 1
                 );
             END IF;
@@ -2712,7 +2716,7 @@ user_loop: LOOP
       AND NOT EXISTS (SELECT 1 FROM cost_settings cs WHERE cs.date = m.dt AND cs.is_delete = 0);
 
     SET @am_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_manage_masters);
-    SET @ass_main_id = COALESCE((SELECT id FROM assets_masters WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
+    SET @ass_main_id = COALESCE((SELECT id FROM assets_master WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
     SET @ven_id = COALESCE((SELECT id FROM vendor_masters WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
 
     INSERT INTO assets_manage_masters (id, ass_main_master_id, ven_id, unique_code, cat_unique_id, purchase_date, warranty_date, description, is_occupied, status, created_by, updated_by, created_date, updated_date, is_delete)

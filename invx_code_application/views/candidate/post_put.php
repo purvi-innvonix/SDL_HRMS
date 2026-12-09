@@ -438,7 +438,7 @@ if (isset($update_data['cand_last_name']) && !empty($update_data['cand_last_name
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="cand_contact_no_1">Contact Number:<span class="required">*</span></label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <div class="input-group">
-                                        <span class="input-group-addon">+91</span>
+                                        <span class="input-group-addon">+1</span>
                                         <input value="<?php echo $field_value; ?>"  id="cand_contact_no_1" name="cand_contact_no_1"  type="text"  class="form-control"  required="required" data-parsley-required-message="Please enter contact number"  data-parsley-maxlength="10" data-parsley-maxlength-message="Maximum 10 digits allowed" data-parsley-errors-container="#contact-error" onkeypress="return isNumber(event)">
                                     </div>
                                     <?php echo form_error('cand_contact_no_1'); ?>
@@ -458,7 +458,7 @@ if (isset($update_data['cand_last_name']) && !empty($update_data['cand_last_name
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="cand_contact_no_2">Alternate Number:</label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <div class="input-group">
-                                        <span class="input-group-addon">+91</span>
+                                        <span class="input-group-addon">+1</span>
                                         <input value="<?php echo $field_value; ?>"  id="cand_contact_no_2" name="cand_contact_no_2"  type="text"  class="form-control" data-parsley-maxlength="10" data-parsley-maxlength-message="Maximum 10 digits allowed" data-parsley-errors-container="#contact1-error" onkeypress="return isNumber(event)"/>
                                     </div>
                                     <?php echo form_error('cand_contact_no_2'); ?>
