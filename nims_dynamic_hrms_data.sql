@@ -1287,6 +1287,8 @@ BEGIN
     DECLARE v_conf_date DATE;
     DECLARE v_cand_id INT;
     DECLARE v_canda_id INT;
+    DECLARE v_per_address VARCHAR(255) CHARACTER SET utf8mb4;
+    DECLARE v_contact_1 VARCHAR(20);
     DECLARE v_cfbk_id INT;
     DECLARE v_inv_id INT;
     DECLARE v_ugrpu_id INT;
@@ -1510,6 +1512,26 @@ user_loop: LOOP
         );
 
         SET v_cand_id = (SELECT COALESCE(MAX(cand_id), 900000) + 1 FROM candidate);
+        -- Generate realistic US permanent address per candidate
+        SET v_per_address = CONCAT(
+            LPAD(100 + MOD(v_cand_id * 31, 9900), 4, '0'), ' ',
+            ELT(1 + MOD(v_cand_id, 20),
+                'Maple Ave', 'Oak St', 'Pine Rd', 'Cedar Ln', 'Elm Dr',
+                'Washington Blvd', 'Lincoln Way', 'Jefferson St', 'Madison Ave', 'Monroe Dr',
+                'Park Pl', 'Lakeview Dr', 'River Rd', 'Hilltop Cir', 'Sunset Blvd',
+                'Meadow Ln', 'Forest Dr', 'Valley View', 'Ridge Rd', 'Brookside Dr'
+            ), ', ',
+            ELT(1 + MOD(v_cand_id, 5), 'Washington, DC', 'Arlington, VA', 'Bethesda, MD', 'Alexandria, VA', 'Silver Spring, MD'),
+            ' ', LPAD(20000 + MOD(v_cand_id * 173, 80000), 5, '0')
+        );
+        -- Generate dynamic US phone number per candidate
+        SET v_contact_1 = CONCAT(
+            ELT(1 + MOD(v_cand_id, 4),
+                '202', '212', '415', '310'
+            ),
+            '-555-',
+            LPAD(1000 + MOD(v_cand_id * 17, 9000), 4, '0')
+        );
         INSERT INTO candidate (
             cand_id, cand_user_name, cand_first_name, cand_last_name, random_pwd,
             cand_applied_for, cand_resume, cand_level, cand_exp_year, cand_exp_month,
@@ -1517,15 +1539,17 @@ user_loop: LOOP
             cand_interview_date, cand_taken_by, practical_taken_by, cand_comment,
             created_by, updated_by, cand_created_date, cand_updated_date, cand_is_delete,
             candidate_score, cand_marital_status, cand_gender, cand_dob, cand_notice_period, cand_address,
+            cand_per_address,
             offer_letter_date, document_needed, document_submitted_date, type_of_document
         ) VALUES (
             v_cand_id, LOWER(CONCAT(v_first, '_', v_last, '_', v_emp_code)), v_first, v_last, v_candidate_pwd,
             v_car_id, CONCAT(LOWER(v_first), '_', LOWER(v_last), '_resume.pdf'), 'Experienced', v_exp, 0,
-            (v_gross * 10), v_email, v_contact, (v_gross * 12),
+            (v_gross * 10), v_email, v_contact_1, (v_gross * 12),
             CONCAT(DATE_SUB(v_join_date, INTERVAL (18 + MOD(v_cand_id, 12)) DAY), ' ', v_interview_time), @admin_id, @admin_id,
             CONCAT('Completed a structured selection process for ', v_desg_name, '; role fit, references and start date confirmed.'),
             @admin_id, @admin_id, CONCAT(DATE_SUB(v_join_date, INTERVAL (22 + MOD(v_cand_id, 5)) DAY), ' ', v_written_time), CONCAT(DATE_SUB(v_join_date, INTERVAL 4 DAY), ' ', v_hr_time), 0,
             80 + MOD(v_cand_id, 18), ELT(1 + MOD(v_cand_id, 3), 'Single', 'Married', 'Prefer not to say'), v_gender, v_dob, ELT(1 + MOD(v_cand_id, 3), '2 Weeks', '3 Weeks', '30 Days'), CONCAT(ELT(1 + MOD(v_cand_id, 5), 'Washington, DC', 'Arlington, VA', 'Bethesda, MD', 'Alexandria, VA', 'Silver Spring, MD'), ', USA'),
+            v_per_address,
             DATE_SUB(v_join_date, INTERVAL 15 DAY), 1, DATE_ADD(v_join_date, INTERVAL 2 DAY),
             'Social Security card, government photo ID, degree certificate, previous-employer documentation'
         );
@@ -2715,6 +2739,47 @@ user_loop: LOOP
     WHERE m.dt <= @sdl_data_end
       AND NOT EXISTS (SELECT 1 FROM cost_settings cs WHERE cs.date = m.dt AND cs.is_delete = 0);
 
+    -- ------------------------------------------------------------------------
+    -- I. ASSET MASTER DATA (Admin Settings -> Assets / Asset Stock Management)
+    -- Populate assets_master so canonical asset types from assets_main_masters
+    -- display in the Admin Settings -> Assets listing. Must run BEFORE
+    -- assets_manage_masters which references assets_master.id.
+    -- ------------------------------------------------------------------------
+    INSERT INTO assets_master (
+        asst_module_type, asst_title, asst_is_active,
+        asst_created_by, asst_updated_by, asst_created_date, asst_updated_date
+    )
+    SELECT t.asst_module_type, t.asst_title, 1,
+           @admin_id, @admin_id, @start_date + INTERVAL @row_num DAY, @start_date + INTERVAL @row_num DAY
+    FROM (
+        /* Canonical asset types from assets_main_masters (user management) */
+        SELECT 'cnt_10' AS asst_module_type, 'Laptop' AS asst_title UNION ALL
+        SELECT 'cnt_10', 'Desktop' UNION ALL
+        SELECT 'cnt_10', 'Mobile Phone' UNION ALL
+        SELECT 'cnt_10', 'Tablet' UNION ALL
+        SELECT 'cnt_10', 'Printer' UNION ALL
+        /* Legitimate user-management assets referenced elsewhere in the HRMS */
+        SELECT 'cnt_10', 'Computer Informations' UNION ALL
+        SELECT 'cnt_10', 'HRM Card' UNION ALL
+        SELECT 'cnt_10', 'Computer' UNION ALL
+        /* Legitimate letter-template assets referenced elsewhere in the HRMS */
+        SELECT 'cnt_12_4', 'Candidate Deatils' UNION ALL
+        SELECT 'cnt_12_4', 'Employee Job Offer' UNION ALL
+        SELECT 'cnt_12_4', 'New Employee' UNION ALL
+        SELECT 'cnt_12_4', 'Demo Letter'
+    ) t,
+    (SELECT @row_num := 0) r
+    WHERE NOT EXISTS (
+        SELECT 1 FROM assets_master am
+        WHERE am.asst_title = t.asst_title
+          AND am.asst_module_type = t.asst_module_type
+          AND am.asst_is_active = 1
+    );
+    SET @start_date = '2021-12-01';
+    SET @row_num = 0;
+    SET @start_date = '2021-12-01';
+    SET @row_num = 0;
+
     SET @am_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_manage_masters);
     SET @ass_main_id = COALESCE((SELECT id FROM assets_master WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
     SET @ven_id = COALESCE((SELECT id FROM vendor_masters WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
@@ -2764,7 +2829,8 @@ user_loop: LOOP
         cand_ctc, cand_email, cand_contact_no_1, cand_expectation,
         cand_interview_date, cand_taken_by, practical_taken_by, cand_comment,
         created_by, updated_by, cand_created_date, cand_updated_date, cand_is_delete,
-        candidate_score, cand_marital_status, cand_gender, cand_notice_period, cand_address
+        candidate_score, cand_marital_status, cand_gender, cand_notice_period, cand_address,
+        cand_per_address
     )
     SELECT
         LOWER(CONCAT(a.first_name, '_', a.last_name)), a.first_name, a.last_name,
@@ -2773,7 +2839,18 @@ user_loop: LOOP
         a.current_ctc, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
         a.contact_no, a.expected_ctc, DATE_SUB(@sdl_data_end, INTERVAL 7 DAY), @admin_id, @admin_id,
         a.comments, @admin_id, @admin_id, DATE_SUB(@sdl_data_end, INTERVAL 12 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0,
-        90, 'Single', a.gender, '30 Days', a.location
+        90, 'Single', a.gender, '30 Days', a.location,
+        CONCAT(
+            LPAD(100 + MOD(CRC32(CONCAT(a.first_name, a.last_name)) * 31, 9900), 4, '0'), ' ',
+            ELT(1 + MOD(CRC32(CONCAT(a.first_name, a.last_name)), 20),
+                'Maple Ave', 'Oak St', 'Pine Rd', 'Cedar Ln', 'Elm Dr',
+                'Washington Blvd', 'Lincoln Way', 'Jefferson St', 'Madison Ave', 'Monroe Dr',
+                'Park Pl', 'Lakeview Dr', 'River Rd', 'Hilltop Cir', 'Sunset Blvd',
+                'Meadow Ln', 'Forest Dr', 'Valley View', 'Ridge Rd', 'Brookside Dr'
+            ), ', ',
+            a.location,
+            ' ', LPAD(20000 + MOD(CRC32(CONCAT(a.first_name, a.last_name)) * 173, 80000), 5, '0')
+        )
     FROM tmp_hrms_extra_applicants a
     JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) = a.desg_name AND uc.is_delete = 0
     WHERE a.all_rounds_clear = 1;
