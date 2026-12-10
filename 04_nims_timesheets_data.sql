@@ -1,0 +1,28 @@
+-- Timesheets module data generation
+-- Taking approximately 8-10 minutes to execute
+
+SET FOREIGN_KEY_CHECKS=0;
+TRUNCATE TABLE `new_task_timesheets`;
+TRUNCATE TABLE `timesheet_acknowledgements`;
+SET FOREIGN_KEY_CHECKS=1;
+SET @till_date = COALESCE(@till_date, DATE('2026-12-07'));
+
+SET @ts_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_task_timesheets);
+INSERT INTO new_task_timesheets (
+    id, uuid, task_uuid, project_uuid, user_uuid, description, logged_date,
+    start_hours, end_hours, total_hours, actual_cost, ideal_cost,
+    emp_actual_cost, emp_ideal_cost, billable_cost, emp_billable_rate,
+    is_billable, created_by, updated_by, created_date, updated_date, is_delete
+)
+SELECT
+    (@ts_seq := @ts_seq + 1), UUID(), tm.uuid, tm.project_uuid, ua.uuid,
+    'Implemented sprint tasks, code review and unit testing', io.date,
+    '10:00:00',
+    SEC_TO_TIME(36000 + 27000 + FLOOR(RAND() * 3600)),
+    SEC_TO_TIME(27000 + FLOOR(RAND() * 3600)),
+    160.00, 160.00, 20.00, 20.00, 256.00, 32.00,
+    1, ua.uuid, ua.uuid, CONCAT(io.date, ' 18:30:00'), CONCAT(io.date, ' 18:30:00'), 0
+FROM in_out_time io
+JOIN user_accounts ua ON ua.uacc_id = io.uacc_id
+JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4))
+WHERE io.date <= @till_date;

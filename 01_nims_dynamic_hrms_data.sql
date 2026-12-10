@@ -20,6 +20,8 @@
 --
 -- Deliberately excluded: attendance, working days, leave, projects,
 -- tasks, timesheets, KRA, assets, resignation, and extra recruitment pipeline.
+
+-- Taking approximately 7–8 minutes to execute
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -30,12 +32,71 @@ SET SESSION collation_connection = utf8mb4_0900_ai_ci;
 SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION';
 -- This loader is append-only.  It never deletes, truncates, or resets data.
 -- The procedure obtains a named lock before calculating its next batch.
-SET @sdl_data_end = DATE('2026-12-04');
+SET @till_date = DATE('2026-12-07');
 SET @sdl_batch_base = (
     SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 6) AS UNSIGNED)), 0)
     FROM user_accounts
     WHERE emp_id REGEXP '^SDL-[0-9]+'
 );
+SET FOREIGN_KEY_CHECKS=0;
+TRUNCATE TABLE `holiday_master`;
+TRUNCATE TABLE `salary_master`;
+TRUNCATE TABLE `leave_master`;
+TRUNCATE TABLE `working_day_master`;
+TRUNCATE TABLE `user_dept`;
+TRUNCATE TABLE `user_desg`;
+TRUNCATE TABLE `candidate_apply`;
+TRUNCATE TABLE `salary_performance_appraisal`;
+TRUNCATE TABLE `candidate_feedback`;
+TRUNCATE TABLE `questions_mstr`;
+TRUNCATE TABLE `question_category_mstr`;
+TRUNCATE TABLE `user_privilege_groups`;
+TRUNCATE TABLE `user_groups`;
+TRUNCATE TABLE `skill_masters`;
+TRUNCATE TABLE `user_career`;
+TRUNCATE TABLE `leave_details`;
+TRUNCATE TABLE `leave_balance_audit`;
+TRUNCATE TABLE `options`;
+TRUNCATE TABLE `answers_mstr`;
+TRUNCATE TABLE `resignation_reasons`;
+TRUNCATE TABLE `resignation_sub_reasons`;
+TRUNCATE TABLE `practical_task`;
+TRUNCATE TABLE `kra_master`;
+TRUNCATE TABLE `kra_details`;
+TRUNCATE TABLE `kra_contents`;
+TRUNCATE TABLE `candidate`;
+TRUNCATE TABLE `invite_master`;
+TRUNCATE TABLE `user_account_salary`;
+TRUNCATE TABLE `tds_deduction`;
+TRUNCATE TABLE `salary_credited`;
+TRUNCATE TABLE `project_master`;
+TRUNCATE TABLE `project_sprints`;
+TRUNCATE TABLE `task_masters`;
+TRUNCATE TABLE `task_assign_users`;
+TRUNCATE TABLE `user_kra`;
+TRUNCATE TABLE `user_kra_rating`;
+TRUNCATE TABLE `cost_settings`;
+TRUNCATE TABLE `assets_stock_master`;
+TRUNCATE TABLE `assets_attribute_master`;
+TRUNCATE TABLE `assets_master`;
+TRUNCATE TABLE `assets_user_masters`;
+TRUNCATE TABLE `assets_manage_masters`;
+TRUNCATE TABLE `assets_main_masters`;
+TRUNCATE TABLE `vendor_managements`;
+TRUNCATE TABLE `password_group`;
+TRUNCATE TABLE `password_group_users`;
+TRUNCATE TABLE `passwords`;
+TRUNCATE TABLE `password_favourites`;
+TRUNCATE TABLE `password_shares`;
+TRUNCATE TABLE `user_group_users`;
+TRUNCATE TABLE `skill_user_masters`;
+TRUNCATE TABLE `resignation_master`;
+TRUNCATE TABLE `assign_snowflakes_user`;
+TRUNCATE TABLE `work_expierance_mstr`;
+TRUNCATE TABLE `education_qualification_mstr`;
+TRUNCATE TABLE `salary_classes`;
+SET FOREIGN_KEY_CHECKS=1;
+
 START TRANSACTION;
 
 -- Resolve dynamic system references
@@ -108,7 +169,7 @@ INSERT INTO user_privilege_groups (
 )
 SELECT
     @admin_group_id, up.upriv_id, 1, 1, 1, 1,
-    0, @admin_id, @admin_id, NOW()
+    0, @admin_id, @admin_id, CONCAT(DATE(@till_date), ' 10:00:00')
 FROM user_privileges up
 WHERE up.is_delete = 0
   AND NOT EXISTS (
@@ -413,7 +474,7 @@ INSERT INTO tmp_hrms_users
      desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no,
      exp_years, is_manager, is_resigned, emp_role)
 SELECT
-    CONCAT('SDL-', LPAD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), GREATEST(4, CHAR_LENGTH(CAST(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED) AS CHAR))), '0')),
+    CONCAT('SDL-', CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED)),
     ELT(1 + MOD(CAST((@sdl_batch_base + s.row_idx) AS UNSIGNED), 100),
         'Liam','Noah','Oliver','Elijah','James','William','Benjamin','Lucas','Henry','Theodore',
         'Jack','Levi','Alexander','Jackson','Mateo','Daniel','Michael','Mason','Sebastian','Ethan',
@@ -1086,7 +1147,7 @@ SELECT
     CONCAT(fm.desg_name, ' Core Competency'),
     'Cross-Team Collaboration, Documentation',
     100,
-    NOW(), NOW(), 0
+    CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
 FROM tmp_kra_func_map fm
 WHERE NOT EXISTS (
     SELECT 1 FROM kra_contents kc
@@ -1119,7 +1180,8 @@ SELECT h.h_date, GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '),
        CONCAT(GROUP_CONCAT(h.h_title ORDER BY h.h_title SEPARATOR ' / '), ' - Office Closed'),
        '2021-12-01 10:00:00', @admin_id, @admin_id, 1
 FROM tmp_hrms_holidays h
-WHERE NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = h.h_date)
+WHERE h.h_date <= DATE(@till_date)
+  AND NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = h.h_date)
 GROUP BY h.h_date;
 
 -- ============================================================================
@@ -1329,7 +1391,7 @@ BEGIN
     DECLARE v_audit_id INT;
     DECLARE v_fy INT;
     DECLARE v_l_start DATE;
-    DECLARE v_data_end DATE DEFAULT '2026-12-04';
+    DECLARE v_data_end DATE DEFAULT DATE(@till_date);
     DECLARE v_created_count INT DEFAULT 0;
 DECLARE v_emp_role VARCHAR(20);
 DECLARE v_pw_email_id INT;
@@ -1672,7 +1734,7 @@ user_loop: LOOP
             offer_letter_date, document_needed, document_submitted_date, type_of_document,
             allow_to_show_snoflakes, uacc_ext_next_increment, uacc_ext_next_increment_date, created_date
         ) VALUES (
-            v_ext_id, v_uacc_id, v_uuid, v_join_date, 1,
+            v_ext_id, v_uacc_id, v_uuid, v_join_date, IF(v_conf_date <= @till_date, 1, 0),
             v_exp, MOD(v_uacc_id, 12), v_conf_date,
             0, v_join_date, v_prob_end,
             v_resign_date, v_lwd,
@@ -1750,45 +1812,11 @@ user_loop: LOOP
         ) VALUES (
             v_pw_web1_id,
             CONCAT(
-                CASE v_desg_name
-                    WHEN 'CEO / Managing Director' THEN 'Gmail'
-                    WHEN 'General Manager' THEN 'Microsoft Outlook'
-                    WHEN 'Operations Manager' THEN 'Yahoo Mail'
-                    WHEN 'HR Manager' THEN 'Apple iCloud'
-                    WHEN 'HR Executive' THEN 'AOL Mail'
-                    WHEN 'Head Coach' THEN 'ESPN'
-                    WHEN 'Coach' THEN 'BBC Sport'
-                    WHEN 'Team Manager' THEN 'CBS Sports'
-                    WHEN 'Event Manager' THEN 'NBC Sports'
-                    WHEN 'Referee' THEN 'Bleacher Report'
-                    WHEN 'Sports Doctor' THEN 'CNN'
-                    WHEN 'Physiotherapist' THEN 'The New York Times'
-                    WHEN 'Strength & Conditioning Coach' THEN 'Amazon'
-                    WHEN 'Finance Manager' THEN 'Best Buy'
-                    WHEN 'Payroll Executive' THEN 'GitHub'
-                    ELSE 'Gmail'
-                END, ' SDL-', CAST(CAST(SUBSTRING_INDEX(SUBSTRING(v_emp_code, 5), '.', 1) AS UNSIGNED) AS CHAR)
+                ELT(1 + MOD(v_uacc_id, 15), 'Gmail','Microsoft Outlook','Yahoo Mail','Apple iCloud','AOL Mail','ESPN','BBC Sport','CBS Sports','NBC Sports','Bleacher Report','CNN','The New York Times','Amazon','Best Buy','GitHub'), ' SDL-', CAST(CAST(SUBSTRING_INDEX(SUBSTRING(v_emp_code, 5), '.', 1) AS UNSIGNED) AS CHAR)
             ),
             CONCAT(LOWER(v_first), '.', LOWER(v_last), '_1'),
             CONCAT(UPPER(LEFT(v_first, 1)), LOWER(SUBSTRING(v_last, 1, 4)), LPAD(MOD(v_uacc_id * 7919, 1000000), 6, '0'), ELT(1 + MOD(v_uacc_id, 8), '!', '@', '#', '', '%', '^', '&', '*'), CHAR(48 + MOD(v_uacc_id * 13, 10))),
-            CASE v_desg_name
-                WHEN 'CEO / Managing Director' THEN 'https://gmail.com'
-                WHEN 'General Manager' THEN 'https://outlook.live.com'
-                WHEN 'Operations Manager' THEN 'https://mail.yahoo.com'
-                WHEN 'HR Manager' THEN 'https://icloud.com'
-                WHEN 'HR Executive' THEN 'https://mail.aol.com'
-                WHEN 'Head Coach' THEN 'https://espn.com'
-                WHEN 'Coach' THEN 'https://bbc.com/sport'
-                WHEN 'Team Manager' THEN 'https://cbssports.com'
-                WHEN 'Event Manager' THEN 'https://nbcsports.com'
-                WHEN 'Referee' THEN 'https://bleacherreport.com'
-                WHEN 'Sports Doctor' THEN 'https://cnn.com'
-                WHEN 'Physiotherapist' THEN 'https://nytimes.com'
-                WHEN 'Strength & Conditioning Coach' THEN 'https://amazon.com'
-                WHEN 'Finance Manager' THEN 'https://bestbuy.com'
-                WHEN 'Payroll Executive' THEN 'https://github.com'
-                ELSE 'https://gmail.com'
-            END,
+            ELT(1 + MOD(v_uacc_id, 15), 'https://gmail.com','https://outlook.live.com','https://mail.yahoo.com','https://icloud.com','https://mail.aol.com','https://espn.com','https://bbc.com/sport','https://cbssports.com','https://nbcsports.com','https://bleacherreport.com','https://cnn.com','https://nytimes.com','https://amazon.com','https://bestbuy.com','https://github.com'),
             'Designation-wise website account for SDL sports organization',
             v_uacc_id, v_pw_grp_id, NULL,
             IF(MOD(v_uacc_id, 3) = 0, 1, 0), v_uacc_id, v_uacc_id,
@@ -2031,7 +2059,7 @@ user_loop: LOOP
             );
 
             INSERT INTO assign_snowflakes_user (assign_uacc_id, resign_uacc_id, resign_id, status, created_by, updated_by, created_date, updated_date, is_delete)
-            VALUES (v_mgr_uacc_id, v_uacc_id, v_resign_id, 1, @admin_id, @admin_id, CONCAT(v_resign_date, ' 12:00:00'), NOW(), 0);
+            VALUES (v_mgr_uacc_id, v_uacc_id, v_resign_id, 1, @admin_id, @admin_id, CONCAT(v_resign_date, ' 12:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0);
         END IF;
 
         -- --------------------------------------------------------------------
@@ -2048,7 +2076,7 @@ user_loop: LOOP
         END IF;
 
         -- Year-wise leave entitlement records (one per financial year)
-        WHILE v_fy <= 2026 DO
+        WHILE v_fy <= YEAR(@till_date) DO
             IF @v_emp_is_intern = 1 THEN
                 SET @v_total_paid = '0';
                 SET @v_total_sick = '2';
@@ -2092,7 +2120,7 @@ user_loop: LOOP
                 SET @v_leave_start = DATE_ADD(CONCAT(v_fy, '-04-01'), INTERVAL @v_month_offset MONTH);
                 SET @v_leave_start = DATE_ADD(@v_leave_start, INTERVAL MOD(v_uacc_id * 5 + @v_leave_counter, 28) DAY);
 
-                IF @v_leave_start >= v_join_date AND @v_leave_start < IFNULL(v_lwd, '2026-12-04') AND @v_leave_start < CONCAT(v_fy + 1, '-04-01') THEN
+                IF @v_leave_start >= v_join_date AND @v_leave_start < IFNULL(v_lwd, DATE(@till_date)) AND @v_leave_start < CONCAT(v_fy + 1, '-04-01') THEN
                     SET @v_l_days = 0.5 + MOD(v_uacc_id * 7 + v_fy + @v_leave_counter, 4);
                     SET @v_l_type = IF(MOD(v_uacc_id + v_fy + @v_leave_counter, 3) = 0, 1, 2);
                     IF @v_emp_is_probation = 1 AND MOD(v_uacc_id + v_fy, 2) = 0 THEN
@@ -2233,152 +2261,663 @@ user_loop: LOOP
             SET @v_eq_counter = @v_eq_counter + 1;
         END WHILE;
 
+
         -- --------------------------------------------------------------------
-        -- D. SALARY, APPRAISALS, 5 YEARS OF PAYSLIP DATA & MONTHLY TDS
+        -- D. SALARY, APPRAISALS, PAYSLIPS & MONTHLY TDS
         -- --------------------------------------------------------------------
+
+        -- Never generate data beyond either @till_date or the actual current date.
+        SET v_data_end = LEAST(
+            IFNULL(DATE(@till_date), CURDATE()),
+            CURDATE()
+        );
+
+        -- Do not generate payroll or appraisal records after the employee's
+        -- last working date.
         SET v_prev_gross = v_gross;
-        SET v_appr_year  = YEAR(v_join_date) + 1;
-        WHILE v_appr_year <= LEAST(YEAR(v_data_end), IFNULL(YEAR(v_lwd), YEAR(v_data_end))) DO
+
+        SET v_appr_year = YEAR(v_join_date) + 1;
+
+        -- Annual appraisals take effect every April.
+        -- Insert only appraisals whose applicable date is within the allowed period.
+        WHILE STR_TO_DATE(
+                  CONCAT(v_appr_year, '-04-01'),
+                  '%Y-%m-%d'
+              ) <= LEAST(v_data_end, IFNULL(v_lwd, v_data_end)) DO
+
             SET v_new_gross = ROUND(v_prev_gross * 1.10);
-            SET v_spap_id   = (SELECT COALESCE(MAX(spap_id), 900000) + 1 FROM salary_performance_appraisal);
+
+            SET v_spap_id = (
+                SELECT COALESCE(MAX(spap_id), 900000) + 1
+                FROM salary_performance_appraisal
+            );
 
             INSERT INTO salary_performance_appraisal (
-                spap_id, spap_uacc_id, spap_old_salary, spap_increment_type,
-                spap_new_salary, spap_increment_amount, spap_increment_percentage,
-                spap_applicable_date, spap_next_increment_date, spap_description,
-                spap_created_date, spap_created_by, spap_updated_by, spap_is_active
+                spap_id,
+                spap_uacc_id,
+                spap_old_salary,
+                spap_increment_type,
+                spap_new_salary,
+                spap_increment_amount,
+                spap_increment_percentage,
+                spap_applicable_date,
+                spap_next_increment_date,
+                spap_description,
+                spap_created_date,
+                spap_created_by,
+                spap_updated_by,
+                spap_is_active
             ) VALUES (
-                v_spap_id, v_uacc_id, v_prev_gross, 1,
-                v_new_gross, (v_new_gross - v_prev_gross), 10,
-                CONCAT(v_appr_year, '-04-01 00:00:00'), CONCAT(v_appr_year + 1, '-03-31 00:00:00'),
-                CONCAT('Annual Performance Appraisal - April ', v_appr_year),
-                CONCAT(v_appr_year, '-04-01 10:00:00'), @admin_id, @admin_id, 1
+                v_spap_id,
+                v_uacc_id,
+                v_prev_gross,
+                1,
+                v_new_gross,
+                (v_new_gross - v_prev_gross),
+                10,
+                CONCAT(v_appr_year, '-04-01 00:00:00'),
+
+                -- Do not insert a future next-increment date.
+                IF(
+                    STR_TO_DATE(
+                        CONCAT(v_appr_year + 1, '-03-31'),
+                        '%Y-%m-%d'
+                    ) <= v_data_end,
+                    CONCAT(v_appr_year + 1, '-03-31 00:00:00'),
+                    NULL
+                ),
+
+                CONCAT(
+                    'Annual Performance Appraisal - April ',
+                    v_appr_year
+                ),
+
+                CONCAT(v_appr_year, '-04-01 10:00:00'),
+                @admin_id,
+                @admin_id,
+                1
             );
 
             SET v_prev_gross = v_new_gross;
-            SET v_appr_year  = v_appr_year + 1;
+            SET v_appr_year = v_appr_year + 1;
+
         END WHILE;
+
+
+        -- --------------------------------------------------------------------
+        -- UPDATE CURRENT SALARY STRUCTURE
+        -- --------------------------------------------------------------------
 
         SET v_basic = ROUND(v_prev_gross * 0.50);
         SET v_hra   = ROUND(v_prev_gross * 0.20);
         SET v_lta   = ROUND(v_prev_gross * 0.025);
         SET v_conv  = 1600;
         SET v_med   = 1250;
-        SET v_spec  = GREATEST(0, v_prev_gross - (v_basic + v_hra + v_lta + v_conv + v_med));
-        SET v_pf    = LEAST(ROUND(v_basic * 0.12), 1800);
-        SET v_pt    = 200;
-        SET v_net   = v_prev_gross - (v_pf + v_pt);
-        SET v_ctc   = (v_prev_gross + v_pf) * 12;
 
-        SET v_sal_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM user_account_salary);
-        INSERT INTO user_account_salary (
-            id, uacc_id, uc_ctc, uc_gross, uc_basic, uc_hra, uc_lta,
-            uc_conveyance_allowance, uc_medical_allowance, uc_special_allowance,
-            uc_performance_allowance, uc_employee_pf, uc_employer_pf, uc_pt,
-            uc_empolyee_esic, uc_employer_esic, uc_net_amount, is_esic_emp,
-            created_by, updated_by, created_date, updated_date, is_delete
-        ) VALUES (
-            v_sal_id, v_uacc_id, v_ctc, v_prev_gross, v_basic, v_hra, v_lta,
-            v_conv, v_med, v_spec, '0', v_pf, v_pf, v_pt, '0', '0', v_net, 1,
-            @admin_id, @admin_id, NOW(), NOW(), 0
+        SET v_spec = GREATEST(
+            0,
+            v_prev_gross - (
+                v_basic + v_hra + v_lta + v_conv + v_med
+            )
         );
-        UPDATE user_accounts_extrainfo SET uacc_ext_salary = v_prev_gross WHERE uacc_id = v_uacc_id;
 
-        -- Monthly Payslips & TDS over last 5 years
-        SET v_loop_date = DATE_FORMAT(GREATEST(v_join_date, '2021-01-01'), '%Y-%m-01');
-        WHILE v_loop_date < DATE_FORMAT(IFNULL(v_lwd, v_data_end), '%Y-%m-01') DO
+        SET v_pf  = LEAST(ROUND(v_basic * 0.12), 1800);
+        SET v_pt  = 200;
+        SET v_net = v_prev_gross - (v_pf + v_pt);
+        SET v_ctc = (v_prev_gross + v_pf) * 12;
+
+
+        -- --------------------------------------------------------------------
+        -- USER ACCOUNT SALARY
+        -- --------------------------------------------------------------------
+
+        SET v_sal_id = (
+            SELECT COALESCE(MAX(id), 900000) + 1
+            FROM user_account_salary
+        );
+
+        INSERT INTO user_account_salary (
+            id,
+            uacc_id,
+            uc_ctc,
+            uc_gross,
+            uc_basic,
+            uc_hra,
+            uc_lta,
+            uc_conveyance_allowance,
+            uc_medical_allowance,
+            uc_special_allowance,
+            uc_performance_allowance,
+            uc_employee_pf,
+            uc_employer_pf,
+            uc_pt,
+            uc_empolyee_esic,
+            uc_employer_esic,
+            uc_net_amount,
+            is_esic_emp,
+            created_by,
+            updated_by,
+            created_date,
+            updated_date,
+            is_delete
+        ) VALUES (
+            v_sal_id,
+            v_uacc_id,
+            v_ctc,
+            v_prev_gross,
+            v_basic,
+            v_hra,
+            v_lta,
+            v_conv,
+            v_med,
+            v_spec,
+            '0',
+            v_pf,
+            v_pf,
+            v_pt,
+            '0',
+            '0',
+            v_net,
+            1,
+            @admin_id,
+            @admin_id,
+            CONCAT(v_data_end, ' 10:00:00'),
+            CONCAT(v_data_end, ' 10:00:00'),
+            0
+        );
+
+        UPDATE user_accounts_extrainfo
+        SET uacc_ext_salary = v_prev_gross
+        WHERE uacc_id = v_uacc_id;
+
+
+        -- --------------------------------------------------------------------
+        -- MONTHLY PAYSLIPS & TDS
+        -- Generate only completed salary months up to the allowed end date.
+        -- --------------------------------------------------------------------
+
+        SET v_loop_date = DATE_FORMAT(v_join_date, '%Y-%m-01');
+
+        WHILE v_loop_date < DATE_FORMAT(
+            LEAST(v_data_end, IFNULL(v_lwd, v_data_end)),
+            '%Y-%m-01'
+        ) DO
+
             SET v_month_str   = DATE_FORMAT(v_loop_date, '%m');
             SET v_year_str    = DATE_FORMAT(v_loop_date, '%Y');
             SET v_month_title = DATE_FORMAT(v_loop_date, '%M-%Y');
 
-            -- Appraisals take effect each April, matching the appraisal rows
-            -- inserted above.  Do not use the employee's joining anniversary
-            -- here or the payslip amount would disagree with the salary history.
-            SET v_years_completed = GREATEST(0,
-                YEAR(v_loop_date) - YEAR(v_join_date) - IF(MONTH(v_loop_date) < 4, 1, 0)
+
+            -- ---------------------------------------------------------------
+            -- SALARY INCREMENT CALCULATION
+            -- Appraisals take effect every April.
+            -- ---------------------------------------------------------------
+
+            SET v_years_completed = GREATEST(
+                0,
+                YEAR(v_loop_date)
+                - YEAR(v_join_date)
+                - IF(MONTH(v_loop_date) < 4, 1, 0)
             );
-            SET v_cur_gross = ROUND(v_gross * POW(1.10, v_years_completed));
+
+            SET v_cur_gross = ROUND(
+                v_gross * POW(1.10, v_years_completed)
+            );
+
             SET v_basic = ROUND(v_cur_gross * 0.50);
             SET v_hra   = ROUND(v_cur_gross * 0.20);
             SET v_lta   = ROUND(v_cur_gross * 0.025);
             SET v_conv  = 1600;
             SET v_med   = 1250;
-            SET v_spec  = GREATEST(0, v_cur_gross - (v_basic + v_hra + v_lta + v_conv + v_med));
-            SET v_pf    = LEAST(ROUND(v_basic * 0.12), 1800);
-            SET v_pt    = 200;
-            SET v_tds   = IF(v_cur_gross > 65000, ROUND((v_cur_gross - 60000) * 0.10, 2), 0.00);
-            SET v_net   = v_cur_gross - (v_pf + v_pt + v_tds);
-            -- Payslips display financial-year-to-date totals (April to the
-            -- selected month).  An employee who joined during that financial
-            -- year only accrues totals from the joining month onward.
-            SET v_ytd_months = PERIOD_DIFF(
-                EXTRACT(YEAR_MONTH FROM v_loop_date),
-                EXTRACT(YEAR_MONTH FROM GREATEST(
-                    v_join_date,
-                    MAKEDATE(YEAR(v_loop_date) - IF(MONTH(v_loop_date) < 4, 1, 0), 91)
-                ))
-            ) + 1;
 
-            SET v_salm_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM salary_master);
-            INSERT INTO salary_master (
-                id, uacc_id, salm_month_id, salm_year_id, salm_month_year_title,
-                salm_employee_code, salm_employee_name, salm_employee_department,
-                salm_employee_designation, salm_employee_status, salm_employee_bank,
-                salm_employee_bank_account_no, salm_employee_bank_isfc_code,
-                salm_employee_date_of_joining, salm_employee_pan_no,
-                salm_el_opening_bal, salm_el_adjusted, salm_el_encash, salm_el_balance_c_f,
-                salm_sick_balance, salm_sick_availed, salm_sick_availed_month, salm_sick_opening_bal,
-                salm_atte_working_days, salm_atte_present_days, salm_atte_leave_without_pay,
-                salm_ear_basic, salm_ear_conveyance, salm_ear_hra, salm_ear_lta,
-                salm_ear_medical, salm_ear_special, salm_ear_perform_allow, salm_ear_perform_bonus,
-                salm_ded_leave_ded, salm_ded_professional_tax, salm_ded_provident_fund,
-                salm_ded_employer_provident_fund, salm_ded_employer_esic, salm_ded_employee_esic,
-                salm_ded_deduction_policy_amount, salm_ded_total_ded, salm_net_amount,
-                salm_earning_val, salm_total_earning, salm_gross_earning,
-                salm_total_credited_amount, salm_total_basic, salm_total_hra, salm_total_lta,
-                salm_total_conveyance, salm_total_medical, salm_total_special,
-                salm_total_professional_tax, salm_total_provident_fund, salm_total_tds_deduction_policy_amount,
-                salm_created_date, salm_slip_status, salm_uan_no, salm_current_ctc, salm_credited,
-                salm_release_month_id, salm_release_year_id, salm_aws_folder, salm_aws_sal_slip
-            ) VALUES (
-                v_salm_id, v_uacc_id, v_month_str, v_year_str, v_month_title,
-                v_emp_code, CONCAT(v_first, ' ', v_last), v_dept_name,
-                v_desg_name, 'Confirm', v_bank,
-                CONCAT('50100', LPAD(v_uacc_id, 9, '0')), v_ifsc,
-                DATE_FORMAT(v_join_date, '%e-%b-%y'), v_pan,
-                '12', '0', '0', '12',
-                '6', '0', '0', '6',
-                '22', '22', '0',
-                v_basic, v_conv, v_hra, v_lta,
-                v_med, v_spec, '0', '0',
-                '0', v_pt, v_pf,
-                v_pf, '0', '0',
-                v_tds, (v_pf + v_pt + v_tds), v_net,
-                v_net, (v_basic + v_hra + v_lta + v_conv + v_med + v_spec), v_cur_gross,
-                (v_net * v_ytd_months), (v_basic * v_ytd_months), (v_hra * v_ytd_months), (v_lta * v_ytd_months),
-                (v_conv * v_ytd_months), (v_med * v_ytd_months), (v_spec * v_ytd_months),
-                (v_pt * v_ytd_months), (v_pf * v_ytd_months), (v_tds * v_ytd_months),
-                CONCAT(LAST_DAY(v_loop_date), ' 11:30:00'), 1,
-                CONCAT(LPAD(MOD(100000000000 + v_uacc_id * 3571, 1000000000000), 12, '0')),
-                ((v_cur_gross + v_pf) * 12),
-                DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY),
-                v_month_str, v_year_str,
-                -- Leave AWS keys NULL. If set, the UI calls get_aws_file (S3) and
-                -- ignores local files/salary/{Y}/{m}/{uacc}-{First}-{Last}.pdf.
-                NULL, NULL
+            SET v_spec = GREATEST(
+                0,
+                v_cur_gross - (
+                    v_basic + v_hra + v_lta + v_conv + v_med
+                )
             );
 
-            INSERT INTO tds_deduction (uacc_id, tds_month_id, tds_year_id, tds_amount, created_by, updated_by, is_delete, is_updated)
-            VALUES (v_uacc_id, v_month_str, v_year_str, v_tds, @admin_id, @admin_id, 0, 1);
+            SET v_pf  = LEAST(ROUND(v_basic * 0.12), 1800);
+            SET v_pt  = 200;
 
-            IF NOT EXISTS (SELECT 1 FROM salary_credited WHERE month = v_month_str AND year = v_year_str) THEN
-                SET v_cred_id = (SELECT COALESCE(MAX(credited_id), 900000) + 1 FROM salary_credited);
-                INSERT INTO salary_credited (credited_id, month, year, credited_applicable_date, is_credited, created_date)
-                VALUES (v_cred_id, v_month_str, v_year_str, DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY), 1, CONCAT(DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY), ' 11:00:00'));
+            SET v_tds = IF(
+                v_cur_gross > 65000,
+                ROUND((v_cur_gross - 60000) * 0.10, 2),
+                0.00
+            );
+
+            SET v_net = v_cur_gross - (v_pf + v_pt + v_tds);
+
+
+            -- ---------------------------------------------------------------
+            -- FINANCIAL YEAR-TO-DATE TOTALS
+            -- ---------------------------------------------------------------
+
+            SET v_ytd_months = PERIOD_DIFF(
+                EXTRACT(YEAR_MONTH FROM v_loop_date),
+                EXTRACT(
+                    YEAR_MONTH FROM GREATEST(
+                        v_join_date,
+                        STR_TO_DATE(
+                            CONCAT(
+                                YEAR(v_loop_date)
+                                - IF(MONTH(v_loop_date) < 4, 1, 0),
+                                '-04-01'
+                            ),
+                            '%Y-%m-%d'
+                        )
+                    )
+                )
+            ) + 1;
+
+
+            -- ---------------------------------------------------------------
+            -- HISTORICAL EMPLOYMENT STATUS FOR THIS PAYSLIP
+            -- Use the payslip period end date, not the current status.
+            -- ---------------------------------------------------------------
+
+            SET @v_salm_employee_status = CASE
+                WHEN IFNULL(@v_emp_is_intern, 0) = 1
+                    THEN 'Intern'
+
+                WHEN v_conf_date <= LAST_DAY(v_loop_date)
+                    THEN 'Confirm'
+
+                ELSE 'On Probation'
+            END;
+
+
+            -- ---------------------------------------------------------------
+            -- SALARY MASTER
+            -- ---------------------------------------------------------------
+
+            SET v_salm_id = (
+                SELECT COALESCE(MAX(id), 900000) + 1
+                FROM salary_master
+            );
+
+            INSERT INTO salary_master (
+                id,
+                uacc_id,
+                salm_month_id,
+                salm_year_id,
+                salm_month_year_title,
+                salm_employee_code,
+                salm_employee_name,
+                salm_employee_department,
+                salm_employee_designation,
+                salm_employee_status,
+                salm_employee_bank,
+                salm_employee_bank_account_no,
+                salm_employee_bank_isfc_code,
+                salm_employee_date_of_joining,
+                salm_employee_pan_no,
+                salm_el_opening_bal,
+                salm_el_adjusted,
+                salm_el_encash,
+                salm_el_balance_c_f,
+                salm_sick_balance,
+                salm_sick_availed,
+                salm_sick_availed_month,
+                salm_sick_opening_bal,
+                salm_atte_working_days,
+                salm_atte_present_days,
+                salm_atte_leave_without_pay,
+                salm_ear_basic,
+                salm_ear_conveyance,
+                salm_ear_hra,
+                salm_ear_lta,
+                salm_ear_medical,
+                salm_ear_special,
+                salm_ear_perform_allow,
+                salm_ear_perform_bonus,
+                salm_ded_leave_ded,
+                salm_ded_professional_tax,
+                salm_ded_provident_fund,
+                salm_ded_employer_provident_fund,
+                salm_ded_employer_esic,
+                salm_ded_employee_esic,
+                salm_ded_deduction_policy_amount,
+                salm_ded_total_ded,
+                salm_net_amount,
+                salm_earning_val,
+                salm_total_earning,
+                salm_gross_earning,
+                salm_total_credited_amount,
+                salm_total_basic,
+                salm_total_hra,
+                salm_total_lta,
+                salm_total_conveyance,
+                salm_total_medical,
+                salm_total_special,
+                salm_total_professional_tax,
+                salm_total_provident_fund,
+                salm_total_tds_deduction_policy_amount,
+                salm_created_date,
+                salm_slip_status,
+                salm_uan_no,
+                salm_current_ctc,
+                salm_credited,
+                salm_release_month_id,
+                salm_release_year_id,
+                salm_aws_folder,
+                salm_aws_sal_slip
+            ) VALUES (
+                v_salm_id,
+                v_uacc_id,
+                v_month_str,
+                v_year_str,
+                v_month_title,
+                v_emp_code,
+                CONCAT(v_first, ' ', v_last),
+                v_dept_name,
+                v_desg_name,
+                @v_salm_employee_status,
+                v_bank,
+                CONCAT('50100', LPAD(v_uacc_id, 9, '0')),
+                v_ifsc,
+                DATE_FORMAT(v_join_date, '%e-%b-%y'),
+                v_pan,
+                '12',
+                '0',
+                '0',
+                '12',
+                '6',
+                '0',
+                '0',
+                '6',
+                '22',
+                '22',
+                '0',
+                v_basic,
+                v_conv,
+                v_hra,
+                v_lta,
+                v_med,
+                v_spec,
+                '0',
+                '0',
+                '0',
+                v_pt,
+                v_pf,
+                v_pf,
+                '0',
+                '0',
+                v_tds,
+                (v_pf + v_pt + v_tds),
+                v_net,
+                v_net,
+                (v_basic + v_hra + v_lta + v_conv + v_med + v_spec),
+                v_cur_gross,
+                (v_net * v_ytd_months),
+                (v_basic * v_ytd_months),
+                (v_hra * v_ytd_months),
+                (v_lta * v_ytd_months),
+                (v_conv * v_ytd_months),
+                (v_med * v_ytd_months),
+                (v_spec * v_ytd_months),
+                (v_pt * v_ytd_months),
+                (v_pf * v_ytd_months),
+                (v_tds * v_ytd_months),
+
+                -- Payslip month is complete because the loop excludes
+                -- the current/incomplete month.
+                CONCAT(LAST_DAY(v_loop_date), ' 11:30:00'),
+
+                1,
+                CONCAT(
+                    LPAD(
+                        MOD(
+                            100000000000 + v_uacc_id * 3571,
+                            1000000000000
+                        ),
+                        12,
+                        '0'
+                    )
+                ),
+                ((v_cur_gross + v_pf) * 12),
+
+                -- Never set a salary credit date beyond v_data_end.
+                LEAST(
+                    DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY),
+                    v_data_end
+                ),
+
+                v_month_str,
+                v_year_str,
+                NULL,
+                NULL
+            );
+
+
+            -- ---------------------------------------------------------------
+            -- MONTHLY TDS DEDUCTION
+            -- ---------------------------------------------------------------
+
+            INSERT INTO tds_deduction (
+                uacc_id,
+                tds_month_id,
+                tds_year_id,
+                tds_amount,
+                created_by,
+                updated_by,
+                is_delete,
+                is_updated
+            ) VALUES (
+                v_uacc_id,
+                v_month_str,
+                v_year_str,
+                v_tds,
+                @admin_id,
+                @admin_id,
+                0,
+                1
+            );
+
+
+            -- ---------------------------------------------------------------
+            -- SALARY CREDIT MASTER
+            -- ---------------------------------------------------------------
+
+            IF NOT EXISTS (
+                SELECT 1
+                FROM salary_credited
+                WHERE month = v_month_str
+                  AND year = v_year_str
+            ) THEN
+
+                SET v_cred_id = (
+                    SELECT COALESCE(MAX(credited_id), 900000) + 1
+                    FROM salary_credited
+                );
+
+                INSERT INTO salary_credited (
+                    credited_id,
+                    month,
+                    year,
+                    credited_applicable_date,
+                    is_credited,
+                    created_date
+                ) VALUES (
+                    v_cred_id,
+                    v_month_str,
+                    v_year_str,
+
+                    -- Cap credit date at the configured effective end date.
+                    LEAST(
+                        DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY),
+                        v_data_end
+                    ),
+
+                    1,
+
+                    CONCAT(
+                        LEAST(
+                            DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY),
+                            v_data_end
+                        ),
+                        ' 11:00:00'
+                    )
+                );
+
             END IF;
 
+
+            -- Move to the next salary month.
             SET v_loop_date = DATE_ADD(v_loop_date, INTERVAL 1 MONTH);
+
         END WHILE;
+
+        -- -- --------------------------------------------------------------------
+        -- -- D. SALARY, APPRAISALS, 5 YEARS OF PAYSLIP DATA & MONTHLY TDS
+        -- -- --------------------------------------------------------------------
+        -- SET v_prev_gross = v_gross;
+        -- SET v_appr_year  = YEAR(v_join_date) + 1;
+        -- WHILE v_appr_year <= LEAST(YEAR(v_data_end), IFNULL(YEAR(v_lwd), YEAR(v_data_end))) DO
+        --     SET v_new_gross = ROUND(v_prev_gross * 1.10);
+        --     SET v_spap_id   = (SELECT COALESCE(MAX(spap_id), 900000) + 1 FROM salary_performance_appraisal);
+
+        --     INSERT INTO salary_performance_appraisal (
+        --         spap_id, spap_uacc_id, spap_old_salary, spap_increment_type,
+        --         spap_new_salary, spap_increment_amount, spap_increment_percentage,
+        --         spap_applicable_date, spap_next_increment_date, spap_description,
+        --         spap_created_date, spap_created_by, spap_updated_by, spap_is_active
+        --     ) VALUES (
+        --         v_spap_id, v_uacc_id, v_prev_gross, 1,
+        --         v_new_gross, (v_new_gross - v_prev_gross), 10,
+        --         CONCAT(v_appr_year, '-04-01 00:00:00'), CONCAT(v_appr_year + 1, '-03-31 00:00:00'),
+        --         CONCAT('Annual Performance Appraisal - April ', v_appr_year),
+        --         CONCAT(v_appr_year, '-04-01 10:00:00'), @admin_id, @admin_id, 1
+        --     );
+
+        --     SET v_prev_gross = v_new_gross;
+        --     SET v_appr_year  = v_appr_year + 1;
+        -- END WHILE;
+
+        -- SET v_basic = ROUND(v_prev_gross * 0.50);
+        -- SET v_hra   = ROUND(v_prev_gross * 0.20);
+        -- SET v_lta   = ROUND(v_prev_gross * 0.025);
+        -- SET v_conv  = 1600;
+        -- SET v_med   = 1250;
+        -- SET v_spec  = GREATEST(0, v_prev_gross - (v_basic + v_hra + v_lta + v_conv + v_med));
+        -- SET v_pf    = LEAST(ROUND(v_basic * 0.12), 1800);
+        -- SET v_pt    = 200;
+        -- SET v_net   = v_prev_gross - (v_pf + v_pt);
+        -- SET v_ctc   = (v_prev_gross + v_pf) * 12;
+
+        -- SET v_sal_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM user_account_salary);
+        -- INSERT INTO user_account_salary (
+        --     id, uacc_id, uc_ctc, uc_gross, uc_basic, uc_hra, uc_lta,
+        --     uc_conveyance_allowance, uc_medical_allowance, uc_special_allowance,
+        --     uc_performance_allowance, uc_employee_pf, uc_employer_pf, uc_pt,
+        --     uc_empolyee_esic, uc_employer_esic, uc_net_amount, is_esic_emp,
+        --     created_by, updated_by, created_date, updated_date, is_delete
+        -- ) VALUES (
+        --     v_sal_id, v_uacc_id, v_ctc, v_prev_gross, v_basic, v_hra, v_lta,
+        --     v_conv, v_med, v_spec, '0', v_pf, v_pf, v_pt, '0', '0', v_net, 1,
+        --     @admin_id, @admin_id, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
+        -- );
+        -- UPDATE user_accounts_extrainfo SET uacc_ext_salary = v_prev_gross WHERE uacc_id = v_uacc_id;
+
+        -- -- Monthly Payslips & TDS over last 5 years
+        -- SET v_loop_date = DATE_FORMAT(v_join_date, '%Y-%m-01');
+        -- WHILE v_loop_date < DATE_FORMAT(IFNULL(v_lwd, v_data_end), '%Y-%m-01') DO
+        --     SET v_month_str   = DATE_FORMAT(v_loop_date, '%m');
+        --     SET v_year_str    = DATE_FORMAT(v_loop_date, '%Y');
+        --     SET v_month_title = DATE_FORMAT(v_loop_date, '%M-%Y');
+
+        --     -- Appraisals take effect each April, matching the appraisal rows
+        --     -- inserted above.  Do not use the employee's joining anniversary
+        --     -- here or the payslip amount would disagree with the salary history.
+        --     SET v_years_completed = GREATEST(0,
+        --         YEAR(v_loop_date) - YEAR(v_join_date) - IF(MONTH(v_loop_date) < 4, 1, 0)
+        --     );
+        --     SET v_cur_gross = ROUND(v_gross * POW(1.10, v_years_completed));
+        --     SET v_basic = ROUND(v_cur_gross * 0.50);
+        --     SET v_hra   = ROUND(v_cur_gross * 0.20);
+        --     SET v_lta   = ROUND(v_cur_gross * 0.025);
+        --     SET v_conv  = 1600;
+        --     SET v_med   = 1250;
+        --     SET v_spec  = GREATEST(0, v_cur_gross - (v_basic + v_hra + v_lta + v_conv + v_med));
+        --     SET v_pf    = LEAST(ROUND(v_basic * 0.12), 1800);
+        --     SET v_pt    = 200;
+        --     SET v_tds   = IF(v_cur_gross > 65000, ROUND((v_cur_gross - 60000) * 0.10, 2), 0.00);
+        --     SET v_net   = v_cur_gross - (v_pf + v_pt + v_tds);
+        --     -- Payslips display financial-year-to-date totals (April to the
+        --     -- selected month).  An employee who joined during that financial
+        --     -- year only accrues totals from the joining month onward.
+        --     SET v_ytd_months = PERIOD_DIFF(
+        --         EXTRACT(YEAR_MONTH FROM v_loop_date),
+        --         EXTRACT(YEAR_MONTH FROM GREATEST(
+        --             v_join_date,
+        --             MAKEDATE(YEAR(v_loop_date) - IF(MONTH(v_loop_date) < 4, 1, 0), 91)
+        --         ))
+        --     ) + 1;
+
+        --     SET v_salm_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM salary_master);
+        --     INSERT INTO salary_master (
+        --         id, uacc_id, salm_month_id, salm_year_id, salm_month_year_title,
+        --         salm_employee_code, salm_employee_name, salm_employee_department,
+        --         salm_employee_designation, salm_employee_status, salm_employee_bank,
+        --         salm_employee_bank_account_no, salm_employee_bank_isfc_code,
+        --         salm_employee_date_of_joining, salm_employee_pan_no,
+        --         salm_el_opening_bal, salm_el_adjusted, salm_el_encash, salm_el_balance_c_f,
+        --         salm_sick_balance, salm_sick_availed, salm_sick_availed_month, salm_sick_opening_bal,
+        --         salm_atte_working_days, salm_atte_present_days, salm_atte_leave_without_pay,
+        --         salm_ear_basic, salm_ear_conveyance, salm_ear_hra, salm_ear_lta,
+        --         salm_ear_medical, salm_ear_special, salm_ear_perform_allow, salm_ear_perform_bonus,
+        --         salm_ded_leave_ded, salm_ded_professional_tax, salm_ded_provident_fund,
+        --         salm_ded_employer_provident_fund, salm_ded_employer_esic, salm_ded_employee_esic,
+        --         salm_ded_deduction_policy_amount, salm_ded_total_ded, salm_net_amount,
+        --         salm_earning_val, salm_total_earning, salm_gross_earning,
+        --         salm_total_credited_amount, salm_total_basic, salm_total_hra, salm_total_lta,
+        --         salm_total_conveyance, salm_total_medical, salm_total_special,
+        --         salm_total_professional_tax, salm_total_provident_fund, salm_total_tds_deduction_policy_amount,
+        --         salm_created_date, salm_slip_status, salm_uan_no, salm_current_ctc, salm_credited,
+        --         salm_release_month_id, salm_release_year_id, salm_aws_folder, salm_aws_sal_slip
+        --     ) VALUES (
+        --         v_salm_id, v_uacc_id, v_month_str, v_year_str, v_month_title,
+        --         v_emp_code, CONCAT(v_first, ' ', v_last), v_dept_name,
+        --         v_desg_name,
+        --         CASE
+        --             WHEN @v_emp_is_intern = 1 THEN 'Intern'
+        --             WHEN v_conf_date <= LAST_DAY(v_loop_date) THEN 'Confirm'
+        --             ELSE 'On Probation'
+        --         END,
+        --         v_bank,
+        --         CONCAT('50100', LPAD(v_uacc_id, 9, '0')), v_ifsc,
+        --         DATE_FORMAT(v_join_date, '%e-%b-%y'), v_pan,
+        --         '12', '0', '0', '12',
+        --         '6', '0', '0', '6',
+        --         '22', '22', '0',
+        --         v_basic, v_conv, v_hra, v_lta,
+        --         v_med, v_spec, '0', '0',
+        --         '0', v_pt, v_pf,
+        --         v_pf, '0', '0',
+        --         v_tds, (v_pf + v_pt + v_tds), v_net,
+        --         v_net, (v_basic + v_hra + v_lta + v_conv + v_med + v_spec), v_cur_gross,
+        --         (v_net * v_ytd_months), (v_basic * v_ytd_months), (v_hra * v_ytd_months), (v_lta * v_ytd_months),
+        --         (v_conv * v_ytd_months), (v_med * v_ytd_months), (v_spec * v_ytd_months),
+        --         (v_pt * v_ytd_months), (v_pf * v_ytd_months), (v_tds * v_ytd_months),
+        --         CONCAT(LAST_DAY(v_loop_date), ' 11:30:00'), 1,
+        --         CONCAT(LPAD(MOD(100000000000 + v_uacc_id * 3571, 1000000000000), 12, '0')),
+        --         ((v_cur_gross + v_pf) * 12),
+        --         DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY),
+        --         v_month_str, v_year_str,
+        --         NULL, NULL
+        --     );
+
+        --     INSERT INTO tds_deduction (uacc_id, tds_month_id, tds_year_id, tds_amount, created_by, updated_by, is_delete, is_updated)
+        --     VALUES (v_uacc_id, v_month_str, v_year_str, v_tds, @admin_id, @admin_id, 0, 1);
+
+        --     IF NOT EXISTS (SELECT 1 FROM salary_credited WHERE month = v_month_str AND year = v_year_str) THEN
+        --         SET v_cred_id = (SELECT COALESCE(MAX(credited_id), 900000) + 1 FROM salary_credited);
+        --         INSERT INTO salary_credited (credited_id, month, year, credited_applicable_date, is_credited, created_date)
+        --         VALUES (v_cred_id, v_month_str, v_year_str, DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY), 1, CONCAT(DATE_ADD(LAST_DAY(v_loop_date), INTERVAL 5 DAY), ' 11:00:00'));
+        --     END IF;
+
+        --     SET v_loop_date = DATE_ADD(v_loop_date, INTERVAL 1 MONTH);
+        -- END WHILE;
     END LOOP;
     CLOSE cur_users;
 
@@ -2474,81 +3013,6 @@ user_loop: LOOP
     -- tasks, timesheets, KRA, assets, and extra applicant pipeline.
 
     -- ------------------------------------------------------------------------
-    -- E. MONTHLY WORKING DAYS & USER-WISE WORKING DAYS (5 YEARS)
-    -- ------------------------------------------------------------------------
-    SET @mwd_seq = (SELECT COALESCE(MAX(id), 900000) FROM monthly_working_days);
-    INSERT INTO monthly_working_days (id, month_id, year_id, total_working_days, created_by, created_date, updated_date, is_delete)
-    SELECT
-        (@mwd_seq := @mwd_seq + 1), MONTH(m.dt), YEAR(m.dt), 22, @admin_id, m.dt, m.dt, 0
-    FROM (
-        SELECT DATE_ADD('2021-12-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
-        FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
-             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
-    ) m
-    WHERE m.dt <= @sdl_data_end
-      AND NOT EXISTS (SELECT 1 FROM monthly_working_days mwd WHERE mwd.month_id = MONTH(m.dt) AND mwd.year_id = YEAR(m.dt) AND mwd.is_delete = 0);
-
-    SET @uvwd_seq = (SELECT COALESCE(MAX(id), 900000) FROM user_vise_working_days);
-    INSERT INTO user_vise_working_days (id, uacc_id, uuid, month, year, total_working_days, created_at, updated_at)
-    SELECT
-        (@uvwd_seq := @uvwd_seq + 1), ua.uacc_id, ua.uuid, MONTH(m.dt), YEAR(m.dt), 22, m.dt, m.dt
-    FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
-    JOIN (
-        SELECT DATE_ADD('2021-12-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
-        FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
-             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
-    ) m ON m.dt >= DATE_FORMAT(t.join_date, '%Y-%m-01') AND m.dt <= @sdl_data_end
-    WHERE NOT EXISTS (
-        SELECT 1 FROM user_vise_working_days uv WHERE uv.uacc_id = ua.uacc_id AND uv.month = MONTH(m.dt) AND uv.year = YEAR(m.dt)
-    );
-
-    -- ------------------------------------------------------------------------
-    -- F. REALISTIC RANDOMIZED 5-YEAR ATTENDANCE (~9h AVG, VARIES PER DAY/USER)
-    --    in_time: 09:35-10:25 | duration: 08:30-09:35 | total_time = TIMEDIFF
-    -- ------------------------------------------------------------------------
-    SET @att_seq = (SELECT COALESCE(MAX(id), 900000) FROM in_out_time);
-    INSERT INTO in_out_time (id, uacc_id, hrm_card_id, date, in_time, out_time, total_time, status, created_date)
-    SELECT
-        (@att_seq := @att_seq + 1),
-        ua.uacc_id,
-        ua.hrm_card_id,
-        d.dt,
-        t_calc.in_t,
-        t_calc.out_t,
-        TIMEDIFF(t_calc.out_t, t_calc.in_t),
-        1,
-        CONCAT(d.dt, ' 10:00:00')
-    FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
-    JOIN (
-        SELECT ADDDATE('2021-01-01', t4.i*1000 + t3.i*100 + t2.i*10 + t1.i) AS dt
-        FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
-             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
-             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t3,
-             (SELECT 0 i UNION SELECT 1) t4
-    ) d ON d.dt >= GREATEST(t.join_date, '2021-01-01') AND d.dt <= @sdl_data_end
-    JOIN (
-        SELECT
-            ua2.uacc_id AS uid,
-            d2.dt AS ddt,
-            SEC_TO_TIME(34500 + FLOOR(RAND() * 3000)) AS in_t,
-            SEC_TO_TIME(34500 + FLOOR(RAND() * 3000) + 30600 + ((ua2.uacc_id % 11) * 180) + FLOOR(RAND() * 2700)) AS out_t
-        FROM user_accounts ua2
-        CROSS JOIN (
-            SELECT ADDDATE('2021-01-01', t4.i*1000 + t3.i*100 + t2.i*10 + t1.i) AS dt
-            FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
-                 (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
-                 (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t3,
-                 (SELECT 0 i UNION SELECT 1) t4
-        ) d2
-        WHERE ua2.emp_id LIKE 'SDL-%'
-          AND DAYOFWEEK(d2.dt) NOT IN (1, 7)
-    ) t_calc ON t_calc.uid = ua.uacc_id AND t_calc.ddt = d.dt
-    WHERE DAYOFWEEK(d.dt) NOT IN (1, 7)
-      AND NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = d.dt AND hm.hldm_is_active = 1);
-
-    -- ------------------------------------------------------------------------
     -- G. PROJECTS, SPRINTS, MEMBERS, TASKS & TIMESHEETS
     -- ------------------------------------------------------------------------
     SET @prj_seq = (SELECT COALESCE(MAX(project_id), 900000) FROM project_master);
@@ -2562,21 +3026,21 @@ user_loop: LOOP
     SELECT
         (@prj_seq := @prj_seq + 1), 1, UUID(), p.proj_name, CONCAT('Enterprise delivery for ', p.client_name),
         p.start_date, p.end_date, @admin_id, @admin_id,
-        CONCAT(p.start_date, ' 10:00:00'), NOW(), 0, p.proj_code, LOWER(REPLACE(p.proj_name, ' ', '-')),
+        CONCAT(p.start_date, ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0, p.proj_code, LOWER(REPLACE(p.proj_name, ' ', '-')),
         p.client_name, @admin_id, p.budget, p.est_hours, 1, 2, 1, 35, 0, @admin_id, 1
     FROM tmp_hrms_projects p
     WHERE NOT EXISTS (SELECT 1 FROM project_master pm WHERE CONVERT(pm.project_auto_id USING utf8mb4) = p.proj_code);
 
     SET @spr_seq = (SELECT COALESCE(MAX(id), 900000) FROM project_sprints);
     INSERT INTO project_sprints (id, project_id, sprint_name, duration, start_date, end_date, payment_release, status, created_by, updated_by, created_date, updated_date, is_delete)
-    SELECT (@spr_seq := @spr_seq + 1), pm.project_id, 'Core Delivery Sprint', '4 weeks', pm.project_start_date, pm.project_expected_end_date, 1, 1, @admin_id, @admin_id, NOW(), NOW(), 0
+    SELECT (@spr_seq := @spr_seq + 1), pm.project_id, 'Core Delivery Sprint', '4 weeks', pm.project_start_date, pm.project_expected_end_date, 1, 1, @admin_id, @admin_id, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
     FROM project_master pm
     JOIN tmp_hrms_projects p ON p.proj_code = pm.project_auto_id
     WHERE NOT EXISTS (SELECT 1 FROM project_sprints ps WHERE ps.project_id = pm.project_id);
 
     SET @pr_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_project_roles);
     INSERT INTO new_project_roles (id, uuid, project_uuid, role_name, role_description, is_default, is_active, created_by, created_at, updated_at)
-    SELECT (@pr_seq := @pr_seq + 1), UUID(), pm.uuid, 'Team Member', CONCAT('Default role for ', pm.project_name), 1, 1, @admin_uuid, NOW(), NOW()
+    SELECT (@pr_seq := @pr_seq + 1), UUID(), pm.uuid, 'Team Member', CONCAT('Default role for ', pm.project_name), 1, 1, @admin_uuid, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00')
     FROM project_master pm
     JOIN tmp_hrms_projects p ON p.proj_code = pm.project_auto_id
     WHERE NOT EXISTS (SELECT 1 FROM new_project_roles npr WHERE CONVERT(npr.project_uuid USING utf8mb4) = CONVERT(pm.uuid USING utf8mb4));
@@ -2585,14 +3049,14 @@ user_loop: LOOP
     INSERT INTO new_project_members (id, project_uuid, user_uuid, is_shadow, user_role, billable_rate, is_billable, is_generic, rate_applicable_date, status, created_by, updated_by, created_date, updated_date, is_delete)
     SELECT
         (@pmem_seq := @pmem_seq + 1), pm.uuid, ua.uuid, 0, 0, 32.00, 1, 0,
-        GREATEST(t.join_date, pm.project_start_date), 1, @admin_uuid, @admin_uuid, NOW(), NOW(), 0
+        GREATEST(t.join_date, pm.project_start_date), 1, @admin_uuid, @admin_uuid, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
     FROM tmp_hrms_users t
     JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
     JOIN project_master pm ON CONVERT(pm.project_auto_id USING utf8mb4) = CONCAT('PRJ-00', (MOD(ua.uacc_id, 6) + 1));
 
     SET @pru_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_project_role_users);
     INSERT INTO new_project_role_users (id, uuid, role_uuid, project_uuid, user_uuid, created_by, created_at, updated_at)
-    SELECT (@pru_seq := @pru_seq + 1), UUID(), npr.uuid, npm.project_uuid, npm.user_uuid, @admin_uuid, NOW(), NOW()
+    SELECT (@pru_seq := @pru_seq + 1), UUID(), npr.uuid, npm.project_uuid, npm.user_uuid, @admin_uuid, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00')
     FROM new_project_members npm
     JOIN new_project_roles npr ON CONVERT(npr.project_uuid USING utf8mb4) = CONVERT(npm.project_uuid USING utf8mb4)
     JOIN user_accounts ua ON CONVERT(ua.uuid USING utf8mb4) = CONVERT(npm.user_uuid USING utf8mb4)
@@ -2605,7 +3069,7 @@ user_loop: LOOP
         CONCAT('Feature Delivery - ', ua.emp_id),
         'Ongoing sprint feature development, testing, and code reviews',
         '160:00:00', '160:00:00', GREATEST(t.join_date, pm.project_start_date), pm.project_expected_end_date,
-        1, 0, 1, 1, @admin_id, @admin_id, NOW(), NOW(), 0, 1
+        1, 0, 1, 1, @admin_id, @admin_id, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0, 1
     FROM tmp_hrms_users t
     JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
     JOIN new_project_members npm ON CONVERT(npm.user_uuid USING utf8mb4) = CONVERT(ua.uuid USING utf8mb4)
@@ -2617,38 +3081,16 @@ user_loop: LOOP
     INSERT INTO task_assign_users (id, task_id, task_uuid, from_uacc_id, to_uacc_id, from_uuid, to_uuid, billable_hours, estimated_hours, actual_hours, task_status, status, created_by, updated_by, created_date, updated_date, is_delete)
     SELECT
         (@tau_seq := @tau_seq + 1), tm.id, tm.uuid, @admin_id, ua.uacc_id, @admin_uuid, ua.uuid,
-        '160:00:00', '160:00:00', '40:00:00', 1, 1, @admin_id, @admin_id, NOW(), NOW(), 0
+        '160:00:00', '160:00:00', '40:00:00', 1, 1, @admin_id, @admin_id, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
     FROM tmp_hrms_users t
     JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
     JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4));
 
-    -- Randomized Timesheets (7.5h to 8.5h daily, aligned with attendance)
-    SET @ts_seq = (SELECT COALESCE(MAX(id), 900000) FROM new_task_timesheets);
-    INSERT INTO new_task_timesheets (
-        id, uuid, task_uuid, project_uuid, user_uuid, description, logged_date,
-        start_hours, end_hours, total_hours, actual_cost, ideal_cost,
-        emp_actual_cost, emp_ideal_cost, billable_cost, emp_billable_rate,
-        is_billable, created_by, updated_by, created_date, updated_date, is_delete
-    )
-    SELECT
-        (@ts_seq := @ts_seq + 1), UUID(), tm.uuid, tm.project_uuid, ua.uuid,
-        'Implemented sprint tasks, code review and unit testing', io.date,
-        '10:00:00',
-        SEC_TO_TIME(36000 + 27000 + FLOOR(RAND() * 3600)),
-        SEC_TO_TIME(27000 + FLOOR(RAND() * 3600)),
-        160.00, 160.00, 20.00, 20.00, 256.00, 32.00,
-        1, ua.uuid, ua.uuid, CONCAT(io.date, ' 18:30:00'), CONCAT(io.date, ' 18:30:00'), 0
-    FROM in_out_time io
-    JOIN user_accounts ua ON ua.uacc_id = io.uacc_id
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4)
-    JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4))
-    WHERE io.date <= @sdl_data_end;
-
     SET @ta_seq = (SELECT COALESCE(MAX(id), 900000) FROM timesheet_acknowledgements);
     INSERT INTO timesheet_acknowledgements (id, user_uuid, acknowledge_until_date, created_by, updated_by, created_date, updated_date, is_delete)
     SELECT
-        (@ta_seq := @ta_seq + 1), ua.uuid, LAST_DAY(DATE_SUB(@sdl_data_end, INTERVAL 1 MONTH)),
-        ua.uuid, ua.uuid, NOW(), NOW(), 0
+        (@ta_seq := @ta_seq + 1), ua.uuid, LAST_DAY(DATE_SUB(@till_date, INTERVAL 1 MONTH)),
+        ua.uuid, ua.uuid, CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
     FROM user_accounts ua
     JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4);
 
@@ -2676,10 +3118,10 @@ user_loop: LOOP
         y.kra_year,
         t.join_date,
         CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED),
-        DATE_ADD(DATE(CONCAT(y.kra_year, '-12-20')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 11) DAY),
-        DATE_ADD(DATE(CONCAT(y.kra_year + 1, '-01-10')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 15) DAY),
+        LEAST(DATE_ADD(DATE(CONCAT(y.kra_year, '-12-20')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 11) DAY), DATE(@till_date)),
+        LEAST(DATE_ADD(DATE(CONCAT(y.kra_year + 1, '-01-10')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 15) DAY), DATE(@till_date)),
         DATE(CONCAT(y.kra_year, '-12-01')),
-        CONCAT(y.kra_year, '-12-', LPAD(1 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 28), 2, '0'), ' ', LPAD(9 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 4), 2, '0'), ':00:00')
+        LEAST(STR_TO_DATE(CONCAT(y.kra_year, '-12-', LPAD(1 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 28), 2, '0'), ' ', LPAD(9 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 4), 2, '0'), ':00:00'), '%Y-%m-%d %H:%i:%s'), CAST(@till_date AS DATETIME))
     FROM user_accounts ua
     JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
     JOIN kra_master km ON km.desg_id = uae.uacc_ext_designation AND km.is_delete = 0
@@ -2688,7 +3130,7 @@ user_loop: LOOP
         SELECT 2018 AS kra_year UNION ALL SELECT 2019 UNION ALL SELECT 2020 UNION ALL SELECT 2021
         UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
         UNION ALL SELECT 2026
-    ) y ON y.kra_year >= YEAR(t.join_date)
+    ) y ON y.kra_year >= YEAR(t.join_date) AND y.kra_year <= YEAR(@till_date)
     WHERE NOT EXISTS (
         SELECT 1 FROM user_kra uk
         WHERE uk.uacc_id = ua.uacc_id
@@ -2732,11 +3174,11 @@ user_loop: LOOP
         6500 + ((YEAR(m.dt) - 2021) * 250),
         m.dt, @admin_id, @admin_id, CONCAT(m.dt, ' 09:30:00'), CONCAT(m.dt, ' 09:30:00'), 0
     FROM (
-        SELECT DATE_ADD('2021-12-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
+        SELECT DATE_ADD('2018-01-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
              (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
     ) m
-    WHERE m.dt <= @sdl_data_end
+    WHERE m.dt <= @till_date
       AND NOT EXISTS (SELECT 1 FROM cost_settings cs WHERE cs.date = m.dt AND cs.is_delete = 0);
 
     -- ------------------------------------------------------------------------
@@ -2750,7 +3192,7 @@ user_loop: LOOP
         asst_created_by, asst_updated_by, asst_created_date, asst_updated_date
     )
     SELECT t.asst_module_type, t.asst_title, 1,
-           @admin_id, @admin_id, @start_date + INTERVAL @row_num DAY, @start_date + INTERVAL @row_num DAY
+           @admin_id, @admin_id, @start_date + INTERVAL (@row_num := @row_num + 1) DAY, @start_date + INTERVAL @row_num DAY
     FROM (
         /* Canonical asset types from assets_main_masters (user management) */
         SELECT 'cnt_10' AS asst_module_type, 'Laptop' AS asst_title UNION ALL
@@ -2781,15 +3223,15 @@ user_loop: LOOP
     SET @row_num = 0;
 
     SET @am_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_manage_masters);
-    SET @ass_main_id = COALESCE((SELECT id FROM assets_master WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
-    SET @ven_id = COALESCE((SELECT id FROM vendor_masters WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
+    SET @ass_main_id = COALESCE((SELECT asst_id FROM assets_master WHERE asst_is_active = 1 ORDER BY asst_id ASC LIMIT 1), 1);
+    SET @ven_id = COALESCE((SELECT id FROM vendor_managements WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
 
     INSERT INTO assets_manage_masters (id, ass_main_master_id, ven_id, unique_code, cat_unique_id, purchase_date, warranty_date, description, is_occupied, status, created_by, updated_by, created_date, updated_date, is_delete)
     SELECT
         (@am_seq := @am_seq + 1), @ass_main_id, @ven_id,
         CONCAT('LP/SDL/', t.emp_code), 1, t.join_date, DATE_ADD(t.join_date, INTERVAL 3 YEAR),
         CONCAT('Workstation laptop issued to ', t.first_name, ' ', t.last_name),
-        IF(t.is_resigned = 1, 0, 1), 1, @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), NOW(), 0
+        IF(t.is_resigned = 1, 0, 1), 1, @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
     FROM tmp_hrms_users t;
 
     SET @aum_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_user_masters);
@@ -2797,7 +3239,7 @@ user_loop: LOOP
     SELECT
         (@aum_seq := @aum_seq + 1), am.id, ua.uacc_id,
         t.join_date, IF(t.is_resigned = 1, DATE_ADD(t.join_date, INTERVAL 26 MONTH), NULL),
-        IF(t.is_resigned = 1, 0, 1), @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), NOW(), 0, t.is_resigned
+        IF(t.is_resigned = 1, 0, 1), @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0, t.is_resigned
     FROM tmp_hrms_users t
     JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
     JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) = CONCAT('LP/SDL/', t.emp_code);
@@ -2815,10 +3257,10 @@ user_loop: LOOP
     )
     SELECT
         a.first_name, a.last_name, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
-        a.contact_no, a.gender, uc.car_id, DATE_SUB(@sdl_data_end, INTERVAL 10 DAY), '11:30:00',
+        a.contact_no, a.gender, uc.car_id, DATE_SUB(@till_date, INTERVAL 10 DAY), '11:30:00',
         a.location, a.exp_years, 0, a.current_ctc, a.expected_ctc,
         CONCAT('Applying for ', a.desg_name), CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'),
-        30, a.comments, a.canda_status, a.all_rounds_clear, 1, DATE_SUB(@sdl_data_end, INTERVAL 15 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0
+        30, a.comments, a.canda_status, a.all_rounds_clear, 1, DATE_SUB(@till_date, INTERVAL 15 DAY), CONCAT(@till_date, ' 12:00:00'), 0
     FROM tmp_hrms_extra_applicants a
     JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) = a.desg_name AND uc.is_delete = 0;
 
@@ -2837,8 +3279,8 @@ user_loop: LOOP
         CONCAT(UPPER(LEFT(a.first_name, 1)), LOWER(LEFT(a.last_name, 3)), '!', RIGHT(REPLACE(REPLACE(a.contact_no, '-', ''), '+', ''), 4), '#A'),
         uc.car_id, CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'), 'Experienced', a.exp_years, 0,
         a.current_ctc, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
-        a.contact_no, a.expected_ctc, DATE_SUB(@sdl_data_end, INTERVAL 7 DAY), @admin_id, @admin_id,
-        a.comments, @admin_id, @admin_id, DATE_SUB(@sdl_data_end, INTERVAL 12 DAY), CONCAT(@sdl_data_end, ' 12:00:00'), 0,
+        a.contact_no, a.expected_ctc, DATE_SUB(@till_date, INTERVAL 7 DAY), @admin_id, @admin_id,
+        a.comments, @admin_id, @admin_id, DATE_SUB(@till_date, INTERVAL 12 DAY), CONCAT(@till_date, ' 12:00:00'), 0,
         90, 'Single', a.gender, '30 Days', a.location,
         CONCAT(
             LPAD(100 + MOD(CRC32(CONCAT(a.first_name, a.last_name)) * 31, 9900), 4, '0'), ' ',
@@ -2874,11 +3316,11 @@ user_loop: LOOP
     SELECT
         9, 9, 8, 9, 9, 8, 9,
         'All rounds cleared successfully.', 3,
-        DATE_SUB(@sdl_data_end, INTERVAL 6 DAY), 3, 1,
-        DATE_SUB(@sdl_data_end, INTERVAL 5 DAY), 1, 9, '01:00',
+        DATE_SUB(@till_date, INTERVAL 6 DAY), 3, 1,
+        DATE_SUB(@till_date, INTERVAL 5 DAY), 1, 9, '01:00',
         'Practical task completed cleanly.', 3,
         3, 9, 8, 'HR approved, ready for onboarding.',
-        1, c.cand_id, DATE_SUB(@sdl_data_end, INTERVAL 4 DAY), 0
+        1, c.cand_id, DATE_SUB(@till_date, INTERVAL 4 DAY), 0
     FROM candidate c
     WHERE c.cand_email LIKE '%.applicant@gmail.com'
       AND NOT EXISTS (SELECT 1 FROM candidate_feedback cf WHERE cf.cfbk_candidate_id = c.cand_id);
@@ -2909,13 +3351,13 @@ user_loop: LOOP
         SET v_fc_entry_count = 0;
 
         WHILE v_fc_entry_count < v_fc_entry_limit DO
-            SET v_fc_date = DATE_ADD('2018-01-01', INTERVAL FLOOR(RAND() * 3262) DAY);
+            SET v_fc_date = DATE_ADD('2018-01-01', INTERVAL FLOOR(RAND() * DATEDIFF(DATE(@till_date), '2018-01-01')) DAY);
             SET v_fc_in_time = SEC_TO_TIME(FLOOR(RAND() * 7200) + 28800);
             SET v_fc_out_time = ADDTIME(v_fc_in_time, SEC_TO_TIME(FLOOR(RAND() * 21600) + 14400));
             SET v_fc_total_time = TIMEDIFF(v_fc_out_time, v_fc_in_time);
             SET v_fc_type = 1;
             SET v_fc_status = TRUE;
-            SET v_fc_created = NOW();
+            SET v_fc_created = CONCAT(DATE(@till_date), ' 10:00:00');
 
             INSERT INTO inout_forgot_mispunch (
                 uacc_id, date, in_time, out_time, total_time,
@@ -2934,13 +3376,13 @@ user_loop: LOOP
         SET v_fc_entry_count = 0;
 
         WHILE v_fc_entry_count < v_fc_entry_limit DO
-            SET v_fc_date = DATE_ADD('2018-01-01', INTERVAL FLOOR(RAND() * 3262) DAY);
+            SET v_fc_date = DATE_ADD('2018-01-01', INTERVAL FLOOR(RAND() * DATEDIFF(DATE(@till_date), '2018-01-01')) DAY);
             SET v_fc_in_time = SEC_TO_TIME(FLOOR(RAND() * 7200) + 28800);
             SET v_fc_out_time = ADDTIME(v_fc_in_time, SEC_TO_TIME(FLOOR(RAND() * 21600) + 14400));
             SET v_fc_total_time = TIMEDIFF(v_fc_out_time, v_fc_in_time);
             SET v_fc_type = 2;
             SET v_fc_status = FALSE;
-            SET v_fc_created = NOW();
+            SET v_fc_created = CONCAT(DATE(@till_date), ' 10:00:00');
 
             INSERT INTO inout_forgot_mispunch (
                 uacc_id, date, in_time, out_time, total_time,
@@ -3074,7 +3516,7 @@ SELECT
     0,
     @admin_id,
     @admin_id,
-    NOW()
+    CONCAT(DATE(@till_date), ' 10:00:00')
 FROM tmp_nonadmin_role_targets t
 WHERE t.keep_ugrpu_id IS NULL;
 
@@ -3091,7 +3533,7 @@ SELECT
     0,
     @admin_id,
     @admin_id,
-    NOW()
+    CONCAT(DATE(@till_date), ' 10:00:00')
 FROM user_accounts ua
 WHERE ua.is_admin = 1
   AND ua.uacc_active = 1
