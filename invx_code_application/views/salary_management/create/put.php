@@ -268,12 +268,12 @@ if (isset($temp_value) && !empty($temp_value)) {
                             </div>
                             <div class="form-group">
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12"
-                                       for="salm_employee_pan_no">PAN No <span
+                                       for="salm_employee_pan_no">EIN No <span
                                         class="required">*</span></label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <input type="text" id="salm_employee_pan_no"
                                            name="salm_employee_pan_no" required=""
-                                           data-parsley-required-message="Please enter PAN no"
+                                           data-parsley-required-message="Please enter EIN no"
                                            class="form-control col-md-7 col-xs-12 " <?php
 $field_value = NULL;
 $temp_value = set_value('salm_employee_pan_no');

@@ -236,7 +236,7 @@ class Create extends My_CI_controller {
 						array('field' => 'salm_employee_bank', 'label' => 'Name of the Bank', 'rules' => 'trim'),
 						array('field' => 'salm_employee_bank_account_no', 'label' => 'Bank Account No', 'rules' => 'trim'),
 						array('field' => 'salm_employee_bank_isfc_code', 'label' => 'IFSC Code', 'rules' => 'trim'),
-						array('field' => 'salm_employee_pan_no', 'label' => 'PAN No', 'rules' => 'trim|required|callback_checkPAN'),
+						array('field' => 'salm_employee_pan_no', 'label' => 'EIN No', 'rules' => 'trim|required|callback_checkPAN'),
 						array('field' => 'salm_employee_date_of_joining', 'label' => 'Date of Joining', 'rules' => 'trim'),
 						array('field' => 'salm_el_opening_bal', 'label' => 'Opening Bal', 'rules' => 'trim|numeric'),
 						array('field' => 'salm_el_adjusted', 'label' => 'Adjusted', 'rules' => 'trim|numeric'),
