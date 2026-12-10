@@ -7,4 +7,4 @@
 .env
 
 files/salary/*
-# hrms_database_sql_file/sdl_hrms_db_1.sql
+hrms_database_sql_file/sdl_hrms_db_1.sql
