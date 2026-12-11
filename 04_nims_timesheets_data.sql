@@ -1,5 +1,5 @@
 -- Timesheets module data generation
--- Taking approximately 8-10 minutes to execute
+-- Optimized to avoid non-sargable joins and charset conversions on indexed columns
 
 SET FOREIGN_KEY_CHECKS=0;
 TRUNCATE TABLE `new_task_timesheets`;
@@ -23,6 +23,6 @@ SELECT
     160.00, 160.00, 20.00, 20.00, 256.00, 32.00,
     1, ua.uuid, ua.uuid, CONCAT(io.date, ' 18:30:00'), CONCAT(io.date, ' 18:30:00'), 0
 FROM in_out_time io
-JOIN user_accounts ua ON ua.uacc_id = io.uacc_id
-JOIN task_masters tm ON CONVERT(tm.name USING utf8mb4) = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4))
+STRAIGHT_JOIN user_accounts ua ON ua.uacc_id = io.uacc_id
+STRAIGHT_JOIN task_masters tm ON tm.name = CONCAT('Feature Delivery - ', CONVERT(ua.emp_id USING utf8mb4))
 WHERE io.date <= @till_date;

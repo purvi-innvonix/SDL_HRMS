@@ -7445,7 +7445,7 @@ function getDayHoursSetting()
 	return $return_data;
 }
 
-function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_month = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $is_weekend = false, $no_break_emp = NULL, $is_daily = null)
+function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_month = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $is_weekend = false, $no_break_emp = NULL, $is_daily = null, $offset = 0, $limit = null)
 {
 	$CI = & get_instance();
 
@@ -7516,7 +7516,11 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 		$req_view_to_date = DateTime::createFromFormat('d-m-Y', $req_view_to_date)->format("Y-m-d");
 		$CI->db->where('t2.date <=', $req_view_to_date);
 	}
-	if ($no_break_emp == true) {
+	// no hardcoded limit
+	if (!is_null($limit)) {
+    $CI->db->limit((int)$limit, (int)$offset);
+}
+if ($no_break_emp == true) {
 		$CI->db->group_by('t2.date, t2.uacc_id');
 		$CI->db->having('COUNT(t2.uacc_id) = 1');
 		$CI->db->having('COUNT(t2.in_time) = 1');
@@ -9500,6 +9504,14 @@ function total_saturdays_month($month, $year)
 function get_working_days($month = null)
 {
 	$CI = & get_instance();
+	$CI->load->driver('cache');
+
+	$cache_key = 'working_days_' . ($month ?: date('m-Y'));
+	$cached_data = $CI->cache->file->get($cache_key);
+	if ($cached_data !== FALSE) {
+		return $cached_data;
+	}
+
 	$temp_req_view_month = DateTime::createFromFormat('m-Y', $month);
 	$temp_start_time = $temp_req_view_month->format("Y-m-01");
 	$temp_end_time = $temp_req_view_month->format("Y-m-t");
@@ -9548,6 +9560,7 @@ function get_working_days($month = null)
 			$weekend[] = $i->format('Y-m-d');
 		}
 	}
+	$CI->cache->file->save($cache_key, $weekend, 86400);
 	return $weekend;
 }
 

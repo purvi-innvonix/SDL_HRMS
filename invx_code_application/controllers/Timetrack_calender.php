@@ -71,6 +71,10 @@ class Timetrack_calender extends My_CI_controller {
 
 		$user_hours_data = array();
 
+		// Pagination variables
+		$pagination_limit = $this->input->get('limit') ? $this->input->get('limit') : 20;
+		$pagination_offset = $this->input->get('offset') ? $this->input->get('offset') : 0;
+
 		$output_data['month_year'] = $month_year;
 		$output_data['weekend'] = get_weekend_days($month_year);
 		$this->weekend = get_weekend_days($month_year);
@@ -108,9 +112,15 @@ class Timetrack_calender extends My_CI_controller {
 			//}
 		}
 		$user_timetracks_data = $this->array_msort($user_timetracks_data, array('user_name' => SORT_ASC));
+		$total_users = count($user_timetracks_data);
+		$paged_users = array_slice($user_timetracks_data, $pagination_offset, $pagination_limit, true);
 		$output_data['holidays'] = $holidays;
 		$output_data['end'] = $end;
-		$output_data['user_timetracks_data'] = $user_timetracks_data;
+		$output_data['user_timetracks_data'] = $paged_users;
+		$output_data['total_users'] = $total_users;
+		$output_data['pagination_limit'] = $pagination_limit;
+		$output_data['pagination_offset'] = $pagination_offset;
+		$output_data['total_pages'] = ceil($total_users / $pagination_limit);
 		$output_data["cnt_settings"] = array(
 			"cnt" => $cnt,
 			"cnt_child" => $cnt_child,

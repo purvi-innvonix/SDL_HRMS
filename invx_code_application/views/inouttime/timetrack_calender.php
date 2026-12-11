@@ -311,6 +311,55 @@ if (isset($output_data['user_timetracks_data']) && !empty($output_data['user_tim
         </div>
     </div>
 </div>
+
+<style>
+#hourly-pagination .paginate_button {display:inline-block;padding:6px 12px;margin:0 2px;text-decoration:none;color:#333;background:#f5f5f5;border:1px solid #ddd;border-radius:4px;min-width:30px;text-align:center;font-size:13px}
+#hourly-pagination .paginate_button.current {background:#2196F3!important;color:#fff!important;border-color:#2196F3!important}
+#hourly-pagination .paginate_button.disabled {color:#ccc;border-color:#ccc;background:#f5f5f5;cursor:not-allowed}
+#hourly-pagination .paginate_button:hover:not(.disabled):not(.current) {background:#e0e0e0;border-color:#999}
+#hourly-pagination .ellipsis {display:inline-block;padding:6px 8px;margin:0 2px;color:#666}
+#hourly-info {font-size:13px;color:#666;margin-top:10px;float:left}
+#hourly-pagination {float:right;margin-top:10px}
+</style>
+
+<div class="dataTables_paginate paging_full_numbers" id="hourly-pagination" style="float: right; margin-top: 10px;">
+    <a href="?<?= http_build_query(array_merge($_GET, ['offset' => $pagination_offset - $pagination_limit, 'limit' => $pagination_limit])); ?>" class="paginate_button previous <?php echo $pagination_offset > 0 ? '' : 'disabled'; ?>">Prev</a>
+    
+    <?php
+    $total_records = isset($output_data['total_users']) ? (int)$output_data['total_users'] : 0;
+    $pagination_limit = isset($output_data['pagination_limit']) ? (int)$output_data['pagination_limit'] : 20;
+    $pagination_offset = isset($output_data['pagination_offset']) ? (int)$output_data['pagination_offset'] : 0;
+    $total_pages = ceil($total_records / $pagination_limit);
+    $current_page = floor($pagination_offset / $pagination_limit) + 1;
+    
+    $range = 2;
+    $start = max(1, $current_page - $range);
+    $end = min($total_pages, $current_page + $range);
+    
+    if ($start > 1) {
+        echo '<a href="?'.http_build_query(array_merge($_GET, ['offset' => 0, 'limit' => $pagination_limit])).'" class="paginate_button">1</a>';
+        if ($start > 2) echo '<span class="ellipsis">...</span>';
+    }
+    
+    for ($i = $start; $i <= $end; $i++):
+        $active = ($i == $current_page) ? 'current' : '';
+    ?>
+        <a href="?<?= http_build_query(array_merge($_GET, ['offset' => ($i - 1) * $pagination_limit, 'limit' => $pagination_limit])); ?>" class="paginate_button <?php echo $active; ?>"><?php echo $i; ?></a>
+    <?php endfor; ?>
+    
+    <?php if ($end < $total_pages) {
+        if ($end < $total_pages - 1) echo '<span class="ellipsis">...</span>';
+        echo '<a href="?'.http_build_query(array_merge($_GET, ['offset' => ($total_pages - 1) * $pagination_limit, 'limit' => $pagination_limit])).'" class="paginate_button">'.$total_pages.'</a>';
+    }
+    ?>
+    
+    <a href="?<?= http_build_query(array_merge($_GET, ['offset' => $pagination_offset + $pagination_limit, 'limit' => $pagination_limit])); ?>" class="paginate_button next <?php echo ($pagination_offset + $pagination_limit >= $total_records) ? 'disabled' : ''; ?>">Next</a>
+</div>
+
+<div class="dataTables_info" id="hourly-info" style="float: left; margin-top: 10px; color: #666;">
+    Showing <?php echo min(($pagination_offset + 1), $total_records); ?> to <?php echo min(($pagination_offset + $pagination_limit), $total_records); ?> of <?php echo $total_records; ?> entries
+</div>
+
 <script type="text/javascript">
     $(document).ready(function(){
         // console.log($('#timetrack_table').width())

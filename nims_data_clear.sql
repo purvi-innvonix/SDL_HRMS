@@ -184,8 +184,16 @@ SELECT 'Remaining users' AS check_name, COUNT(*) AS count
 FROM user_accounts WHERE is_admin = 1;
 
 -- Count deleted users
-SELECT 'Deleted users' AS check_name, COUNT(*) AS count
-FROM user_accounts WHERE is_admin = 0;
+-- ============================================================================
+-- PERFORMANCE INDEXES (Time Track / Hourly Report)
+-- ============================================================================
+-- CREATE INDEX idx_in_out_time_uacc_date ON in_out_time (uacc_id, date);
+-- CREATE INDEX idx_in_out_time_date ON in_out_time (date);
+-- CREATE INDEX idx_leave_master_uacc_dates ON leave_master (leav_uacc_id, leav_start_date, leav_end_date);
+-- CREATE INDEX idx_salary_master_month_year ON salary_master (salm_month_id, salm_year_id);
+-- CREATE INDEX idx_user_accounts_active ON user_accounts (uacc_active);
+
+SET FOREIGN_KEY_CHECKS = 1;
 
 TRUNCATE TABLE `in_out_time`;
 
