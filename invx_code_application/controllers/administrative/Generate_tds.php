@@ -57,12 +57,8 @@ class Generate_tds extends My_CI_controller{
 				$year_list[$temp] = $value . ' - ' . ($value + 1);
 				$temp++;
 			}
-			if (isset($_GET) && !empty($_GET)) {
-				$quarter = (isset($_GET['financialyear'])) ? $_GET['financialyear'] : '';
-				$show_quarter = str_replace(' ', '', $quarter);
-			} else {
-				$show_quarter = str_replace(' ', '', $year_list[0]);
-			}
+			$quarter = !empty($_GET['financialyear']) ? $_GET['financialyear'] : $year_list[0];
+			$show_quarter = str_replace(' ', '', $quarter);
 
 			if($show_quarter){
 				$getYear = explode("-",$show_quarter);
@@ -75,12 +71,17 @@ class Generate_tds extends My_CI_controller{
 			$user_stage = (isset($_GET['user_stage']) && (string) $_GET['user_stage'] === '0') ? '0' : '1';
 			$user_suspend = (isset($_GET['user_suspend']) && (string) $_GET['user_suspend'] === '1') ? '1' : '0';
 
-			if($_GET["tds_uacc_id"]){
-				$uacc_id = $_GET["tds_uacc_id"];
-				$output_data["view_data"] = $this->generate_tds_m->get_all_tds_user_detail($uacc_id ,$startYear, $endYear, $user_stage, $user_suspend);
-			}else{
-				$output_data["view_data"] = $this->generate_tds_m->get_all_tds_user_detail(NULL,$startYear, $endYear, $user_stage, $user_suspend);
-			}
+			// Only the 20 employees of the requested page are loaded.
+			$this->load->helper('listing');
+			$uacc_id = !empty($_GET["tds_uacc_id"]) ? $_GET["tds_uacc_id"] : NULL;
+			$startYear = isset($startYear) ? $startYear : NULL;
+			$endYear = isset($endYear) ? $endYear : NULL;
+			$total_records = $this->generate_tds_m->count_listing_users($uacc_id, $startYear, $endYear, $user_stage, $user_suspend);
+			$offset = listing_offset($this->input->get('offset'), $total_records);
+			$output_data["view_data"] = $this->generate_tds_m->get_all_tds_user_detail($uacc_id, $startYear, $endYear, $user_stage, $user_suspend, LISTING_PAGE_SIZE, $offset);
+			$output_data["month_totals"] = $this->generate_tds_m->get_tds_month_totals($uacc_id, $startYear, $endYear, $user_stage, $user_suspend);
+			$output_data["total_records"] = $total_records;
+			$output_data["offset"] = $offset;
 			// echo "<pre>";
 			// print_r($output_data["view_data"]);die;
 		
@@ -94,6 +95,19 @@ class Generate_tds extends My_CI_controller{
 		$output_data["tds_uacc_id"] = $uacc_id;
 		$output_data["user_stage"] = isset($user_stage) ? $user_stage : NULL;
 		$output_data["user_suspend"] = isset($user_suspend) ? $user_suspend : NULL;
+		$output_data["cnt_settings"] = array(
+			"cnt" => $cnt,
+			"cnt_child" => $cnt_child,
+			"cnt_key" => $cnt_key,
+			"child" => $child,
+		);
+
+		// Page changes only need the rows and the pager.
+		if ($this->input->is_ajax_request()) {
+			$this->load->view('administrative/generate_tds_management/list', array('output_data' => $output_data));
+			return;
+		}
+
 		$output_data["employee_list"] = $this->generate_tds_m->get_tds_employee_list(
 			$output_data["user_stage"],
 			$output_data["user_suspend"],
@@ -101,12 +115,6 @@ class Generate_tds extends My_CI_controller{
 			isset($endYear) ? $endYear : NULL
 		);
 
-		$output_data["cnt_settings"] = array(
-			"cnt" => $cnt,
-			"cnt_child" => $cnt_child,
-			"cnt_key" => $cnt_key,
-			"child" => $child,
-		);
 		
 		$this->load->vars("active_menu_key", $cnt_key);
 

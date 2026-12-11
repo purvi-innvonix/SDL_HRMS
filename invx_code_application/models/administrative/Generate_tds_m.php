@@ -43,30 +43,20 @@ class Generate_tds_m extends CI_Model {
 		}
 	}
 
-	/**
-	 * Employees who match the listing filters and have TDS for the selected financial year.
-	 */
-	private function get_listing_users($id = NULL, $user_stage = NULL, $user_suspend = NULL, $startYear = NULL, $endYear = NULL)
+	/* SQL condition for the months of a financial year (April to March). */
+	private function financial_year_sql($startYear, $endYear, $alias = '')
 	{
-		$this->db->select(array('t1.uacc_id', 't1.first_name', 't1.last_name'));
+		return "((" . $alias . "tds_year_id = " . (int) $startYear . " AND " . $alias . "tds_month_id >= 4) OR ("
+			. $alias . "tds_year_id = " . (int) $endYear . " AND " . $alias . "tds_month_id <= 3))";
+	}
+
+	/* FROM/WHERE for employees matching the filters who have TDS in the financial year. */
+	private function listing_users_query($id = NULL, $user_stage = NULL, $user_suspend = NULL, $startYear = NULL, $endYear = NULL)
+	{
 		$this->db->from('user_accounts t1');
-		$this->db->join('user_accounts_extrainfo t2', 't1.uacc_id = t2.uacc_id', 'inner');
-		$this->db->join('user_account_view t5', 't1.uacc_id = t5.uacc_id', 'inner');
-		$this->db->join('tds_deduction tds', 'tds.uacc_id = t1.uacc_id', 'inner');
-		$this->db->where('tds.deleted_by', NULL);
-		$this->db->where('tds.is_delete', 0);
-		if (!empty($startYear) && !empty($endYear)) {
-			$this->db->group_start();
-				$this->db->group_start();
-					$this->db->where('tds.tds_year_id', $startYear);
-					$this->db->where('tds.tds_month_id >=', 4);
-				$this->db->group_end();
-				$this->db->or_group_start();
-					$this->db->where('tds.tds_year_id', $endYear);
-					$this->db->where('tds.tds_month_id <=', 3);
-				$this->db->group_end();
-			$this->db->group_end();
-		}
+		$year_sql = (!empty($startYear) && !empty($endYear)) ? ' AND ' . $this->financial_year_sql($startYear, $endYear) : '';
+		$this->db->where('t1.uacc_id IN (SELECT uacc_id FROM tds_deduction WHERE deleted_by IS NULL AND is_delete = 0' . $year_sql . ')', NULL, FALSE);
+		$this->db->where('EXISTS (SELECT 1 FROM user_accounts_extrainfo t2 WHERE t2.uacc_id = t1.uacc_id)', NULL, FALSE);
 		$this->apply_user_listing_filters('t1', $user_stage, $user_suspend);
 
 		$current_user_id = $this->auth->get_user_id();
@@ -81,11 +71,51 @@ class Generate_tds_m extends CI_Model {
 				$this->db->where('t1.uacc_id', $id);
 			}
 		}
+	}
 
-		$this->db->group_by(array('t1.uacc_id', 't1.first_name', 't1.last_name'));
+	/**
+	 * Employees who match the listing filters and have TDS for the selected financial year.
+	 */
+	private function get_listing_users($id = NULL, $user_stage = NULL, $user_suspend = NULL, $startYear = NULL, $endYear = NULL, $limit = NULL, $offset = 0)
+	{
+		$this->db->select(array('t1.uacc_id', 't1.first_name', 't1.last_name'));
+		$this->listing_users_query($id, $user_stage, $user_suspend, $startYear, $endYear);
 		$this->db->order_by('t1.first_name', 'asc');
 		$this->db->order_by('t1.last_name', 'asc');
+		$this->db->order_by('t1.uacc_id', 'asc');
+		if ($limit) {
+			$this->db->limit($limit, $offset);
+		}
 		return $this->db->get()->result_array();
+	}
+
+	public function count_listing_users($id = NULL, $startYear = NULL, $endYear = NULL, $user_stage = NULL, $user_suspend = NULL)
+	{
+		$this->listing_users_query($id, $user_stage, $user_suspend, $startYear, $endYear);
+		return $this->db->count_all_results();
+	}
+
+	/**
+	 * TDS per month (April..March) summed over every employee matching the
+	 * filters, so the "Overall Monthly Total" row is not limited to one page.
+	 */
+	public function get_tds_month_totals($id = NULL, $startYear = NULL, $endYear = NULL, $user_stage = NULL, $user_suspend = NULL)
+	{
+		$totals = array_fill_keys(array(4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3), 0);
+		if (empty($startYear) || empty($endYear)) {
+			return $totals;
+		}
+		$this->db->select('t1.uacc_id');
+		$this->listing_users_query($id, $user_stage, $user_suspend, $startYear, $endYear);
+		$users_sql = $this->db->get_compiled_select();
+
+		$query = $this->db->query('SELECT tds_month_id, SUM(tds_amount) AS total FROM tds_deduction
+			WHERE deleted_by IS NULL AND is_delete = 0 AND ' . $this->financial_year_sql($startYear, $endYear) . '
+			AND uacc_id IN (' . $users_sql . ') GROUP BY tds_month_id');
+		foreach ($query->result_array() as $row) {
+			$totals[(int) $row['tds_month_id']] = (float) $row['total'];
+		}
+		return $totals;
 	}
 
 	public function get_tds_employee_list($user_stage = NULL, $user_suspend = NULL, $startYear = NULL, $endYear = NULL)
@@ -93,8 +123,8 @@ class Generate_tds_m extends CI_Model {
 		return $this->get_listing_users(NULL, $user_stage, $user_suspend, $startYear, $endYear);
 	}
 
-	public function get_all_tds_user_detail($id = NULL, $startYear = NULL, $endYear = NULL, $user_stage = NULL, $user_suspend = NULL) {
-		$users = $this->get_listing_users($id, $user_stage, $user_suspend, $startYear, $endYear);
+	public function get_all_tds_user_detail($id = NULL, $startYear = NULL, $endYear = NULL, $user_stage = NULL, $user_suspend = NULL, $limit = NULL, $offset = 0) {
+		$users = $this->get_listing_users($id, $user_stage, $user_suspend, $startYear, $endYear, $limit, $offset);
 		if (empty($users)) {
 			return array();
 		}

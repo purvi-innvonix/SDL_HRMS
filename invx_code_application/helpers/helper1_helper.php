@@ -7445,7 +7445,101 @@ function getDayHoursSetting()
 	return $return_data;
 }
 
-function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_month = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $is_weekend = false, $no_break_emp = NULL, $is_daily = null, $offset = 0, $limit = null)
+/**
+ * Employees shown on one page of a Time Track listing: those with at least one
+ * attendance row between $start_date and $end_date (Y-m-d) matching the filters.
+ * Returns array('total' => int, 'offset' => int, 'ids' => int[]).
+ */
+function get_timetrack_user_page($start_date, $end_date, $offset, $user_account = NULL, $department = NULL, $no_break_emp = NULL, $exclude_admin = FALSE, $order_by = array('t1.first_name', 't1.last_name'))
+{
+	$CI = & get_instance();
+	$apply = function () use ($CI, $start_date, $end_date, $user_account, $department, $no_break_emp, $exclude_admin) {
+		$CI->db->from('user_accounts t1');
+		$CI->db->where('t1.uacc_active', 1);
+		if ($exclude_admin) {
+			$CI->db->where('t1.is_admin', 0);
+		}
+		if (!empty($user_account)) {
+			$CI->db->where('t1.uacc_id', (int) $user_account);
+		}
+		$dept_sql = $department !== NULL ? ' AND t3.uacc_ext_dept_id = ' . (int) $department : '';
+		$CI->db->where('EXISTS (SELECT 1 FROM user_accounts_extrainfo t3 WHERE t3.uacc_id = t1.uacc_id' . $dept_sql . ')', NULL, FALSE);
+		// The date range is read once. A correlated EXISTS per employee walks
+		// that employee's whole attendance history and is far slower.
+		$day_sql = 'SELECT DISTINCT t2.uacc_id FROM in_out_time t2 WHERE t2.date >= ' . $CI->db->escape($start_date) . ' AND t2.date <= ' . $CI->db->escape($end_date);
+		if (!empty($user_account)) {
+			$day_sql .= ' AND t2.uacc_id = ' . (int) $user_account;
+		}
+		if ($no_break_emp) {
+			$day_sql .= ' GROUP BY t2.uacc_id, t2.date HAVING COUNT(t2.uacc_id) = 1 AND COUNT(t2.in_time) = 1';
+		}
+		$CI->db->join('(' . $day_sql . ') d', 'd.uacc_id = t1.uacc_id', 'inner');
+	};
+
+	$apply();
+	$total = $CI->db->count_all_results();
+	$offset = listing_offset($offset, $total);
+
+	$ids = array();
+	if ($total > 0) {
+		$CI->db->select('t1.uacc_id');
+		$apply();
+		foreach ($order_by as $column) {
+			$CI->db->order_by($column, 'asc', FALSE);
+		}
+		$CI->db->order_by('t1.uacc_id', 'asc');
+		$CI->db->limit(LISTING_PAGE_SIZE, $offset);
+		$ids = array_column($CI->db->get()->result_array(), 'uacc_id');
+	}
+	return array('total' => $total, 'offset' => $offset, 'ids' => $ids);
+}
+
+/**
+ * One page of the Daily listing, where a record is one employee on one date.
+ * Returns array('total' => int, 'offset' => int, 'pairs' => array(array('uacc_id', 'date'))).
+ */
+function get_timetrack_day_page($start_date, $end_date, $offset, $user_account = NULL, $department = NULL, $no_break_emp = NULL)
+{
+	$CI = & get_instance();
+	$apply = function () use ($CI, $start_date, $end_date, $user_account, $department, $no_break_emp) {
+		$CI->db->from('user_accounts t1');
+		$CI->db->join('in_out_time t2', 't1.uacc_id = t2.uacc_id', 'inner');
+		$CI->db->where('t1.uacc_active', 1);
+		$CI->db->where('t2.date >=', $start_date);
+		$CI->db->where('t2.date <=', $end_date);
+		if (!empty($user_account)) {
+			$CI->db->where('t1.uacc_id', (int) $user_account);
+		}
+		$dept_sql = $department !== NULL ? ' AND t3.uacc_ext_dept_id = ' . (int) $department : '';
+		$CI->db->where('EXISTS (SELECT 1 FROM user_accounts_extrainfo t3 WHERE t3.uacc_id = t1.uacc_id' . $dept_sql . ')', NULL, FALSE);
+		$CI->db->group_by(array('t1.first_name', 't1.last_name', 't2.uacc_id', 't2.date'));
+		if ($no_break_emp) {
+			$CI->db->having('COUNT(t2.uacc_id) = 1', NULL, FALSE);
+			$CI->db->having('COUNT(t2.in_time) = 1', NULL, FALSE);
+		}
+	};
+
+	$CI->db->select('t2.uacc_id');
+	$apply();
+	$count_sql = $CI->db->get_compiled_select();
+	$total = (int) $CI->db->query('SELECT COUNT(*) AS total FROM (' . $count_sql . ') x')->row()->total;
+	$offset = listing_offset($offset, $total);
+
+	$pairs = array();
+	if ($total > 0) {
+		$CI->db->select('t2.uacc_id, t2.date');
+		$apply();
+		$CI->db->order_by('t1.first_name', 'asc');
+		$CI->db->order_by('t1.last_name', 'asc');
+		$CI->db->order_by('t2.uacc_id', 'asc');
+		$CI->db->order_by('t2.date', 'desc');
+		$CI->db->limit(LISTING_PAGE_SIZE, $offset);
+		$pairs = $CI->db->get()->result_array();
+	}
+	return array('total' => $total, 'offset' => $offset, 'pairs' => $pairs);
+}
+
+function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_month = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $is_weekend = false, $no_break_emp = NULL, $is_daily = null, $offset = 0, $limit = null, $day_pairs = null)
 {
 	$CI = & get_instance();
 
@@ -7491,6 +7585,14 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 	}
 	$CI->db->select($sql_select);
 	$CI->db->where('t1.uacc_active', TRUE);
+	// Restrict to the employee/day pairs of the current page.
+	if (!empty($day_pairs)) {
+		$pair_sql = array();
+		foreach ($day_pairs as $pair) {
+			$pair_sql[] = '(' . (int) $pair['uacc_id'] . ',' . $CI->db->escape($pair['date']) . ')';
+		}
+		$CI->db->where('(t2.uacc_id, t2.date) IN (' . implode(',', $pair_sql) . ')', NULL, FALSE);
+	}
 
 	if (isset($req_view_month) && !is_null($req_view_month)) {
 		$req_view_month = DateTime::createFromFormat('m-Y', $req_view_month)->format("Y-m-01");
@@ -7529,6 +7631,7 @@ if ($no_break_emp == true) {
 
 	$CI->db->order_by('t1.first_name', 'asc');
 	$CI->db->order_by('t1.last_name', 'asc');
+	$CI->db->order_by('t1.uacc_id', 'asc');
 	$CI->db->order_by('t2.date', 'desc');
 	$CI->db->order_by('t2.in_time', 'asc');
 	$CI->db->order_by('t2.out_time', 'asc');
@@ -7540,6 +7643,7 @@ if ($no_break_emp == true) {
 	if ($sql_query->num_rows() > 0) {
 		$result_data = $sql_query->result_array();
 		$attd_data = array();
+		$row_index = $user_cache = $dept_cache = $user_dept_time = array();
 		if (isset($result_data) && !empty($result_data)) {
 			foreach ($result_data as $value) {
 				if ($is_weekend == true && !empty($working_days)) {
@@ -7548,16 +7652,24 @@ if ($no_break_emp == true) {
 					}
 				}
 				$passKey = intval(0);
-				$user_inout_total_id = get_user_active_list($value['uacc_id']);
+				if (!array_key_exists($value['uacc_id'], $user_cache)) {
+					$user_cache[$value['uacc_id']] = get_user_active_list($value['uacc_id']);
+				}
+				$user_inout_total_id = $user_cache[$value['uacc_id']];
 				$userFirstInLastOut = $user_inout_total_id[0]['allow_to_firstin_lastout'];
 				$dept_time_flag = $user_inout_total_id[0]['allow_to_show_time'];
-				$department_time = get_department_list($user_inout_total_id[0]['uacc_ext_dept_id']);
+				$dept_key = (int) $user_inout_total_id[0]['uacc_ext_dept_id'];
+				if (!array_key_exists($dept_key, $dept_cache)) {
+					$dept_cache[$dept_key] = get_department_list($dept_key);
+				}
+				$department_time = $dept_cache[$dept_key];
 				$get_dept_time = $department_time[0]['dept_time']; //get the department
+				$user_dept_time[$value['uacc_id']] = $get_dept_time;
 
 				if ($userFirstInLastOut == intval(1)) { //Pass user Flage true to calculate this part
-					if (in_array($value['uacc_id'], array_column($attd_data, 'uacc_id'))) {
+					if (isset($row_index[$value['uacc_id']])) {
 
-						$found_key = array_search($value['uacc_id'], array_column($attd_data, 'uacc_id'));
+						$found_key = $row_index[$value['uacc_id']];
 						// check uacc_id exists in main array
 						if ($found_key !== false) {
 							$datas = $attd_data[$found_key]['date'];
@@ -7672,8 +7784,8 @@ if ($no_break_emp == true) {
 					}
 				}
 				elseif ($dept_time_flag == 1) {
-					if (in_array($value['uacc_id'], array_column($attd_data, 'uacc_id'))) {
-						$found_key = array_search($value['uacc_id'], array_column($attd_data, 'uacc_id'));
+					if (isset($row_index[$value['uacc_id']])) {
+						$found_key = $row_index[$value['uacc_id']];
 						// check uacc_id exists in main array
 						if ($found_key !== false) {
 							$datas = $attd_data[$found_key]['date'];
@@ -7817,8 +7929,8 @@ if ($no_break_emp == true) {
 					}
 				}
 				else { //Pass user Flage False to calculate this part
-					if (in_array($value['uacc_id'], array_column($attd_data, 'uacc_id'))) {
-						$found_key = array_search($value['uacc_id'], array_column($attd_data, 'uacc_id'));
+					if (isset($row_index[$value['uacc_id']])) {
+						$found_key = $row_index[$value['uacc_id']];
 						// check uacc_id exists in main array
 						if ($found_key !== false) {
 							$datas = $attd_data[$found_key]['date'];
@@ -7854,11 +7966,18 @@ if ($no_break_emp == true) {
 						$attd_data[] = array('uacc_id' => $value['uacc_id'], 'user_name' => $value['user_name'], 'date' => [['date' => $value['date'], 'status' => $value['status'], 'in_out_total' => $value['total_time'], 'is_entry_edited' => (isset($value['is_entry_edited']) ? $value['is_entry_edited'] : 0), 'in_out' => [['date' => $value['date'], 'in_time' => $value['in_time'], 'out_time' => $value['out_time'], 'total_time' => $value['total_time']]]]]);
 					}
 				}
+				if (!isset($row_index[$value['uacc_id']]) && !empty($attd_data)) {
+					end($attd_data);
+					if ($attd_data[key($attd_data)]['uacc_id'] == $value['uacc_id']) {
+						$row_index[$value['uacc_id']] = key($attd_data);
+					}
+				}
 			}
 		}
-
 		if (isset($attd_data) && !empty($attd_data)) {
 			$return_data['daily'] = $attd_data;
+			$return_data['dept_time'] = $user_dept_time;
+			$holiday_cache = $saturday_cache = array();
 
 			$dataArrayVal = array();
 			foreach ($attd_data as $attd) {
@@ -7876,13 +7995,19 @@ if ($no_break_emp == true) {
 							}
 							//check from working master table, if working day flag same as regular day then count montly average else not count hours in monthly hours
 							if (in_array($date['date'], $workingDaysFromTable)) {
-								$dayAsLastSaturday = getWorkingDaysFromTable($date['date']);
+								if (!array_key_exists($date['date'], $saturday_cache)) {
+									$saturday_cache[$date['date']] = getWorkingDaysFromTable($date['date']);
+								}
+								$dayAsLastSaturday = $saturday_cache[$date['date']];
 								if ($dayAsLastSaturday) {
 									continue;
 								}
 							}
 
-							if (holidays_hours_not_count($date['date'])) { //If date as holiday then not count hours in average and all hours
+							if (!array_key_exists($date['date'], $holiday_cache)) {
+								$holiday_cache[$date['date']] = holidays_hours_not_count($date['date']);
+							}
+							if ($holiday_cache[$date['date']]) { //If date as holiday then not count hours in average and all hours
 								if (last_saturday_check_month($date['date'])) { //If saturday is not last saturday than continue
 									$in_out_avg[] = $date['date'] . ' ' . $date['in_out_total'];
 									if (strtotime($date['in_out_total']) > strtotime($average_hours)) {
@@ -7914,7 +8039,7 @@ if ($no_break_emp == true) {
 						"present_day" => $present_day,
 						"average_hours" => $avg_hrs,
 						"total_seconds" => $avg_seconds,
-						"get_dept_time" => $get_dept_time
+						"get_dept_time" => $user_dept_time[$uacc_id]
 					];
 				}
 			}

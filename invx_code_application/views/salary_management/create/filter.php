@@ -216,47 +216,7 @@
             </tr>
         </thead>
         <tbody>
-            <?php
-                if (isset($output_data, $output_data["salary_data"]) && !empty($output_data["salary_data"]) && count($output_data["salary_data"]) > 0) {
-
-
-                    foreach ($output_data["salary_data"] as $key => $value) {
-                        $sal_id = $send_email_link = $send_email_td = $current_user_id = $view_link_td = $salm_aws_folder = $salm_aws_sal_slip = NULL;
-                        $desination_path = $aws_path = NULL;
-
-                        $current_user_id = $current_session['user_id'];
-                        $name = explode(" ", $value["salm_employee_name"]);
-                        $first_name = ucfirst($name[0]);
-                        $last_name = ucfirst($name[1]);
-                        $sal_id = $value["id"];
-                        $salm_aws_folder = $value["salm_aws_folder"];
-                        $salm_aws_sal_slip = $value["salm_aws_sal_slip"];
-                
-                        $desination_path = $this->config->item("user_documents_path") . $value["salm_year_id"] . "/" . $value["salm_month_id"] . "/" . $value["uacc_id"] . "-" . $first_name . "-" . $last_name . ".pdf";
-
-                        // A payslip row must remain visible even before its
-                        // local PDF exists.  The download endpoint creates the
-                        // PDF on first use, so hiding the row here would leave
-                        // the user with no way to generate it.
-                        $aws_path = $get_aws_file . $sal_id;
-
-                            if($is_admin || !$allow_insert || ($allow_insert && $value["uacc_id"] == $current_user_id)){
-                                $view_link_td = "<li><a title='View / Download' data-popup='tooltip' class='pdfUrlPass' data-link='" . $aws_path . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
-                            }
-
-                            if($allow_insert || $allow_update){
-                                $send_email_td = "<li><a title='Send' data-popup='tooltip' class='send_pdf_email' data-user='" . $value["uacc_id"] . "' data-id='" . $value["id"] . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
-                            }
-                            echo '<tr data-id="' . $value["uacc_id"] . '">';
-                            echo "<td>" . $value["salm_employee_name"] . "</td>";
-                            echo "<td>" . $value["dept_name"] . "</td>";
-                            echo "<td>" . $value["desg_name"] . "</td>";
-                            echo "<td>" . $value["salm_month_year_title"] . "</td>";
-                            echo "<td class='text-center'><ul class='icons-list'>" . $view_link_td . $send_email_td. "</ul></td>";
-                            echo '</tr>';
-                    }
-                }
-                ?>
+            <!-- Rows are loaded via server-side DataTables (salary_filter/ajax_list). -->
         </tbody>
     </table>
 </div>
@@ -269,9 +229,35 @@
     $(document).ready(function () {
         var all_user_list = $('#all_user_list').DataTable({
             keys: true,
+            "processing": true,
+            "serverSide": true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
+            dom: '<"datatable-header"fl><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
             "order": [[0, "asc"]],
-            'iDisplayLength': -1,
-            columnDefs: [{orderable: false, targets: [4]}],
+            columnDefs: [{orderable: false, targets: [4]}, {className: "text-center", targets: [4]}],
+            language: {emptyTable: "No data found.", zeroRecords: "No data found."},
+            "ajax": {
+                "url": "<?php echo $cnt["url"]; ?>ajax_list",
+                "type": "POST",
+                "data": <?php echo json_encode(array(
+                    'month' => (string) $req_view_month,
+                    'year' => (string) $req_view_year,
+                    'user_account' => (string) $user_account,
+                    'department' => (string) $department,
+                    'designation' => (string) $user_group,
+                    'is_active' => (string) $user_is_active,
+                    'is_block' => (string) $user_is_block,
+                ), JSON_HEX_TAG); ?>,
+                "error": function () {
+                    $('#all_user_list_processing').hide();
+                    show_stack('error', 'Server encounter an error');
+                }
+            },
+            "drawCallback": function () {
+                $('.tooltip').remove();
+                $('#all_user_list [data-popup="tooltip"]').tooltip();
+            }
         });
         $('.dataTables_length select').select2({
                 minimumResultsForSearch: Infinity,
@@ -318,7 +304,7 @@
     });
 
     //On click send email icon email send
-    $(".send_pdf_email").on("click", function () {
+    $(document).on("click", ".send_pdf_email", function () {
         var pdf_uacc_id = $(this).attr("data-user");
         var salary_id = $(this).attr("data-id");
         if(pdf_uacc_id && salary_id){

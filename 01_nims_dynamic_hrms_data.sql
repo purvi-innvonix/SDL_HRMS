@@ -1460,11 +1460,13 @@ DECLARE cur_users CURSOR FOR
     -- Rebuild the batch on every CALL. This is deliberately inside the
     -- procedure: calling only CALL sp_load_sdl_hrms_data() a second time
     -- must create the next 1000 employees, not reuse the prior temp rows.
-    SET @sdl_batch_base = (
+    -- The outer CAST keeps the variable an integer. Without it MySQL stores a
+    -- DECIMAL and emp_id becomes 'SDL-1.000000...' instead of 'SDL-0001'.
+    SET @sdl_batch_base = CAST((
         SELECT COALESCE(MAX(CAST(SUBSTRING(emp_id, 5) AS UNSIGNED)), 0)
         FROM user_accounts
         WHERE emp_id REGEXP '^SDL-[0-9]+'
-    );
+    ) AS UNSIGNED);
     DELETE FROM tmp_hrms_users;
     INSERT INTO tmp_hrms_users
         (emp_code, first_name, last_name, gender, dob, contact_no, dept_name,
@@ -1855,6 +1857,18 @@ user_loop: LOOP
         -- --------------------------------------------------------------------
         -- D. SNOWFLAKES / PASSWORD MANAGEMENT DATA
         -- --------------------------------------------------------------------
+        -- Snowflakes listing distribution (listing sorts by updated_date DESC):
+        --   * A user's entries are spread between their join date and
+        --     30 days before @till_date, each on a different date.
+        --   * The last 30 days are reserved: one entry per day, each from a
+        --     different user, so the first page always shows different users.
+        --   @pw_user_pos: 0-based position of this user within the batch.
+        SET @pw_user_pos = CAST(SUBSTRING(v_emp_code, 5) AS UNSIGNED) - @sdl_batch_base - 1;
+        -- Window start is capped so users who joined close to @till_date
+        -- still get past-dated entries.
+        SET @pw_start_date = LEAST(v_join_date, DATE_SUB(@till_date, INTERVAL 60 DAY));
+        SET @pw_window_days = DATEDIFF(DATE_SUB(@till_date, INTERVAL 30 DAY), @pw_start_date);
+
         -- Every 5th employee owns a password group with manager as member
         SET @pw_is_group_owner = IF(MOD(v_uacc_id, 5) = 0, 1, 0);
         SET v_pw_grp_id = NULL;
@@ -2000,9 +2014,23 @@ user_loop: LOOP
                 v_uacc_id * 7 + @pw_site_idx * 11 + @pw_record_id * 13,
                 480
             );
+            -- Each entry gets its own slice of the user's window, with a varied
+            -- position inside the slice so users do not move in lockstep.
+            SET @pw_candidate_date = DATE_ADD(@pw_start_date, INTERVAL FLOOR(
+                @pw_window_days * (@pw_site_idx + MOD(v_uacc_id * 37 + @pw_site_idx * 53, 100) / 100) / @pw_site_count
+            ) DAY);
+            -- 30 users spread across the batch put their latest entry in the
+            -- reserved last 30 days (one per day). The earliest joiners are
+            -- left out because 05_nims_resignation_data.sql resigns them.
+            SET @pw_recent_date = DATE_SUB(@till_date, INTERVAL (@pw_user_pos DIV 33) DAY);
+            IF @pw_site_idx = @pw_site_count - 1
+               AND MOD(@pw_user_pos, 33) = 17 AND @pw_user_pos DIV 33 < 30
+               AND v_join_date BETWEEN DATE_ADD(DATE(@base_date), INTERVAL 1 YEAR) AND @pw_recent_date THEN
+                SET @pw_candidate_date = @pw_recent_date;
+            END IF;
             -- Generate created timestamp
             SET @pw_created_time = DATE_ADD(
-                CONCAT(v_join_date, ' 09:00:00'),
+                CONCAT(@pw_candidate_date, ' 09:00:00'),
                 INTERVAL @pw_minute_offset MINUTE
             );
             -- Use the same timestamp for updated_date

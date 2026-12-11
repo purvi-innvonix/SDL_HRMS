@@ -23,6 +23,7 @@ class Timetrack_calender extends My_CI_controller {
 	}
 
 	public function index() {
+		$this->load->helper("listing");
 		$output_data = array();
 		$cnt = $this->timetrack_calender_m->cnt;
 		$cnt_child = $cnt["childs"];
@@ -38,18 +39,6 @@ class Timetrack_calender extends My_CI_controller {
 			$this->auth->set_error_message($this->config->item("access_right_msg"));
 			$this->session->set_flashdata($this->auth->get_messages_array());
 			redirect(base_url());
-		}
-
-		if ($this->auth->is_privileged($child2["privilege_key"], $child2["privilege_require"])) {
-			$active_user_ids = array();
-			$active_users = get_user_active_list();
-			foreach ($active_users as $user_data) {
-				$active_user_ids[] = $user_data["uacc_id"];
-			}
-
-		} else {
-			$active_user_ids = NULL;
-			$active_user_ids = $this->timetrack_calender_m->current_user["uacc_id"];
 		}
 
 		if (isset($_GET['req_view_month'])) {
@@ -71,10 +60,6 @@ class Timetrack_calender extends My_CI_controller {
 
 		$user_hours_data = array();
 
-		// Pagination variables
-		$pagination_limit = $this->input->get('limit') ? $this->input->get('limit') : 20;
-		$pagination_offset = $this->input->get('offset') ? $this->input->get('offset') : 0;
-
 		$output_data['month_year'] = $month_year;
 		$output_data['weekend'] = get_weekend_days($month_year);
 		$this->weekend = get_weekend_days($month_year);
@@ -88,13 +73,30 @@ class Timetrack_calender extends My_CI_controller {
 		$output_data['start_date'] = $start_date;
 		$output_data['end_date'] = $end_date;
 
-		$testing_data = getMonthlyAverageTimeUsingParameter($active_user_ids, $output_data['month_year']);
-		$this->month_leave_detail = get_month_leave_detail($active_user_ids, $month_year);
+		// Only the 20 employees on this page are loaded and calculated.
+		// Without the "update" privilege a user only sees their own row.
+		$can_view_all = $this->auth->is_privileged($child2["privilege_key"], $child2["privilege_require"]);
+		$page = get_timetrack_user_page(
+			date('Y-m-d', strtotime($start_date)),
+			date('Y-m-d', strtotime($end_date)),
+			$this->input->get('offset'),
+			$can_view_all ? NULL : $this->timetrack_calender_m->current_user["uacc_id"],
+			NULL,
+			NULL,
+			$can_view_all,
+			array("CONCAT_WS(' ', t1.first_name, t1.last_name)")
+		);
 
-		$month_avg = $testing_data['monthly'];
+		$testing_data = array();
+		if ($page['ids']) {
+			$testing_data = getMonthlyAverageTimeUsingParameter($page['ids'], $output_data['month_year']);
+			$this->month_leave_detail = get_month_leave_detail($page['ids'], $month_year);
+		}
+
+		$month_avg = isset($testing_data['monthly']) ? $testing_data['monthly'] : array();
 
 		$user_timetracks_data = array();
-		foreach ($testing_data['daily'] as $row) {
+		foreach (isset($testing_data['daily']) ? $testing_data['daily'] : array() as $row) {
 			$user_timetracks_data[$row['uacc_id']] = $row;
 		}
 
@@ -111,16 +113,14 @@ class Timetrack_calender extends My_CI_controller {
 			$date_data['date'] = $this->formatAllData($date_data['date'], $month_year, $userkey);
 			//}
 		}
-		$user_timetracks_data = $this->array_msort($user_timetracks_data, array('user_name' => SORT_ASC));
-		$total_users = count($user_timetracks_data);
-		$paged_users = array_slice($user_timetracks_data, $pagination_offset, $pagination_limit, true);
+		if ($user_timetracks_data) {
+			$user_timetracks_data = $this->array_msort($user_timetracks_data, array('user_name' => SORT_ASC));
+		}
 		$output_data['holidays'] = $holidays;
 		$output_data['end'] = $end;
-		$output_data['user_timetracks_data'] = $paged_users;
-		$output_data['total_users'] = $total_users;
-		$output_data['pagination_limit'] = $pagination_limit;
-		$output_data['pagination_offset'] = $pagination_offset;
-		$output_data['total_pages'] = ceil($total_users / $pagination_limit);
+		$output_data['user_timetracks_data'] = $user_timetracks_data;
+		$output_data['total_users'] = $page['total'];
+		$output_data['pagination_offset'] = $page['offset'];
 		$output_data["cnt_settings"] = array(
 			"cnt" => $cnt,
 			"cnt_child" => $cnt_child,

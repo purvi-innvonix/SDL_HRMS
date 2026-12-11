@@ -15,6 +15,62 @@ class Salary_filter_m extends CI_Model {
 		$this->assets_key = ((isset($this->cnt["assets_key"]) && !empty($this->cnt["assets_key"])) ? $this->cnt["assets_key"] : NULL);
 	}
 
+	/* ---- Payslip listing (server-side DataTables) ---- */
+	private function _payslip_query($filters, $search) {
+		$this->db->from('salary_master t3');
+		$this->db->join('user_accounts t1', 't1.uacc_id = t3.uacc_id', 'inner');
+		$this->db->join('user_accounts_extrainfo t2', 't1.uacc_id = t2.uacc_id', 'left');
+		$this->db->join('user_dept t4', 't4.dept_id = t2.uacc_ext_dept_id', 'left');
+		$this->db->join('user_desg t5', 't5.desg_id = t2.uacc_ext_designation', 'left');
+
+		$columns = array('month' => 't3.salm_month_id', 'year' => 't3.salm_year_id', 'user_account' => 't1.uacc_id', 'department' => 't4.dept_id', 'designation' => 't5.desg_id');
+		foreach ($columns as $key => $column) {
+			if (!empty($filters[$key])) {
+				$this->db->where($column, $filters[$key]);
+			}
+		}
+		// "1" = yes, "2" = no, empty = not filtered
+		if (!empty($filters['is_active'])) {
+			$this->db->where('t1.uacc_active', $filters['is_active'] == '1' ? 1 : 0);
+		}
+		if (!empty($filters['is_block'])) {
+			$this->db->where('t1.uacc_suspend', $filters['is_block'] == '1' ? 1 : 0);
+		}
+
+		if ($search !== '') {
+			$this->db->group_start();
+			$this->db->like('t3.salm_employee_name', $search);
+			$this->db->or_like('t4.dept_name', $search);
+			$this->db->or_like('t5.desg_name', $search);
+			$this->db->or_like('t3.salm_month_year_title', $search);
+			$this->db->group_end();
+		}
+	}
+
+	public function get_payslip_page($filters, $search, $order_column, $order_dir, $start, $length) {
+		$order = array(
+			0 => array('t3.salm_employee_name'),
+			1 => array('t4.dept_name'),
+			2 => array('t5.desg_name'),
+			3 => array('t3.salm_year_id', 't3.salm_month_id'),
+		);
+		$this->db->select('t1.uacc_id, t3.id, t3.salm_employee_name, t3.salm_month_year_title, t4.dept_name, t5.desg_name');
+		$this->_payslip_query($filters, $search);
+		foreach (isset($order[$order_column]) ? $order[$order_column] : $order[0] as $column) {
+			$this->db->order_by($column, $order_dir);
+		}
+		$this->db->order_by('t3.id', 'asc');
+		if ($length > 0) {
+			$this->db->limit($length, $start);
+		}
+		return $this->db->get()->result_array();
+	}
+
+	public function count_payslips($filters, $search) {
+		$this->_payslip_query($filters, $search);
+		return $this->db->count_all_results();
+	}
+
 	public function get_excel_data(){
 		$return_data = array();
 		$message = NULL;

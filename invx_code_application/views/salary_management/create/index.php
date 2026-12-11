@@ -56,106 +56,42 @@ if (isset($output_data, $output_data["cnt_settings"]) && !empty($output_data["cn
 
 	$back_link = "?month=" . $url_m . "&year=" . $url_y . "&status=created";
 	$link_holded_salary = base_url() . "salary/salary_release/";
-function format_currency($value) {
-    $value = number_format((float)$value, 2, '.', ''); // 34566546.00
-    $parts = explode('.', $value);
-    $int = $parts[0];
-    $last3 = substr($int, -3);
-    $rest = substr($int, 0, -3);
-    if ($rest != '') {
-        $rest = preg_replace("/\B(?=(\d{2})+(?!\d))/", ",", $rest);
-    }
-    return $rest . ($rest == '' ? '' : ',') . $last3 . "." . $parts[1];
-}
-function formatIndianNumber($num) {
-    // ✅ Round to nearest integer
-    $num = round($num);
-
-    // Convert to string
-    $numStr = (string)$num;
-
-    // Split into last 3 digits and the rest
-    $lastThree = substr($numStr, -3);
-    $otherNumbers = substr($numStr, 0, -3);
-
-    if ($otherNumbers != '') {
-        $lastThree = ',' . $lastThree;
-    }
-
-    // Add Indian style commas
-    $res = preg_replace("/\B(?=(\d{2})+(?!\d))/", ",", $otherNumbers) . $lastThree;
-
-    // Always show .00
-    return $res . ".00";
-}
-
-
-
 	$is_success = $output_data["is_success"];
 	if ($is_success) {
-		if (isset($output_data["get_generated_salary_list"]) && !empty($output_data["get_generated_salary_list"]) && count($output_data["get_generated_salary_list"]) > 0) {
-			$get_generated_salary_list = $output_data["get_generated_salary_list"];
-			if (isset($output_data["prev_holded_salary"]) && !empty($output_data["prev_holded_salary"])) {
-				$prev_holded_salary = $output_data["prev_holded_salary"];
-			}
+		if (!empty($output_data["prev_holded_salary"])) {
+			$prev_holded_salary = $output_data["prev_holded_salary"];
 		}
 
-      
-        //  echo "<pre>";
-        //  print_r($get_generated_salary_list);
-        //  die;
-        if (!empty($get_generated_salary_list)) {
+		// Totals cover every employee of the month, not only the visible page.
+		$totals = $output_data["totals"];
+		$total_net_salary = (float) $totals['net_amount'];
+		$total_ctc = (float) $totals['current_ctc'];
+		$total_tds_ded = (float) $totals['tds_ded'];
+		$total_professional_tax = (float) $totals['professional_tax'];
+		$total_employer_esic_ded = (float) $totals['employer_esic'];
+		$total_employee_esic_ded = (float) $totals['employee_esic'];
+		$total_employee_provident_fund = $total_ded_provident_fund = (float) $totals['provident_fund'];
+		$total_employer_provident_fund = $total_ded_employer_provident_fund = (float) $totals['employer_provident_fund'];
+		$total_leave_ded = (float) $totals['leave_ded'];
+		$total_performance_bonus = (float) $totals['perform_bonus'];
+		$total_ded_amount = (float) $totals['total_ded'];
+		$credited_date = $totals['credited_date'];
 
-            foreach ($get_generated_salary_list as $employee) {
-                
-                if(isset($employee['salary_data']['salm_net_amount']) && !empty($employee['salary_data']['salm_net_amount'])) {
-                    $total_net_salary += (float) $employee['salary_data']['salm_net_amount'];
-                }
-                if (isset($employee['salary_data']['salm_current_ctc']) && !empty($employee['salary_data']['salm_current_ctc'])) {
-                    $total_ctc += (float) $employee['salary_data']['salm_current_ctc'];
-                }
+		$footer_row = function ($label, $amount) {
+			return "<tr><td> " . $label . " </td><td class='text-right'> $ " . format_currency($amount) . "</td></tr>";
+		};
+		$total_deductions_footer = "<table>"
+			. $footer_row('Employer 401(k)', $total_employer_provident_fund)
+			. $footer_row('Employee 401(k)', $total_employee_provident_fund)
+			. $footer_row('State Tax', $total_professional_tax)
+			. $footer_row('Unpaid Leave Deduction', $total_leave_ded)
+			. $footer_row('Federal Tax', $total_tds_ded)
+			. $footer_row('Deduction Details', $totals['deduction_policy'])
+			. $footer_row('Employer Health Insurance', $total_employer_esic_ded)
+			. $footer_row('Employee Health Insurance', $total_employee_esic_ded)
+			. "<tr><td>-----------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td >Total Deductions</td><td class='text-right'> $ " . format_currency($total_ded_amount) . "</td></tr></table>";
+		$total_gross_amount = "<table><tr><td>Total Compensation</td><td class='text-right'> $ " . format_currency($total_ctc) . "</td></tr><tr><td>Total Employer 401(k)</td><td class='text-right'> - $ " . format_currency($total_employer_provident_fund) . "</td></tr><tr><td>---------------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td>Total Gross Pay</td><td class='text-right'> $ " . format_currency($total_ctc - $total_employer_provident_fund) . "</td></tr></table>";
 
-                if(isset($employee['salary_data']['salm_tds_ded']) && !empty($employee['salary_data']['salm_tds_ded'])) {
-                    $total_tds_ded += (float) $employee['salary_data']['salm_tds_ded'];
-                }
-
-                if (isset($employee['salary_data']['salm_ded_professional_tax']) && !empty($employee['salary_data']['salm_ded_professional_tax'])) {
-                    $total_professional_tax += (float) $employee['salary_data']['salm_ded_professional_tax'];
-                }
-
-                if(isset($employee['salary_data']['salm_ded_employer_esic']) && !empty($employee['salary_data']['salm_ded_employer_esic'])) {
-                    $total_employer_esic_ded += (float) $employee['salary_data']['salm_ded_employer_esic'];
-                }
-                if(isset($employee['salary_data']['salm_ded_employee_esic']) && !empty($employee['salary_data']['salm_ded_employee_esic'])) {
-                    $total_employee_esic_ded += (float) $employee['salary_data']['salm_ded_employee_esic'];
-                }
-
-                if(isset($employee['salary_data']['salm_ded_provident_fund']) && !empty($employee['salary_data']['salm_ded_provident_fund'])) {
-                    $total_employee_provident_fund += (float) $employee['salary_data']['salm_ded_provident_fund'];
-                }
-
-                if(isset($employee['salary_data']['salm_ded_employer_provident_fund']) && !empty($employee['salary_data']['salm_ded_employer_provident_fund'])) {
-                    $total_employer_provident_fund += (float) $employee['salary_data']['salm_ded_employer_provident_fund'];
-                }
-
-                if(isset($employee['salary_data']['salm_ded_leave_ded']) && !empty($employee['salary_data']['salm_ded_leave_ded'])) {
-                    $total_leave_ded += (float) $employee['salary_data']['salm_ded_leave_ded'];
-                }
-
-             
-                if(isset($employee['salary_data']['salm_ear_perform_bonus']) && !empty($employee['salary_data']['salm_ear_perform_bonus'])) {
-                    $total_performance_bonus += (float) $employee['salary_data']['salm_ear_perform_bonus'];
-                }
-
-                // if(isset($employee['salary_data']['salm_ear_perform_allow']) && !empty($employee['salary_data']['salm_ear_perform_allow'])) {
-                //     $total_performance_allow += (float) $employee['salary_data']['salm_ear_perform_allow'];
-                // }    
-            }
-            // echo "<pre>";
-            // print_r($total_performance_bonus);die;
-        }  
-   
-        
 		$req_month = $req_year = $status = "";
 
 		if (isset($output_data["status"]) && !empty($output_data["status"])) {
@@ -416,12 +352,21 @@ if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_
         align-items: center;
         
     }
-  /* Make the filter label flex container */
-#all_user_list_filter  {
-    display: flex !important;
+  /* Search on the left; page size dropdown and info icons together on the right */
+#all_user_list_wrapper .datatable-header {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between; /* Changed from flex-end */
-    width: 100%;
+}
+#all_user_list_filter,
+#all_user_list_length {
+    float: none;
+}
+#all_user_list_length {
+    margin-left: auto;
+}
+#all_user_list_wrapper .info-icon-div {
+    margin: 0 0 20px 24px; /* bottom margin matches the search box and dropdown */
 }
 
 
@@ -675,208 +620,7 @@ margin-top: 10px;
                 </tr>
             </thead>
             <tbody>
-                <?php
-                    if (isset($get_generated_salary_list) && !empty($get_generated_salary_list) && count($get_generated_salary_list) > 0) {
-                        $app_settings_9 = $this->config->item("app_settings_9");
-                        $total_net_amount = 0;
-                        $total_ded_provident_fund = 0;
-                        $credited_date = '';
-                        foreach ($get_generated_salary_list as $key => $value) {
-                            $id = $value["uacc_id"];
-                            $title = ucfirst($value["first_name"] . " " . $value["last_name"]);
-                            $uacc_ext_join_date = NULL;
-                            if (isset($value["uacc_ext_join_date"]) && !empty($value["uacc_ext_join_date"])) {
-                                $uacc_ext_join_date = new DateTime($value["uacc_ext_join_date"]);
-                            }
-                            $uacc_ext_join_status = $value["uacc_ext_join_status"];
-                            $uacc_ext_join_status_str = NULL;
-                            foreach ($app_settings_9 as $list_key => $list_value) {
-                                if (intval($list_value["key"]) == intval($uacc_ext_join_status)) {
-                                    $uacc_ext_join_status_str = $list_value["value"];
-                                }
-                            }
-
-                            $edit_str = NULL;
-                            $delete_str = NULL;
-                            $temp_put_link = "javascript:;";
-
-                            $temp_profile_link = $profile_link . $id;
-
-                            $is_salary_generate = false;
-                            $salary_generate_status = null;
-                            $view_link = null;
-                            $view_link_td = null;
-                            $edit_link = null;
-                            $edit_link_td = null;
-                            $send_email_link = null;
-                            $send_email_td = null;
-                            $hold_td = null;
-                            $desination_path = $aws_path = $sal_id = NULL;
-                            $salm_aws_folder = $salm_aws_sal_slip = NULL;
-                            if (isset($value["salary_data"]) && !empty($value["salary_data"])) {
-                                // echo "<pre>";
-                                // print_r($value["salary_data"]);die;
-                                $is_salary_generate = true;
-
-                                $sal_id = $value["salary_data"]["id"];
-                                $salm_aws_folder = $value["salary_data"]["salm_aws_folder"];
-                                $salm_aws_sal_slip = $value["salary_data"]["salm_aws_sal_slip"];
-                                $credited_date = $value["salary_data"]["salm_credited"];
-                                $salary_generate_status = '<span class="color_green"><i class="fa fa-check-circle fa-2x" aria-hidden="true"></i></span>';
-
-                                $desination_path = $this->config->item("user_documents_path") . $value["salary_data"]["salm_year_id"] . "/" . $value["salary_data"]["salm_month_id"] . "/" . $value["salary_data"]["uacc_id"] . "-" . ucfirst($value["first_name"]) . "-" . ucfirst($value["last_name"]) . ".pdf";
-
-                                $view_link = base_url() . "salary/salary_filter/get_aws_file/" . $sal_id;
-
-                                $view_link_td = "<li><a title='View' data-popup='tooltip' class='pdfUrlPass' data-link='" . $view_link . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
-                                $send_email_td = "<li><a title='Send' data-popup='tooltip' class='send_pdf_email' data-user='" . $value["salary_data"]["uacc_id"] . "' data-month='" . $value["salary_data"]["salm_month_id"] . "' data-year='" . $value["salary_data"]["salm_year_id"] . "' data-fname='" . ucfirst($value["first_name"]) . "' data-lname='" . ucfirst($value["last_name"]) . "'  data-id='" . $value["salary_data"]["id"] . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
-
-                                if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_update"))) {
-                                    $edit_link = $put_link . $value["salary_data"]["id"];
-                                    $edit_link_td = "<li><a title='Edit' data-popup='tooltip' class='' href='" . $edit_link . $back_link . "'><i class='icon-pencil7 theme-color font-lg'></i></a></li>";
-                                    if ($view_link != NULL) {
-                                        $edit_link_td = NULL;
-                                    }
-                                }
-                            } else {
-                                $salary_generate_status = "<li class='text-danger'><i class='icon-cross2 font-lg' title='Inactive' data-popup='tooltip'></i></li>";
-                            }
-                           
-                            if (isset($value["salary_data"]) && !empty($value["salary_data"])) {
-                                $tds_deduction_flag = isset($value['salary_data']['tds_deduction_flag']) ? $value['salary_data']['tds_deduction_flag'] : 0;
-                                // $bg_color = ($tds_deduction_flag == 1) ? 'style="background-color: #fb7c54;"' : '';
-                                // $deduction_data = '';
-                                // if ($value["salary_data"]["hold_id"] == NULL) {
-                                // 	$total_net_amount += $value["salary_data"]["salm_net_amount"];
-                                // }
-                            
-                                $total_ded_employer_provident_fund += $value["salary_data"]["salm_ded_employer_provident_fund"];
-                                $total_ded_provident_fund += $value["salary_data"]["salm_ded_provident_fund"];
-                                $total_ded_amount += $value["salary_data"]["salm_ded_total_ded"];
-                                // echo '<tr data-id="' . $id . '">';
-                                echo '<tr data-id="' . $id . '">';
-                                $employee_info_data = "<table><tr><td>Designation </td><td>: " . $value["desg_name"] . "</td></tr><tr><td>Joining Date </td><td>: " . ((isset($uacc_ext_join_date) && !empty($uacc_ext_join_date)) ? $uacc_ext_join_date->format('j F, Y') : "-") . "</td></tr></table>";
-
-                                echo "<td>" . '<a href="' . $temp_profile_link . '" data-popup="popover" title="<b>Employee Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $employee_info_data . ' ">' . $title . '</a>' . "</td>";
-                                // echo "<td>" . $value["dept_name"] . "</td>";
-                                // echo "<td>" . $value["desg_name"] . "</td>";
-
-                                //calculate the total of all deductions for footer
-                                //total employer provident fund
-                                $total_ded_employer_provident_fund_footer += $value["salary_data"]["salm_ded_employer_provident_fund"];
-                                //total employee provident fund
-                                $total_ded_employee_provident_fund_footer += $value["salary_data"]["salm_ded_provident_fund"];
-                                //total professional tax
-                                $total_professional_tax_footer += $value["salary_data"]["salm_ded_professional_tax"];
-                                //total leave deduction
-                                $total_leave_deduction_footer += $value["salary_data"]["salm_ded_leave_ded"];
-                                //total income tax
-                                $total_income_tax_footer += $value["salary_data"]["salm_tds_ded"];
-                                //total deduction policy
-                                $total_deduction_policy_footer += $value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"];
-                                //total employer esic
-                                $total_employer_esic_footer += $value["salary_data"]["salm_ded_employer_esic"];
-                                //total employee esic
-                                $total_employee_esic_footer += $value["salary_data"]["salm_ded_employee_esic"];
-                                //total deduction
-                                $total_ded_total_ded_footer += $value["salary_data"]["salm_ded_total_ded"];
-                                
-                                //add the total deduction for the tooltip 
-                                $total_deductions_footer = "<table><tr ><td> Employer 401(k) </td><td class='text-right'> " . "$ " . format_currency($total_ded_employer_provident_fund_footer) . "</td></tr><tr><td> Employee 401(k) </td><td class='text-right'> " . "$ " . format_currency($total_ded_employee_provident_fund_footer) . "</td></tr><tr><td> State Tax </td><td class='text-right'> " . "$ " . format_currency($total_professional_tax_footer) . "</td></tr><tr><td> Unpaid Leave Deduction </td><td class='text-right'> " . "$ " . format_currency($total_leave_deduction_footer) . "</td></tr><tr><td> Federal Tax </td><td class='text-right'> " . "$ " . format_currency($total_income_tax_footer) . "</td></tr><tr><td> Deduction Details </td><td class='text-right'> " . "$ " . format_currency($total_deduction_policy_footer) . "</td><tr><tr><td>  Employer Health Insurance </td><td class='text-right'> " . "$ " . format_currency($total_employer_esic_footer) . "</td></tr><tr><td>  Employee Health Insurance </td><td class='text-right'> " . "$ " . format_currency($total_employee_esic_footer) . "</td></tr><tr><td>-----------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td >Total Deductions</td><td class='text-right'> " . "$ " . format_currency($total_ded_total_ded_footer) . "</td></tr></table>";
-
-                                //Tooltip for total gross amount
-                                $total_gross_amount = "<table><tr><td>Total Compensation</td><td class='text-right'> $ " . format_currency($total_ctc) . "</td></tr><tr><td>Total Employer 401(k)</td><td class='text-right'> - $ " . format_currency($total_ded_employer_provident_fund_footer) . "</td></tr><tr><td>---------------------------------------</td><td>----------------------------</td></tr><tr class='text-black'><td>Total Gross Pay</td><td class='text-right'> $ " . format_currency($total_ctc - $total_ded_employer_provident_fund_footer) . "</td></tr></table>";
-
-                                // if (isset($value["uacc_ext_join_date"]) && !empty($value["uacc_ext_join_date"])) {
-                                //     echo "<td data-order='" . $uacc_ext_join_date->getTimestamp() . "'>" . $uacc_ext_join_date->format('j F, Y') . "</td>";
-                                // } else {
-                                //     echo "<td data-order='" . NULL . "'>" . NULL . "</td>";
-                                // }
-
-                                $total_earning = $value["salary_data"]["salm_ear_basic"] + $value["salary_data"]["salm_ear_conveyance"] + $value["salary_data"]["salm_ear_medical"] + $value["salary_data"]["salm_ear_special"] + $value["salary_data"]["salm_ear_perform_allow"] + $value["salary_data"]["salm_ear_perform_bonus"] + $value["salary_data"]["salm_ear_deduction_credit"] + $value["salary_data"]["salm_ear_el_encash_amount"] + $value["salary_data"]["salm_ear_other"] + $value["salary_data"]["salm_ear_hra"] + $value["salary_data"]["salm_ear_lta"];
-
-                                $some_deduction = floatval($value["salary_data"]["salm_ded_provident_fund"] * 2)  + $value["salary_data"]["salm_ded_professional_tax"] + $value["salary_data"]["salm_ded_leave_ded"] + $value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"] + $value["salary_data"]["salm_ded_employer_esic"] + $value["salary_data"]["salm_ded_employee_esic"] + $value["salary_data"]["salm_tds_ded"];
-
-                                $total_salary = round($total_earning + $some_deduction);
-
-                                //ADDing Line: 
-                                $total_net_earning = round($value["salary_data"]['salm_gross_earning']);
-
-                                //Old Formate
-                                // $total_net_earning = ($total_earning < 0) ? '0' : $total_earning;
-                                //$total_net_payble = $total_net_earning - $value["salary_data"]["salm_ded_provident_fund"] - $value["salary_data"]["salm_ded_employer_esic"];
-
-                                //ADDing Line: 
-                                $total_net_payble = ($value["salary_data"]['salm_net_amount']);
-                                
-                                //old formate
-                                // $total_net_payble = round($total_net_earning);
-                                $total_netpayble = ($total_net_payble < 0) ? '0' : $total_net_payble;
-
-                                $salm_ded_professional_tax = $value["salary_data"]["salm_ded_professional_tax"];
-                                $salm_ded_total_ded = $value["salary_data"]["salm_ded_total_ded"];
-                                
-                                // Check the difference betweeen net payable and total difference
-                                $calculate_difference = ($value["uacc_ext_salary"] + $value["salary_data"]["salm_ear_perform_bonus"])  - ($total_net_payble + $salm_ded_total_ded);
-                                // $bg_color = ($calculate_difference != 0) ? 'background-color : #dc8581' : '';
-                                $td_color = '';
-                               
-                                
-                                if($value['salary_data']['salm_ear_perform_bonus'] > 0) {
-                                    $td_color =  'background-color: #d1c44cff;';
-                                }else if ($calculate_difference != 0) {
-                                    // if both conditions are true, you can either pick one color or merge styles
-                                    $td_color = (!empty($td_color)) 
-                                        ? 'background: linear-gradient(90deg, #fb7c54 50%, #dc8581 50%);'
-                                        : 'background-color: #dc8581;';
-                                }else if ($tds_deduction_flag == 1) {
-                                    $td_color = 'background-color: #ffae94;';
-                                }
-
-                                $net_amount_data = "<table><tr><td>Basic Salary </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_basic"]) . "</td></tr><tr><td>HRA </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_hra"]) . "</td></tr><tr><td>LTA </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_lta"]) . "</td></tr><tr><td>Conveyance Allowance </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_conveyance"]) . "</td></tr><tr><td>Medical Reimbursement </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_medical"]) . "</td></tr><tr><td>Special Allowance </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_special"]) . "</td></tr><tr><td>Performance Allowance </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_perform_allow"]) . "</td></tr><tr><td>Performance Bonus </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_perform_bonus"]) . "</td></tr><tr><td>Variable </td><td>: " . "$ " . money_format('%!i', ($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td></tr><tr><td>EL Encash Amount </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_el_encash_amount"]) . "</td></tr><tr><td>Other </td><td>: " . "$ " . money_format('%!i', $value["salary_data"]["salm_ear_other"]) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td> Net Pay Amount</td><td>: " . "$ " .  money_format('%!i', $total_netpayble) . "</td></tr><tr><td></td><td class='text-center'>&nbsp;</td></tr><tr><td> Gross Amount</td><td>: " . "$ " . money_format('%!i', $total_net_earning) . "</td></tr></table>";
-
-                                $total_salary_data = "<table><tr><td>Basic Salary </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_basic"]) . "</td></tr><tr><td>HRA </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_hra"]) . "</td></tr><tr><td>LTA </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_lta"]) . "</td></tr><tr><td>Conveyance Allowance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_conveyance"]) . "</td></tr><tr><td>Medical Reimbursement </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_medical"]) . "</td></tr><tr><td>Special Allowance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_special"]) . "</td></tr><tr><td>Performance Allowance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_perform_allow"]) . "</td></tr><tr><td>Performance Bonus </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_perform_bonus"]) . "</td></tr><tr><td>Variable </td><td>: " . "$ " . formatCurrency(($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td></tr><tr><td>EL Encash Amount </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_el_encash_amount"]) . "</td></tr><tr><td>Other </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ear_other"]) . "</td></tr><tr><td>Deduction  </td><td>: " . "$ " .  formatCurrency($some_deduction) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total Salary</td><td>: " . "$ " . formatCurrency($total_salary) . "</td></tr></table>";
-
-                                
-                                $total_deduction_data = "<table><tr><td>Employer 401(k) </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_provident_fund"]) . "</td></tr><tr><td>Employee 401(k) </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_provident_fund"]) . "</td></tr><tr><td>State Tax </td><td>: " . "$ " . formatCurrency($salm_ded_professional_tax) . "</td></tr><tr><td>Unpaid Leave Deduction </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_leave_ded"]) . "</td></tr><tr><td>Federal Tax </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_tds_ded"]) . "</td></tr><tr><td>Deduction Details </td><td>: " . "$ " . formatCurrency(($value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"])) . "</td><tr><tr><td>Employer Health Insurance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_employer_esic"]) . "</td></tr><tr><td>Employee Health Insurance </td><td>: " . "$ " . formatCurrency($value["salary_data"]["salm_ded_employee_esic"]) . "</td></tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total Employee Deductions</td><td>: " . "$ " . formatCurrency($salm_ded_total_ded) . "</td></tr></table>";
-                                echo "<td style='" . $td_color . " '>" . '<span data-popup="popover" title="<b>Salary Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $total_salary_data . '">' . "$ " . money_format('%!i', $value["uacc_ext_salary"]) . "<span></td>";
-
-                                $pf_employee = $value["salary_data"]["salm_ded_provident_fund"];
-                                $pf_employer = $value["salary_data"]["salm_ded_employer_provident_fund"];
-                                $pf_total = $pf_employee + $pf_employer;
-                                $pf_data = "<table><tr><td>Employee 401(k) </td><td>: " . "$ " . format_currency($pf_employee) . "</td></tr><tr><td>Employer 401(k) </td><td>: " . "$ " . format_currency($pf_employer) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total PF </td><td>: " . "$ " . format_currency($pf_total) . "</td></tr></table>";
-
-                                $esic_employee = $value["salary_data"]["salm_ded_employee_esic"];
-                                $esic_employer = $value["salary_data"]["salm_ded_employer_esic"];
-                                $esic_total = $esic_employee + $esic_employer;
-                                $esic_data = "<table><tr><td>Employee Health Insurance </td><td>: " . "$ " . format_currency($esic_employee) . "</td></tr><tr><td>Employer Health Insurance </td><td>: " . "$ " . format_currency($esic_employer) . "</td></tr><tr><td>-----------------------------------</td><td>-----------------</td></tr><tr><td>Total ESIC </td><td>: " . "$ " . format_currency($esic_total) . "</td></tr></table>";
-
-                                $deduction_policy_amount = $value["salary_data"]["salm_ded_deduction_policy_amount"] + $value["salary_data"]["salm_late_join_deduction"];
-
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($pf_total) . "'>" . '<span data-popup="popover" title="<b>401(k) Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $pf_data . ' ">' . "$ " . format_currency($pf_total) . "</span></td>";
-
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_ded_professional_tax"]) . "'>" . "$ " . format_currency($value["salary_data"]["salm_ded_professional_tax"]) . "</td>";
-
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($esic_total) . "'>" . '<span data-popup="popover" title="<b>Health Insurance Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $esic_data . ' ">' . "$ " . format_currency($esic_total) . "</span></td>";
-
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_ded_leave_ded"]) . "'>" . "$ " . format_currency($value["salary_data"]["salm_ded_leave_ded"]) . "</td>";
-
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($value["salary_data"]["salm_tds_ded"]) . "'>" . "$ " . format_currency($value["salary_data"]["salm_tds_ded"]) . "</td>";
-
-                                echo "<td style='" . $td_color . "' data-order='" . floatval($deduction_policy_amount) . "'>" . "$ " . format_currency($deduction_policy_amount) . "</td>";
-
-                                echo "<td style='" . $td_color . "'>" . '<span data-popup="popover" title="<b>Net Pay Detail</b>" data-html="true" data-trigger="hover" data-placement="right" data-content=" ' . $net_amount_data . ' ">' . "$ " . money_format('%!i', $value["salary_data"]["salm_net_amount"]) . "<span></td>";
-
-                                echo "<td style='" . $td_color . "'>" . '<span data-popup="popover" title="<b>Deduction Detail</b>" data-html="true" data-trigger="hover" data-placement="left" data-content=" ' . $total_deduction_data . ' ">' . "$ " . money_format('%!i', $salm_ded_total_ded) . "<span></td>";
-
-                                echo "<td class='text-center' width='6%''><ul class='icons-list'>" . $hold_td . $view_link_td . $edit_link_td . $send_email_td . "</ul></td>";
-                                echo '</tr>';
-                            }
-                        }
-
-                    }
-                    ?>
-
+                <!-- Rows are loaded via server-side DataTables (salary/create/ajax_list). -->
             </tbody>
         </table>
         
@@ -1329,7 +1073,7 @@ margin-top: 10px;
             });
         });
 
-        $(".send_pdf_email").on("click", function () {
+        $(document).on("click", ".send_pdf_email", function () {
             var pdf_month = $(this).attr("data-month");
             var pdf_year = $(this).attr("data-year");
             var pdf_user = $(this).attr("data-user");
@@ -1388,7 +1132,7 @@ margin-top: 10px;
             });
         });
 
-        $(".hold").on("click", function () {
+        $(document).on("click", ".hold", function () {
             var id = $(this).attr("data-id");
             var hold_div = $(this);
             swal({
@@ -1466,20 +1210,54 @@ margin-top: 10px;
         });
         var all_user_list = $('#all_user_list').DataTable({
             keys: true,
+            "processing": true,
+            "serverSide": true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, -1], [10, 20, 50, "All"]],
+            dom: '<"datatable-header"fl><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
             "order": [[0, "asc"]],
-            paging: false,
-             info: false, 
-            // 'iDisplayLength': -1,
             columnDefs: [
                 {orderable: false, targets: [10]},
-                { "targets": [ 1 ], "orderable": true },
+                {className: "text-center", targets: [10]},
             ],
             autoWidth: false,
+            language: {emptyTable: "No data found.", zeroRecords: "No data found."},
+            "ajax": {
+                "url": "<?php echo base_url("salary/create/ajax_list"); ?>",
+                "type": "POST",
+                "data": <?php echo json_encode(array('month' => (string) $output_data['req_month'], 'year' => (string) $output_data['req_year']), JSON_HEX_TAG); ?>,
+                "error": function () {
+                    $('#all_user_list_processing').hide();
+                    show_stack('error', 'Server encounter an error');
+                }
+            },
+            "createdRow": function (row, data) {
+                // Highlight colour applies to the amount columns only.
+                if (data.row_style) {
+                    $('td', row).slice(1, 10).attr('style', data.row_style);
+                }
+            },
+            "drawCallback": function () {
+                $('.popover').remove();
+                $('#all_user_list tbody [data-popup="popover"]').popover({
+                    html: true,
+                    trigger: 'hover',
+                    placement: function (context, source) {
+                        return $(source).data('placement') || 'bottom';
+                    }
+                });
+                $('#all_user_list tbody [data-popup="tooltip"]').tooltip();
+            }
         });
          
-        $('.dataTables_length select').select2({
+        $('#all_user_list_length select').select2({
             minimumResultsForSearch: Infinity,
             width: 'auto'
+        });
+        // The select sits inside a <label>, which forwards clicks to it and makes
+        // the browser open its native list on top of the select2 list.
+        $('#all_user_list_length label').on('click', function (e) {
+            e.preventDefault();
         });
         var infoButton = `
         <div class="info-icon-div">
@@ -1522,7 +1300,7 @@ margin-top: 10px;
             </div>
         `;
 
-$('#all_user_list_filter').append(infoButton);
+$('#all_user_list_length').after(infoButton);
 
 $('[data-popup="popover"]').popover({
     html: true,

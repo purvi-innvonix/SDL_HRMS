@@ -16,6 +16,10 @@
 --   user_vise_working_days, new_task_timesheets,
 --   timesheet_acknowledgements, user_kra, user_kra_rating
 --
+-- Re-dated (not deleted) for the resigned employees so nothing is later than
+-- the last working date:
+--   passwords, password_favourites, password_shares, password_archives
+--
 -- Employee status updated consistently across modules:
 --   user_accounts          -> uacc_active = 0 (Inactive), uacc_suspend = 1
 --   user_accounts_extrainfo-> uacc_ext_resignation_date, emp_leaving_date
@@ -278,6 +282,57 @@ SELECT
     0
 FROM tmp_resign_emps tre
 JOIN resignation_master rm ON rm.uacc_id = tre.uacc_id;
+
+-- ----------------------------------------------------------------------------
+-- 7. Move the resigned employees' Snowflakes entries so none is dated after
+--    the last working date. Dates are compressed into [join date, last working
+--    date], keeping their order and time of day.
+-- ----------------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS tmp_resign_pw;
+CREATE TEMPORARY TABLE tmp_resign_pw (
+    password_id INT NOT NULL PRIMARY KEY,
+    new_datetime DATETIME NOT NULL
+);
+
+INSERT INTO tmp_resign_pw (password_id, new_datetime)
+SELECT
+    p.id,
+    TIMESTAMP(
+        DATE_ADD(tre.join_date, INTERVAL FLOOR(
+            GREATEST(DATEDIFF(p.created_date, tre.join_date), 0)
+            * DATEDIFF(tre.last_working_date, tre.join_date)
+            / (DATEDIFF(latest.max_date, tre.join_date) + 1)
+        ) DAY),
+        TIME(p.created_date)
+    )
+FROM passwords p
+JOIN tmp_resign_emps tre ON tre.uacc_id = p.uacc_id
+JOIN (
+    SELECT uacc_id, MAX(created_date) AS max_date FROM passwords GROUP BY uacc_id
+) latest ON latest.uacc_id = p.uacc_id
+WHERE DATE(latest.max_date) > tre.last_working_date;
+
+UPDATE passwords p
+JOIN tmp_resign_pw t ON t.password_id = p.id
+SET p.created_date = t.new_datetime,
+    p.updated_date = t.new_datetime;
+
+UPDATE password_favourites f
+JOIN tmp_resign_pw t ON t.password_id = f.fav_password_creation_id
+SET f.created_date = t.new_datetime,
+    f.updated_date = t.new_datetime;
+
+UPDATE password_shares s
+JOIN tmp_resign_pw t ON t.password_id = s.password_creation_id
+SET s.created_date = t.new_datetime,
+    s.updated_date = t.new_datetime;
+
+UPDATE password_archives a
+JOIN tmp_resign_pw t ON t.password_id = a.password_id
+SET a.created_date = t.new_datetime,
+    a.updated_date = t.new_datetime;
+
+DROP TEMPORARY TABLE tmp_resign_pw;
 
 SET FOREIGN_KEY_CHECKS = 1;
 

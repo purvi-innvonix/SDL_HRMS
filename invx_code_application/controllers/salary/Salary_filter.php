@@ -83,11 +83,10 @@ class Salary_filter extends My_CI_controller {
 			redirect(base_url());
 		}
 
-		if ($this->auth->is_privileged($child_update["privilege_key"], $child_update["privilege_require"]) || $this->auth->is_privileged($child_insert["privilege_key"], $child_insert["privilege_require"])) {
-			$output_data["salary_data"] = getSalarySlipUsingParameter($user_account, $req_view_month, $req_view_year, $department, $designation, $is_active, $is_block);
-		} else {
+		// Users who can neither add nor update only ever see their own slips.
+		// The rows themselves are loaded page by page from ajax_list().
+		if (!$this->auth->is_privileged($child_update["privilege_key"], $child_update["privilege_require"]) && !$this->auth->is_privileged($child_insert["privilege_key"], $child_insert["privilege_require"])) {
 			$user_account = $this->salary_filter_m->current_user["uacc_id"];
-			$output_data["salary_data"] = getSalarySlipUsingParameter($user_account, $req_view_month, $req_view_year, $department, $designation);
 		}
 
 		$output_data["is_success"] = $is_success;
@@ -113,6 +112,72 @@ class Salary_filter extends My_CI_controller {
 		$data['main_content'] = "salary_management/create/filter";
 		$data['page_title'] = $child["full_title"] . " - " . $this->salary_filter_m->cnt["full_title"];
 		$this->load->view('templates/template', $data);
+	}
+
+	/**
+	 * Server-side DataTables JSON source for the Payslip listing.
+	 */
+	public function ajax_list() {
+		$cnt = $this->salary_filter_m->cnt;
+		$cnt_child = $cnt["childs"];
+		$child = $cnt_child["cnt_16_7_1"];
+		$child_insert = $cnt_child["cnt_16_7_2"];
+		$child_update = $cnt_child["cnt_16_7_3"];
+
+		if (!$this->auth->is_privileged($child["privilege_key"], $child["privilege_require"])) {
+			return $this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(array("error" => $this->config->item("access_right_msg"))));
+		}
+
+		$filters = array();
+		foreach (array('month', 'year', 'user_account', 'department', 'designation', 'is_active', 'is_block') as $key) {
+			$filters[$key] = $this->input->post($key);
+		}
+		$current_user_id = $this->salary_filter_m->current_user["uacc_id"];
+		if (!$this->auth->is_privileged($child_update["privilege_key"], $child_update["privilege_require"]) && !$this->auth->is_privileged($child_insert["privilege_key"], $child_insert["privilege_require"])) {
+			$filters['user_account'] = $current_user_id;
+			$filters['is_active'] = $filters['is_block'] = '';
+		}
+
+		$is_admin = $this->auth->is_admin();
+		$allow_update = $is_admin || $this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_update"));
+		$allow_insert = $this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_add"));
+		$file_link = $cnt["url"] . ($allow_update ? "get_aws_file/" : "get_sal_slip/");
+
+		$search = $this->input->post('search');
+		$search = isset($search['value']) ? trim($search['value']) : '';
+		$order = $this->input->post('order');
+		$order_column = isset($order[0]['column']) ? (int) $order[0]['column'] : 0;
+		$order_dir = (isset($order[0]['dir']) && $order[0]['dir'] === 'desc') ? 'desc' : 'asc';
+		$start = max(0, (int) $this->input->post('start'));
+		$length = $this->input->post('length') === NULL ? 20 : (int) $this->input->post('length');
+
+		$total = $this->salary_filter_m->count_payslips($filters, $search);
+		$rows = $this->salary_filter_m->get_payslip_page($filters, $search, $order_column, $order_dir, $start, $length);
+
+		$data = array();
+		foreach ($rows as $value) {
+			$actions = NULL;
+			if ($is_admin || !$allow_insert || ($allow_insert && $value["uacc_id"] == $current_user_id)) {
+				$actions .= "<li><a title='View / Download' data-popup='tooltip' class='pdfUrlPass' data-link='" . $file_link . $value["id"] . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
+			}
+			if ($allow_insert || $allow_update) {
+				$actions .= "<li><a title='Send' data-popup='tooltip' class='send_pdf_email' data-user='" . $value["uacc_id"] . "' data-id='" . $value["id"] . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
+			}
+			$data[] = array(
+				html_escape($value["salm_employee_name"]),
+				html_escape($value["dept_name"]),
+				html_escape($value["desg_name"]),
+				html_escape($value["salm_month_year_title"]),
+				"<ul class='icons-list'>" . $actions . "</ul>",
+			);
+		}
+
+		return $this->output->set_content_type('application/json')->set_output(json_encode(array(
+			"draw" => (int) $this->input->post("draw"),
+			"recordsTotal" => $total,
+			"recordsFiltered" => $total,
+			"data" => $data,
+		)));
 	}
 
 	public function export_excel(){

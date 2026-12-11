@@ -14,23 +14,11 @@ $user_account = $output_data['user_account'];
 $department = $output_data['department'];
 $less_avg_hour = $output_data['less_avg_hour'];
 
-// Pagination variables
-$pagination_limit = 20;
-$pagination_offset = $this->input->get('offset') ? $this->input->get('offset') : 0;
 ?>
-<style>
-#monthly-pagination .paginate_button {display:inline-block;padding:6px 12px;margin:0 2px;text-decoration:none;color:#333;background:#f5f5f5;border:1px solid #ddd;border-radius:4px;min-width:30px;text-align:center;font-size:13px}
-#monthly-pagination .paginate_button.current {background:#2196F3!important;color:#fff!important;border-color:#2196F3!important}
-#monthly-pagination .paginate_button.disabled {color:#ccc;border-color:#ccc;background:#f5f5f5;cursor:not-allowed}
-#monthly-pagination .paginate_button:hover:not(.disabled):not(.current) {background:#e0e0e0;border-color:#999}
-#monthly-pagination .ellipsis {display:inline-block;padding:6px 8px;margin:0 2px;color:#666}
-#monthly-info {font-size:13px;color:#666;margin-top:10px;float:left}
-#monthly-pagination {float:right;margin-top:10px}
-</style>
 
 <?php if (isset($output_data, $output_data['get_month_list']) && !empty($output_data['get_month_list'])) {
 	$attd_data_all = $output_data["get_month_list"]['monthly'];
-	$attd_data = array_slice($attd_data_all, $pagination_offset, $pagination_limit, true);
+	$attd_data = $attd_data_all;
 	$is_success = true;
 }
 ?>
@@ -155,38 +143,4 @@ if (isset($attd_data) && !empty($attd_data)) {
 ?>
 </div>
 
-<div class="dataTables_paginate paging_full_numbers" id="monthly-pagination" style="float: right; margin-top: 10px;">
-    <a href="?<?= http_build_query(array_merge($_GET, ['view' => 'monthly', 'offset' => $pagination_offset - $pagination_limit, 'limit' => $pagination_limit])); ?>" class="paginate_button previous <?php echo $pagination_offset > 0 ? '' : 'disabled'; ?>">Prev</a>
-    
-    <?php
-    $total_records = isset($attd_data_all) ? count($attd_data_all) : 0;
-    $total_pages = ceil($total_records / $pagination_limit);
-    $current_page = floor($pagination_offset / $pagination_limit) + 1;
-    
-    $range = 2;
-    $start = max(1, $current_page - $range);
-    $end = min($total_pages, $current_page + $range);
-    
-    if ($start > 1) {
-        echo '<a href="?'.http_build_query(array_merge($_GET, ['view' => 'monthly', 'offset' => 0, 'limit' => $pagination_limit])).'" class="paginate_button">1</a>';
-        if ($start > 2) echo '<span class="ellipsis">...</span>';
-    }
-    
-    for ($i = $start; $i <= $end; $i++):
-        $active = ($i == $current_page) ? 'current' : '';
-    ?>
-        <a href="?<?= http_build_query(array_merge($_GET, ['view' => 'monthly', 'offset' => ($i - 1) * $pagination_limit, 'limit' => $pagination_limit])); ?>" class="paginate_button <?php echo $active; ?>"><?php echo $i; ?></a>
-    <?php endfor; ?>
-    
-    <?php if ($end < $total_pages) {
-        if ($end < $total_pages - 1) echo '<span class="ellipsis">...</span>';
-        echo '<a href="?'.http_build_query(array_merge($_GET, ['view' => 'monthly', 'offset' => ($total_pages - 1) * $pagination_limit, 'limit' => $pagination_limit])).'" class="paginate_button">'.$total_pages.'</a>';
-    }
-    ?>
-    
-    <a href="?<?= http_build_query(array_merge($_GET, ['view' => 'monthly', 'offset' => $pagination_offset + $pagination_limit, 'limit' => $pagination_limit])); ?>" class="paginate_button next <?php echo ($pagination_offset + $pagination_limit >= $total_records) ? 'disabled' : ''; ?>">Next</a>
-</div>
-
-<div class="dataTables_info" id="monthly-info" style="float: left; margin-top: 10px; color: #666;">
-    Showing <?php echo min(($pagination_offset + 1), $total_records); ?> to <?php echo min(($pagination_offset + $pagination_limit), $total_records); ?> of <?php echo $total_records; ?> entries
-</div>
+<?php echo listing_pagination($output_data['monthly_total'], $output_data['monthly_offset'], array('view' => 'monthly')); ?>
