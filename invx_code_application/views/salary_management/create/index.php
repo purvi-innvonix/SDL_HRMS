@@ -724,27 +724,12 @@ margin-top: 10px;
                                 $credited_date = $value["salary_data"]["salm_credited"];
                                 $salary_generate_status = '<span class="color_green"><i class="fa fa-check-circle fa-2x" aria-hidden="true"></i></span>';
 
-                                if($salm_aws_folder && $salm_aws_sal_slip){
-                                    $aws_path = $get_aws_file.$sal_id;
-                                }
+                                $desination_path = $this->config->item("user_documents_path") . $value["salary_data"]["salm_year_id"] . "/" . $value["salary_data"]["salm_month_id"] . "/" . $value["salary_data"]["uacc_id"] . "-" . ucfirst($value["first_name"]) . "-" . ucfirst($value["last_name"]) . ".pdf";
 
-                                $desination_path = $this->config->item("user_documents_path") . $generate_y . "/" . $generate_m . "/" . $id . "-" . ucfirst($value["first_name"]) . "-" . ucfirst($value["last_name"]) . ".pdf";
+                                $view_link = base_url() . "salary/salary_filter/get_aws_file/" . $sal_id;
 
-                                if($aws_path){
-                                    $view_link = $aws_path;
-                                    $view_link_td = "<li><a title='View' data-popup='tooltip' class='pdfUrlPass' data-link='" . $view_link . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
-                                    $send_email_td = "<li><a title='Send' data-popup='tooltip' class='send_pdf_email' data-user='" . $value["salary_data"]["uacc_id"] . "' data-month='" . $value["salary_data"]["salm_month_id"] . "' data-year='" . $value["salary_data"]["salm_year_id"] . "' data-fname='" . ucfirst($value["first_name"]) . "' data-lname='" . ucfirst($value["last_name"]) . "'  data-id='" . $value["salary_data"]["id"] . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
-
-                                }else if (file_exists(FCPATH . $desination_path)) {
-                                    $view_link = base_url() . $desination_path;
-                                    $view_link_td = "<li><a title='View' data-popup='tooltip' class='pdfUrlPass' data-link='" . $view_link . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
-                                    $send_email_td = "<li><a title='Send' data-popup='tooltip' class='send_pdf_email' data-user='" . $value["salary_data"]["uacc_id"] . "' data-month='" . $value["salary_data"]["salm_month_id"] . "' data-year='" . $value["salary_data"]["salm_year_id"] . "' data-fname='" . ucfirst($value["first_name"]) . "' data-lname='" . ucfirst($value["last_name"]) . "'  data-id='" . $value["salary_data"]["id"] . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
-
-                                } else {
-                                    if ($value["salary_data"]["hold_id"] == NULL) {
-                                        $hold_td = "<li><a title='Hold' data-popup='tooltip' class='hold' data-id='" . $value["salary_data"]["id"] . "'><i class=' icon-lock theme-color font-lg'></i></a></li>";
-                                    }
-                                }
+                                $view_link_td = "<li><a title='View' data-popup='tooltip' class='pdfUrlPass' data-link='" . $view_link . "' href='javascript:;'><i class='icon-eye theme-color font-lg'></i></a></li>";
+                                $send_email_td = "<li><a title='Send' data-popup='tooltip' class='send_pdf_email' data-user='" . $value["salary_data"]["uacc_id"] . "' data-month='" . $value["salary_data"]["salm_month_id"] . "' data-year='" . $value["salary_data"]["salm_year_id"] . "' data-fname='" . ucfirst($value["first_name"]) . "' data-lname='" . ucfirst($value["last_name"]) . "'  data-id='" . $value["salary_data"]["id"] . "'><i class='icon-paperplane theme-color font-lg'></i></a></li>";
 
                                 if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_update"))) {
                                     $edit_link = $put_link . $value["salary_data"]["id"];
