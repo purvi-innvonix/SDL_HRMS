@@ -285,7 +285,9 @@ UPDATE `user_accounts` SET `uacc_email` = 'sdladmin@gmail.com', `uacc_username` 
 
 UPDATE `preferences` SET `SMTP_from_name` = 'SDL', `smtp_reply_mail` = 'sdlsmtp@gmail.com', `SMTP_username` = 'sdlsmtp@gmail.com', `SMTP_password` = 'sdegipcgujyjchrklmtg', `access_key` = 'HTIAJMLRC2MPKAUXH42A', `secret_key` = '63L2PQ3hbHHHwlOb9gVplbAgSMxqw+vZ0s2Ed8mO', `bucket_name` = 'sdl-buc', `cron_code` = 'sdl' WHERE `preferences`.`pref_id` = 1;
 
-UPDATE `organization` SET `company_name` = 'SDL', `street_line_1` = '2624 Kitsap Ct', `street_line_2` = 'Floor 2', `city` = 'Santa Clara', `state` = 'California', `pin_code` = '95051', `organization_website` = 'www.sdlinfo.com', `primary_email` = 'test@sdlinfo.com', `account_email` = 'sdlinfok@gmail.com', `pan_card` = 'ARAPL1234C', `service_tax_number` = 'EPSGTE56NSD001', `organization_bank_name` = 'BOA', `organization_bank_branch` = 'Citibank', `hr_email` = 'sdlhr@gmail.com', `hr_name` = 'Olivia Bennett', `hr_contact_no` = '+1 (202) 555-0101' WHERE `organization`.`id` = 1;
+UPDATE `organization` SET `company_name` = 'SDL', `street_line_1` = '2624 Kitsap Ct', `street_line_2` = 'Floor 2', `city` = 'Santa Clara', `state` = 'California', `pin_code` = '95051', `organization_website` = 'www.sdlinfo.com', `primary_email` = 'test@sdlinfo.com', `account_email` = 'sdlinfok@gmail.com', `pan_card` = 'ARAPL1234C', `service_tax_number` = 'EPSGTE56NSD001', `organization_bank_name` = 'BOA', `organization_bank_branch` = 'Citibank', `hr_email` = 'sdlhr@gmail.com', `hr_name` = 'Olivia Bennett', `hr_contact_no` = '+1 (202) 555-0101' , `organization_logo` = 'sdl_logo.png' WHERE `organization`.`id` = 1;
+
+UPDATE `user_accounts_extrainfo` SET `uacc_ext_bank_username` = 'SDL ADMIN', `uacc_ext_bank_name` = 'Capital One Bank', `uacc_ext_bank_isfc_code` = 'CISS6059668', `uacc_ext_contact_no1` = '6955487421', `uacc_ext_designation` = '1' WHERE `user_accounts_extrainfo`.`uacc_ext_id` = 81;
 
 ALTER TABLE `candidate` CHANGE `cand_contact_no_1` `cand_contact_no_1` VARCHAR(255) NULL DEFAULT NULL;
 

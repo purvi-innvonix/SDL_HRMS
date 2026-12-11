@@ -1697,9 +1697,13 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                     if($info_probation_date){
                                        $info_status = "Your current employment status is <span class='emp_info_sp'>On Probation</span> which is converted from Intern on <span class='emp_info_sp'>".$info_probation_date.".</span>.";
                                     }else{
-                                       $info_status = "Your current employment status is <span class='emp_info_sp'>On Probation.</span>";
+                                       // If admin then no need to show this line
+                                       if($is_admin) {
+                                          $info_status = "";
+                                       } else {
+                                          $info_status = "Your current employment status is <span class='emp_info_sp'>On Probation.</span>";
+                                       }
                                     }
-
                                  }elseif($update_data['uacc_ext_join_status'] == 3){
                                     $info_status = "Your current employment status is <span class='emp_info_sp'>Intern.</span>";
                                  }
@@ -1723,7 +1727,11 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                  <p class="emp_info_p" id="emp_info_p">Hi, <span class="emp_info_sp"><?php echo $info_emp_name;  ?></span><br/> 
                                      you have joined SDL on <span class="emp_info_sp"><?php echo $info_joining_date; ?></span>. Your Employee code is <span class="emp_info_sp"><?php echo $info_emp_code;  ?></span>.
                                     <br/>
-                                    Your current designation is <span class="emp_info_sp"><?php echo $info_designation; ?>.</span> You are assigned to <span class="emp_info_sp"><?php echo $info_dept_name; ?></span> department and your reporting manager is <span class="emp_info_sp"><?php echo $report_to_name; ?></span>
+                                    Your current designation is <span class="emp_info_sp"><?php echo $info_designation; ?>.</span> You are assigned to <span class="emp_info_sp"><?php echo $info_dept_name; ?></span> department 
+                                    <?php if(!$is_admin) { ?>
+                                    and your reporting manager is 
+                                    <?php } ?>
+                                    <span class="emp_info_sp"><?php echo $report_to_name; ?></span>
                                     <br/> 
                                     <?php echo $info_status; ?> 
                                  </p>
