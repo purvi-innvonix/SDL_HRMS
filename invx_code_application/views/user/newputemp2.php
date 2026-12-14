@@ -3636,7 +3636,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                           </div>
                                        </div>
                                        <div class="check_list">                      
-                                             <label for="allow_to_show_snoflakes" class="control-label ">Allow to show my Snoflakes:</label>
+                                             <label for="allow_to_show_snoflakes" class="control-label ">Allow to show my Snowflakes:</label>
                                              <div class="admin_checkbox ">
                                                 <?php
                                                    $active = '';
@@ -3692,7 +3692,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                           </div>
                                     </div>
                                     <div class="check_list">
-                                       <label for="allow_pms_leave_deduction" class="control-label text-left ">Set PMS - Leave Deduction :</label>
+                                       <label for="allow_pms_leave_deduction" class="control-label text-left ">Set SDL - Leave Deduction :</label>
                                           <div class="admin_checkbox ">
                                              <?php
                                                 $active = '';

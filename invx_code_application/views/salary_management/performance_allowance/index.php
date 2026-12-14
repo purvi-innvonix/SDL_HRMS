@@ -186,7 +186,9 @@ if (isset($output_data, $output_data["view_data"]) && !empty($output_data["view_
         var all_user_list = $('#all_user_list').DataTable({
             keys: true,
             "order": [[4, "desc"]],
-            'iDisplayLength': -1,
+            "paging": true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
             columnDefs: [{orderable: false, targets: [5,6]},{visible : false, targets : [4]}],
         });
         $('.dataTables_length select').select2({

@@ -1440,7 +1440,7 @@ class Candidate extends My_CI_controller {
 							$parser_data['cand_perm_address'] = $get_can_records['cand_per_address'];
 							$parser_data['cand_email'] = $get_can_records['cand_email'];
 							$parser_data['generate_offered_salary'] = $get_can_records['offered_salary'];
-							$parser_data['offered_salary'] = number_format($get_can_records['offered_salary'],2);
+							$parser_data['offered_salary'] = formatCurrency($get_can_records['offered_salary']);
 							$parser_data['offered_salary_class'] = $get_can_records['offered_salary_class'];
         					$parser_data['cand_interview_date'] = $get_interview_date->format("j<\s\up>S</\s\up> F Y");
 							$parser_data['cand_joining_date'] = $get_preff_joining_date->format("j<\s\up>S</\s\up> F Y");

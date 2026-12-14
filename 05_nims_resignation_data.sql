@@ -285,8 +285,10 @@ JOIN resignation_master rm ON rm.uacc_id = tre.uacc_id;
 
 -- ----------------------------------------------------------------------------
 -- 7. Move the resigned employees' Snowflakes entries so none is dated after
---    the last working date. Dates are compressed into [join date, last working
---    date], keeping their order and time of day.
+--    the last working date. The user's entries are spread evenly across
+--    [join date, last working date] (per-user order and time of day kept,
+--    with a small seeded jitter), so the compressed histories stay sparse
+--    and interleaved with other users' entries instead of clustering.
 -- ----------------------------------------------------------------------------
 DROP TEMPORARY TABLE IF EXISTS tmp_resign_pw;
 CREATE TEMPORARY TABLE tmp_resign_pw (
@@ -296,21 +298,28 @@ CREATE TEMPORARY TABLE tmp_resign_pw (
 
 INSERT INTO tmp_resign_pw (password_id, new_datetime)
 SELECT
-    p.id,
+    ranked_pw.pid,
     TIMESTAMP(
-        DATE_ADD(tre.join_date, INTERVAL FLOOR(
-            GREATEST(DATEDIFF(p.created_date, tre.join_date), 0)
-            * DATEDIFF(tre.last_working_date, tre.join_date)
-            / (DATEDIFF(latest.max_date, tre.join_date) + 1)
-        ) DAY),
-        TIME(p.created_date)
+        DATE_ADD(ranked_pw.jd, INTERVAL LEAST(
+            GREATEST(
+                FLOOR(DATEDIFF(ranked_pw.lwd, ranked_pw.jd) * (ranked_pw.i + 0.5) / ranked_pw.k)
+                + MOD(CRC32(CONCAT('pwmin05-', ranked_pw.pid)), 13) - 6,
+                0),
+            DATEDIFF(ranked_pw.lwd, ranked_pw.jd)) DAY),
+        TIME(ranked_pw.orig_created)
     )
-FROM passwords p
-JOIN tmp_resign_emps tre ON tre.uacc_id = p.uacc_id
-JOIN (
-    SELECT uacc_id, MAX(created_date) AS max_date FROM passwords GROUP BY uacc_id
-) latest ON latest.uacc_id = p.uacc_id
-WHERE DATE(latest.max_date) > tre.last_working_date;
+FROM (
+    SELECT
+        p.id AS pid,
+        p.uacc_id,
+        p.created_date AS orig_created,
+        tre.join_date AS jd,
+        tre.last_working_date AS lwd,
+        ROW_NUMBER() OVER (PARTITION BY p.uacc_id ORDER BY p.created_date, p.id) - 1 AS i,
+        COUNT(*) OVER (PARTITION BY p.uacc_id) AS k
+    FROM passwords p
+    JOIN tmp_resign_emps tre ON tre.uacc_id = p.uacc_id
+) ranked_pw;
 
 UPDATE passwords p
 JOIN tmp_resign_pw t ON t.password_id = p.id

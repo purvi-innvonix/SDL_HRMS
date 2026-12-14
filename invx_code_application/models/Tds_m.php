@@ -99,7 +99,7 @@ class Tds_m extends CI_Model {
 
 		$return_value = $this->db->insert("user_tds_info", $user_data);
 		if ($return_value) {
-			$this->auth->set_status_message("TDS Information has been inserted");
+			$this->auth->set_status_message("FT Information has been inserted");
 		}
 		return $return_value;
 	}
@@ -128,7 +128,7 @@ class Tds_m extends CI_Model {
 			$this->db->where('tds_id', $id);
 			$return_value = $this->db->update("user_tds_info", $user_data);
 			if ($return_value) {
-				$this->auth->set_status_message("TDS Information has been updated");
+				$this->auth->set_status_message("FT Information has been updated");
 			}
 		} else {
 			$this->auth->set_error_message("Error into updateing " . $this->cnt["short_title"]);

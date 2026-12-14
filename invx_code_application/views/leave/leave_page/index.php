@@ -132,7 +132,8 @@
                 {orderable: false, targets: [1, 2, 3, 4, 5]}
             ],
             "createdRow": function (row, data, dataIndex) {
-                $(row).attr("data-id", data[0] ? $(row).find("span").attr("id") : '');
+                var rowId = $(row).find("span.leave-span").attr("id") || '';
+                $(row).attr("data-id", rowId).attr("id", rowId ? "leave_tr_" + rowId : "");
             }
         });
 
@@ -175,13 +176,27 @@
             createButtons(getDataId);
         }); //End click on edit icons
     
+        function leaveTotal(sel){ /* total balance = the green label of "used / total" */
+            var el = $(sel).find("label.label-success, lable.label-success").last();
+            var v = $.trim(el.text());
+            return v === "" ? "0" : v;
+        }
+        function leaveKeepUsed(sel){ /* remember the "used" label so it can be restored after save */
+            var used = $(sel).find("lable.label-warning, label.label-warning").first().text();
+            $(sel).data("used", used);
+        }
+        function leaveRender(sel, total){
+            var used = $(sel).data("used");
+            used = (used === undefined || used === "") ? "0.00" : used;
+            $(sel).html('<lable class="label label-warning">'+used+'</lable> / <lable class="label label-success">'+total+'</lable>');
+        }
+
         function createDynamicField(getDataId){ /* ON CLICK Edit button to create dynamically field and set value */
             var mainRow = "#leave_tr_"+getDataId;
-            var joinStatus = $(mainRow).attr("data-join-status");
-            getpaid = $(mainRow+" .total-paid").text();
-            getsick = $(mainRow+" .total-sick").text();
-            getProbation = $(mainRow + " .total-probation").text();
-            getIntern = $(mainRow + " .total-intern").text();
+            getpaid = leaveTotal(mainRow+" .total-paid");
+            getsick = leaveTotal(mainRow+" .total-sick");
+            getProbation = leaveTotal(mainRow + " .total-probation");
+            getIntern = leaveTotal(mainRow + " .total-intern");
     
             var total_paid_leave = "<input type='text' value= '"+getpaid+"' name='total_paid_leave' id='total_paid_leave' class='leave-paid-text-dynamic text-css'/><div class='leave_paid_error'></div>";
     
@@ -191,12 +206,11 @@
 
             var total_intern_leave = "<input type='text' value= '"+getIntern+"' name='total_intern_leave' id='total_intern_leave' class='leave-intern-text-dynamic text-css'/><div class='leave_intern_error'></div>";
     
-            $(mainRow+" .total-paid").html(total_paid_leave);
-            $(mainRow+" .total-sick").html(total_sick_leave);
-            if (joinStatus != "1") {
-                $(mainRow+" .total-probation").html(total_probation_leave);
-                $(mainRow+" .total-intern").html(total_intern_leave);
-            }
+            /* Only leave types applicable to the employee have a .total-* cell; others show NA */
+            if ($(mainRow+" .total-paid").length) { leaveKeepUsed(mainRow+" .total-paid"); $(mainRow+" .total-paid").html(total_paid_leave); }
+            if ($(mainRow+" .total-sick").length) { leaveKeepUsed(mainRow+" .total-sick"); $(mainRow+" .total-sick").html(total_sick_leave); }
+            if ($(mainRow+" .total-probation").length) { leaveKeepUsed(mainRow+" .total-probation"); $(mainRow+" .total-probation").html(total_probation_leave); }
+            if ($(mainRow+" .total-intern").length) { leaveKeepUsed(mainRow+" .total-intern"); $(mainRow+" .total-intern").html(total_intern_leave); }
     
         }
     
@@ -215,8 +229,8 @@
 
         var getpaid      = $(mainRow+" .leave-paid-text-dynamic").val();
         var getsick      = $(mainRow+" .leave-sick-text-dynamic").val();
-        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : $(mainRow+" .total-probation").text();
-        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : $(mainRow+" .total-intern").text();
+        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : "0";
+        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : "0";
 
         if (getProbation === undefined || getProbation === "") getProbation = "0";
         if (getIntern    === undefined || getIntern    === "") getIntern    = "0";
@@ -255,8 +269,8 @@
         var mainRow      = "#leave_tr_"+getDataId;
         var getpaid      = $(mainRow+" .leave-paid-text-dynamic").val();
         var getsick      = $(mainRow+" .leave-sick-text-dynamic").val();
-        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : $(mainRow+" .total-probation").text();
-        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : $(mainRow+" .total-intern").text();
+        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : "0";
+        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : "0";
 
         if (getProbation === undefined || getProbation === "") getProbation = "0";
         if (getIntern    === undefined || getIntern    === "") getIntern    = "0";
@@ -294,19 +308,10 @@
 
     function editSaveDisplayRecord(getDataId, getpaid, getsick, getProbation, getIntern){
         var mainRow = "#leave_tr_"+getDataId;
-        var joinStatus = $(mainRow).attr("data-join-status");
-        var passPaid      = parseFloat(getpaid).toFixed(2);
-        var passSick      = parseFloat(getsick).toFixed(2);
-        var passProbation = parseFloat(getProbation).toFixed(2);
-        var passIntern    = parseFloat(getIntern).toFixed(2);
-
-        $("#"+getDataId.replace(/^/, 'leave_tr_')+" .total-paid").html('<lable class="label label-success">'+passPaid+'</lable>');
-        $(mainRow+" .total-paid").html('<lable class="label label-success">'+passPaid+'</lable>');
-        $(mainRow+" .total-sick").html('<lable class="label label-success">'+passSick+'</lable>');
-        if (joinStatus != "1") {
-            $(mainRow+" .total-probation").html('<lable class="label label-success">'+passProbation+'</lable>');
-            $(mainRow+" .total-intern").html('<lable class="label label-success">'+passIntern+'</lable>');
-        }
+        if ($(mainRow+" .total-paid").length) leaveRender(mainRow+" .total-paid", parseFloat(getpaid).toFixed(2));
+        if ($(mainRow+" .total-sick").length) leaveRender(mainRow+" .total-sick", parseFloat(getsick).toFixed(2));
+        if ($(mainRow+" .total-probation").length) leaveRender(mainRow+" .total-probation", parseFloat(getProbation).toFixed(2));
+        if ($(mainRow+" .total-intern").length) leaveRender(mainRow+" .total-intern", parseFloat(getIntern).toFixed(2));
     }
 
     function editButtons(getDataId){ /* TO AFTER CLICK SAVE BUTTON TO DISPLAY EDIT AND DELETE BUTTONS */

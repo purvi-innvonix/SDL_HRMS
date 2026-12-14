@@ -1,6 +1,6 @@
   <!-- Created By: Purvi Patel 
       Date: 09/05/2025 -->
-  <!-- New TDS Module Design -->
+  <!-- New FT Module Design -->
   <?php
   $cnt_settings = array();
   $is_cnt_settings = FALSE;
@@ -490,7 +490,7 @@
                     <b><i class="icon-file-excel"></i></b> Export
                   </button>
                   <label class="btn label-success btn-labeled text-white lock-btn-tds" data-toggle="modal" data-target="#lock_tds_modal">
-                    <b><i class="icon-file-locked2"></i></b> Lock TDS
+                    <b><i class="icon-file-locked2"></i></b> Lock FT
                   </label>
                 <?php } ?>
               </div>
@@ -582,20 +582,20 @@
     </div>
 </div>
 
-<!-- Lock TDS modal -->
+<!-- Lock FT modal -->
 <div class="modal fade" tabindex="-1" role="dialog" id="lock_tds_modal">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title">Lock TDS</h4>
+                <h4 class="modal-title">Lock FT</h4>
             </div>
             <div class="modal-body">
                 <form  action="<?php echo $lock_tds_link; ?>" class="form-horizontal" id="lock_tds_form" method="post" accept-charset="utf-8">
                     
                     <div class="col-md-12">
                             <div class="form-group">
-                                <label for="month">Select Month to Lock TDS : <span class="required">*</span></label>
+                                <label for="month">Select Month to Lock FT : <span class="required">*</span></label>
                                 <?php if($get_salary_credit_data){ ?>       
                                     <select class="select2_group select form-control month has-required" name="month" id="month" > 
                                     <option value="">---Select month---</option>    
@@ -811,7 +811,7 @@
                 }}
                 // Check if the value is not empty and not equal to 0 or 0.00
                 if (cellData.value !== '' && parseFloat(cellData.value) !== 0 && is_editable_tds == false) {
-                  show_stack('error','You can add  only TDS amounts for all months , existing amounts cannot be edited.');     
+                  show_stack('error','You can add  only FT amounts for all months , existing amounts cannot be edited.');     
                   setTimeout(function(){
                     $('.bg-danger').hide();
                   }, 2000);     
@@ -914,7 +914,7 @@
               }
         });
 
-        // Edit specific month TDS 
+        // Edit specific month FT 
         $(document).on('click', '.tds_edit', function() {
           var isUpdated = parseInt($(this).data('isupdated')) || 0;
 
@@ -930,7 +930,7 @@
               return; 
           }
           if($(this).data('locked')===true && $(this).hasClass('disabled')) {
-            show_stack('error','You can not edit the amount of this month as the TDS has been locked.');
+            show_stack('error','You can not edit the amount of this month as the FT has been locked.');
             setTimeout(function(){
                 $('.bg-danger').hide();
             }, 2000);     
@@ -947,8 +947,8 @@
           var currentText = cell.text().trim();
 
           if(is_add_tds==true && is_editable_tds==false && currentText > 0){
-            // If only add TDS is allowed, do not allow editing existing amounts
-            show_stack('error','You can only add TDS for this month, not edit existing amounts.');
+            // If only add FT is allowed, do not allow editing existing amounts
+            show_stack('error','You can only add FT for this month, not edit existing amounts.');
             setTimeout(function(){
               $('.bg-danger').hide();
             }, 2000);
@@ -977,7 +977,7 @@
               }else{
                   if (isUpdated >= 1 && roundedText >= 0) {
                     swal({
-                        title: "This month's TDS amount has been already updated.\nAre you sure want to update it again?",
+                        title: "This month's FT amount has been already updated.\nAre you sure want to update it again?",
                         type: "warning",
                         showCancelButton: true,
                         confirmButtonColor: "#28a745",
@@ -1232,7 +1232,7 @@
         });
     }
 
-    // Lock TDS
+    // Lock FT
     $(document).on('click','#lock_tds_modal .confirm',function(){
       var selected_month = $('#month').find(':selected').val();
       var month_only = selected_month.split(" ")[0]; 
@@ -1248,7 +1248,7 @@
       }
       if(currentIndex_valid){
        swal({
-            title: "<span style='font-size:17px;'>Once the TDS for " + month_only + "-"  + year_only + " is locked, no further modifications or deletions will be allowed.</span>",
+            title: "<span style='font-size:17px;'>Once the FT for " + month_only + "-"  + year_only + " is locked, no further modifications or deletions will be allowed.</span>",
             text: "<span style='font-size:18px;'>Are you sure you want to proceed?</span>",
             html: true,
             type: "warning",
@@ -1326,7 +1326,7 @@ function getMonthDigit(monthName) {
 }
 
 
-    //Reset Values When Close the Lock TDS Modal
+    //Reset Values When Close the Lock FT Modal
     $('#lock_tds_modal').on('hidden.bs.modal', function () {
          
             $('#lock_tds_modal #err_conta_month').empty().html('');

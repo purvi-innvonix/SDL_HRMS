@@ -151,10 +151,10 @@ class Generate_tds extends My_CI_controller{
 			  if (empty($editid)) {
 					$result = $this->generate_tds_m->update_amount($uacc_id, NULL, $amount, $startYear, $endYear , $editableData);
 					if ($result) {
-						$message = "All months TDS has been created.";
+						$message = "All months FT has been created.";
 						$is_success = TRUE;
 					} else {
-						$message = "Failed to update All months TDS!";				
+						$message = "Failed to update All months FT!";				
 					}
 					$this->auth->clear_messages();
 					echo json_encode(array("is_success" => $is_success, "message" => $message));
@@ -163,9 +163,9 @@ class Generate_tds extends My_CI_controller{
 					$result = $this->generate_tds_m->update_amount($uacc_id, $editid ,$amount);
 					if ($result) {
 						$is_success = TRUE;
-						$message = "TDS amount updated successfully!";
+						$message = "FT amount updated successfully!";
 					} else {
-						$message = "Failed to update TDS amount!";
+						$message = "Failed to update FT amount!";
 					}
 				
 					$this->auth->clear_messages();
@@ -203,7 +203,7 @@ class Generate_tds extends My_CI_controller{
 		}
 
 		if($return == TRUE){
-			echo "TDS data generated succesfully";die;
+			echo "FT data generated succesfully";die;
 		}
 	}
 	public function export_excel(){
@@ -252,7 +252,7 @@ class Generate_tds extends My_CI_controller{
 
 					$objPHPExcel->setActiveSheetIndex(0);
 
-					$sheet = $objPHPExcel->getActiveSheet()->setTitle('TDS Report');
+					$sheet = $objPHPExcel->getActiveSheet()->setTitle('FT Report');
 
 					$styleHeader = [
 						'font'  => array(
@@ -434,13 +434,13 @@ class Generate_tds extends My_CI_controller{
                    
 				$result = $this->generate_tds_m->lock_tds($year, $month);
 				if ($result === TRUE) {
-					$message = "TDS for the month of ${monthName} has been successfully locked.";
+					$message = "FT for the month of ${monthName} has been successfully locked.";
 					$is_success = TRUE;
 				} elseif ($result === "already_locked") {
-					$message = "TDS for the month of ${monthName} has been already locked.";
+					$message = "FT for the month of ${monthName} has been already locked.";
 					$is_success = FALSE;
 				} else {
-					$message = "Failed to lock ${monthName} month TDS!";
+					$message = "Failed to lock ${monthName} month FT!";
 					$is_success = FALSE;
 				}
 				$this->auth->clear_messages();

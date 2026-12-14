@@ -902,51 +902,82 @@ margin-top: 10px;
 
         footer_refresh()
 
-        function footer_refresh(){
+        // function footer_refresh(){
+        //     var url = "<?php echo $footer_refresh_link; ?>";
+        //     var year = $('#req_year').val();
+        //     var month = $('#req_month').val();
+        //     $.ajax({
+        //         url: url,
+        //         type: "GET",
+        //         data: {
+        //             year : year,
+        //             month : month
+        //         },
+        //         success: function (returnData) {
+        //             var payble = returnData- total_ded_provident_fund;
+
+        //             var x=returnData;
+        //             x=x.toString();
+        //             var afterPoint = '';
+        //             if(x.indexOf('.') > 0){
+        //                 afterPoint = x.substring(x.indexOf('.'),x.length);
+        //             }
+        //             x = Math.floor(x);
+        //             x=x.toString();
+        //             var lastThree = x.substring(x.length-3);
+        //             var otherNumbers = x.substring(0,x.length-3);
+        //             if(otherNumbers != '')
+        //                 lastThree = ',' + lastThree;
+        //             var res = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + afterPoint;
+
+        //             var x=payble;
+        //             x=x.toString();
+        //             var afterPoint = '';
+        //             if(x.indexOf('.') > 0){
+        //                 afterPoint = x.substring(x.indexOf('.'),x.length);
+        //             }
+        //             x = Math.floor(x);
+        //             x=x.toString();
+        //             var lastThree = x.substring(x.length-3);
+        //             var otherNumbers = x.substring(0,x.length-3);
+        //             if(otherNumbers != '')
+        //                 lastThree = ',' + lastThree;
+        //             var res2 = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + afterPoint;
+
+        //             $( ".net-amount" ).html( res );
+        //             $( ".payble" ).html( res2);
+
+        //         }
+        //     });
+        // }
+
+        // Update Us Based format code
+        function footer_refresh() {
             var url = "<?php echo $footer_refresh_link; ?>";
             var year = $('#req_year').val();
             var month = $('#req_month').val();
+
             $.ajax({
                 url: url,
                 type: "GET",
                 data: {
-                    year : year,
-                    month : month
+                    year: year,
+                    month: month
                 },
                 success: function (returnData) {
-                    var payble = returnData- total_ded_provident_fund;
+                    var netAmount = parseFloat(returnData) || 0;
+                    var payableAmount = netAmount - (parseFloat(total_ded_provident_fund) || 0);
 
-                    var x=returnData;
-                    x=x.toString();
-                    var afterPoint = '';
-                    if(x.indexOf('.') > 0){
-                        afterPoint = x.substring(x.indexOf('.'),x.length);
+                    // US Dollar formatting: $1,234,567.89
+                    function formatUSD(amount) {
+                        return new Intl.NumberFormat('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }).format(amount);
                     }
-                    x = Math.floor(x);
-                    x=x.toString();
-                    var lastThree = x.substring(x.length-3);
-                    var otherNumbers = x.substring(0,x.length-3);
-                    if(otherNumbers != '')
-                        lastThree = ',' + lastThree;
-                    var res = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + afterPoint;
 
-                    var x=payble;
-                    x=x.toString();
-                    var afterPoint = '';
-                    if(x.indexOf('.') > 0){
-                        afterPoint = x.substring(x.indexOf('.'),x.length);
-                    }
-                    x = Math.floor(x);
-                    x=x.toString();
-                    var lastThree = x.substring(x.length-3);
-                    var otherNumbers = x.substring(0,x.length-3);
-                    if(otherNumbers != '')
-                        lastThree = ',' + lastThree;
-                    var res2 = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + afterPoint;
-
-                    $( ".net-amount" ).html( res );
-                    $( ".payble" ).html( res2);
-
+                    $(".net-amount").html(formatUSD(netAmount));
+                    $(".payble").html(formatUSD(payableAmount));
                 }
             });
         }
@@ -1266,8 +1297,8 @@ margin-top: 10px;
                 data-html="true"
                 data-trigger="hover"
                 data-placement="left"
-                title="<b>TDS Information</b>"
-                data-content="TDS calculation mismatch detected."
+                title="<b>FT Information</b>"
+                data-content="FT calculation mismatch detected."
                 class="icon-info22 cursor-pointer ml-2"
                 style="font-size: 16px;color: #ffae94;"
             >

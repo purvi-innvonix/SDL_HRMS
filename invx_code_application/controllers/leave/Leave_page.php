@@ -338,7 +338,9 @@ class Leave_page extends My_CI_controller {
 			}
 
 			// ---- ACTION ----
-			$row[] = '<div class="leave-action-contain"><ul class="icons-list"></ul></div>';
+			$edit_btn = '<li><a title="Edit" class="leave_edit_btn" href="javascript:void(0);"><i class="icon-pencil7 theme-color font-lg"></i></a></li>';
+			$info_btn = '<li><a title="Audit History" class="leave_history_btn" data-id="' . $value['id'] . '" href="javascript:void(0);"><i class="icon-info22 text-info font-lg"></i></a></li>';
+			$row[] = '<div class="leave-action-contain" data-id="' . $value['id'] . '"><ul class="icons-list">' . $edit_btn . $info_btn . '</ul></div>';
 			$data[] = $row;
 		}
 

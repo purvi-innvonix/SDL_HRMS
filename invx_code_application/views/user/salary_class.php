@@ -236,37 +236,37 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left" colspan="2">Base Salary</td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_basic); ?>
+                <?= formatCurrency, $cal_basic); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_basic * 12); ?>
+                <?= formatCurrency, $cal_basic * 12); ?>
             </td>
             <td class="text-left" colspan="2">State Income Tax</td>
             <td class="text-right sal-amount" colspan="2">
-               <?= money_format('%!i', $cal_professional_tax); ?>
+               <?= formatCurrency, $cal_professional_tax); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-               <?= money_format('%!i', $cal_professional_tax * 12); ?>
+               <?= formatCurrency, $cal_professional_tax * 12); ?>
             </td>
         </tr>
         <tr>
             <td class="text-left" colspan="2">Housing Allowance</td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_hra); ?>
+                <?= formatCurrency, $cal_hra); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_hra * 12); ?>
+                <?= formatCurrency, $cal_hra * 12); ?>
             </td>
             <?php 
             if($cal_provident_fund > 0){
                  echo '<td class="text-left" colspan="2">401(k) Deduction</td>';
-                 echo '<td class="text-right sal-amount" colspan="2">'.money_format('%!i', $cal_provident_fund) .'</td>';
-                 echo '<td class="text-right sal-amount" colspan="2">'.money_format('%!i', $cal_provident_fund*12).'</td>';
+                 echo '<td class="text-right sal-amount" colspan="2">'.formatCurrency, $cal_provident_fund) .'</td>';
+                 echo '<td class="text-right sal-amount" colspan="2">'.formatCurrency, $cal_provident_fund*12).'</td>';
              }else{
                   if($allowEpicDeduction && $cal_employee_esic > 0){
                      echo '<td class="text-left" colspan="2">Health Insurance </td>';
-                    echo '<td class="text-right sal-amount" colspan="2">'.money_format('%!i', $cal_employee_esic).'</td>';
-                    echo '<td class="text-right sal-amount" colspan="2">'.money_format('%!i', $cal_employee_esic * 12).'</td>';
+                    echo '<td class="text-right sal-amount" colspan="2">'.formatCurrency, $cal_employee_esic).'</td>';
+                    echo '<td class="text-right sal-amount" colspan="2">'.formatCurrency, $cal_employee_esic * 12).'</td>';
                 }else{
                     echo '<td class="text-left" colspan="2"></td>';
                     echo '<td class="text-right sal-amount" colspan="2"></td>';
@@ -278,16 +278,16 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left" colspan="2">Travel Allowance</td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_lta); ?>
+                <?= formatCurrency, $cal_lta); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_lta * 12); ?>
+                <?= formatCurrency, $cal_lta * 12); ?>
             </td>
             <?php   
                 if($allowEpicDeduction && $cal_employee_esic > 0 && $cal_provident_fund > 0){
                     echo '<td class="text-left" colspan="2">Health Insurance </td>';
-                    echo '<td class="text-right sal-amount" colspan="2">'.money_format('%!i', $cal_employee_esic).'</td>';
-                    echo '<td class="text-right sal-amount" colspan="2">'.money_format('%!i', $cal_employee_esic * 12).'</td>';
+                    echo '<td class="text-right sal-amount" colspan="2">'.formatCurrency, $cal_employee_esic).'</td>';
+                    echo '<td class="text-right sal-amount" colspan="2">'.formatCurrency, $cal_employee_esic * 12).'</td>';
                 }else{
                     echo '<td class="text-left" colspan="2"></td>';
                     echo '<td class="text-right sal-amount" colspan="2"></td>';
@@ -298,10 +298,10 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left text-nowrap" colspan="2">Transportation Allowance</td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_conveyance); ?>
+                <?= formatCurrency, $cal_conveyance); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_conveyance * 12); ?>
+                <?= formatCurrency, $cal_conveyance * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
@@ -314,10 +314,10 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left text-nowrap" colspan="2">Medical Reimbursement</td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_medical); ?>
+                <?= formatCurrency, $cal_medical); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $cal_medical * 12); ?>
+                <?= formatCurrency, $cal_medical * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
@@ -329,10 +329,10 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left" colspan="2">Special Allowance</td>
             <td class="text-right sal-amount" colspan="2">
-               <?= money_format('%!i', $cal_special); ?>
+               <?= formatCurrency, $cal_special); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-               <?= money_format('%!i', $cal_special * 12); ?>
+               <?= formatCurrency, $cal_special * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
@@ -344,10 +344,10 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left text-nowrap" colspan="2">Performance Allowance</td>
             <td class="text-right sal-amount" colspan="2">
-               <?= money_format('%!i', $cal_perform_allow); ?>
+               <?= formatCurrency, $cal_perform_allow); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-               <?= money_format('%!i', $cal_perform_allow * 12); ?>
+               <?= formatCurrency, $cal_perform_allow * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
@@ -359,10 +359,10 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left" colspan="2">Performance Bonus</td>
             <td class="text-right sal-amount" colspan="2">
-                <?=  money_format('%!i', $cal_perform_bonus); ?>
+                <?=  formatCurrency, $cal_perform_bonus); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?=  money_format('%!i', $cal_perform_bonus * 12); ?>
+                <?=  formatCurrency, $cal_perform_bonus * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
@@ -389,10 +389,10 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
         <tr>
             <td class="text-left" colspan="2">Vacation Encash Amount</td>
             <td class="text-right sal-amount" colspan="2">
-                <?=  money_format('%!i', $cal_perform_encashed); ?>
+                <?=  formatCurrency, $cal_perform_encashed); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?=  money_format('%!i', $cal_perform_encashed * 12); ?>
+                <?=  formatCurrency, $cal_perform_encashed * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
@@ -406,18 +406,18 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
                 <b>Total Gross Pay:</b>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $salm_gross_earning); ?>
+                <?= formatCurrency, $salm_gross_earning); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $salm_gross_earning * 12); ?>
+                <?= formatCurrency, $salm_gross_earning * 12); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?=  money_format('%!i', $total_ded_col_display); ?>
+                <?=  formatCurrency, $total_ded_col_display); ?>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $total_ded_col_display * 12); ?>
+                <?= formatCurrency, $total_ded_col_display * 12); ?>
             </td>
         </tr>
         <tr>
@@ -425,7 +425,7 @@ if (isset($salary_classes_data) && !empty($salary_classes_data)) {
                 <b>Net Pay:</b>
             </td>
             <td class="text-right sal-amount" colspan="2">
-                <?= money_format('%!i', $net_amount); ?>
+                <?= formatCurrency, $net_amount); ?>
             </td>
             <td class="text-left" colspan="2">
             </td>

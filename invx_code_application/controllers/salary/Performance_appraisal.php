@@ -191,9 +191,9 @@ class Performance_appraisal extends My_CI_controller {
 							$today = date("Y/m/d");
 
 							$response[] = '<tr data-id="' . $id . '" data-link="'. $edit_put_link .'" '.$edit_class. '>'. 
-										  "<td >" . number_format($value["spap_increment_percentage"]). "% / " . "$ " . number_format($value["spap_increment_amount"]) . "</td>". 
-										  "<td >" . "$ " . number_format($value["spap_old_salary"]) . "</td>".
-										  "<td >" . "$ " . number_format($value["spap_new_salary"]) . "</td>". 
+										  "<td >" . number_format($value["spap_increment_percentage"]). "% / " . formatCurrency($value["spap_increment_amount"]) . "</td>". 
+										  "<td >" . formatCurrency($value["spap_old_salary"]) . "</td>".
+										  "<td >" . formatCurrency($value["spap_new_salary"]) . "</td>". 
 										  "<td class='list_appraisal_title'>" . $applicable_date_display . "</td>". 
 										  "<td class='list_appraisal_title'>" . $increment_date_display . "</td>".  
 										  "<td><span class='custom_tooltip ' data-popup='tooltip'><label>".$spap_limit_description."</label><span class='tooltiptext'>".$spap_description."</span></span></td>".

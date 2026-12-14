@@ -274,7 +274,7 @@ class Leave_page_m extends CI_Model {
 				$is_success = TRUE;
 				/** Generate the month records for the all employees for PMS calculations */
 				calculateWorkingDaysPerMonth($join_y, $join_next_y);
-				//**Generate the TDS data for all active employees */
+				//**Generate the FT data for all active employees */
 				GenerateTDSYear($join_y, $join_next_y , $user_list , NULL);
 			}
 		}

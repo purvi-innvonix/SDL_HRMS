@@ -146,7 +146,7 @@ class Salary_filter extends My_CI_controller {
 		$search = $this->input->post('search');
 		$search = isset($search['value']) ? trim($search['value']) : '';
 		$order = $this->input->post('order');
-		$order_column = isset($order[0]['column']) ? (int) $order[0]['column'] : 0;
+		$order_column = isset($order[0]['column']) ? (int) $order[0]['column'] : -1; // -1 = no column sort chosen
 		$order_dir = (isset($order[0]['dir']) && $order[0]['dir'] === 'desc') ? 'desc' : 'asc';
 		$start = max(0, (int) $this->input->post('start'));
 		$length = $this->input->post('length') === NULL ? 20 : (int) $this->input->post('length');

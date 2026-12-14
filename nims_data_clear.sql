@@ -210,6 +210,7 @@ TRUNCATE TABLE `user_dept`;
 TRUNCATE TABLE `user_desg`;
 TRUNCATE TABLE `candidate_apply`;
 TRUNCATE TABLE `salary_performance_appraisal`;
+TRUNCATE TABLE `salary_performance_allowance`;
 TRUNCATE TABLE `candidate_feedback`;
 
 TRUNCATE TABLE `questions_mstr`;
@@ -243,6 +244,7 @@ TRUNCATE TABLE `candidate`;
 TRUNCATE TABLE `invite_master`;
 TRUNCATE TABLE `user_account_salary`;
 TRUNCATE TABLE `tds_deduction`;
+TRUNCATE TABLE `tds_locked`;
 TRUNCATE TABLE `salary_credited`;
 TRUNCATE TABLE `monthly_working_days`;
 TRUNCATE TABLE `user_vise_working_days`;

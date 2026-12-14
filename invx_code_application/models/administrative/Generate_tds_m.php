@@ -50,7 +50,7 @@ class Generate_tds_m extends CI_Model {
 			. $alias . "tds_year_id = " . (int) $endYear . " AND " . $alias . "tds_month_id <= 3))";
 	}
 
-	/* FROM/WHERE for employees matching the filters who have TDS in the financial year. */
+	/* FROM/WHERE for employees matching the filters who have FT in the financial year. */
 	private function listing_users_query($id = NULL, $user_stage = NULL, $user_suspend = NULL, $startYear = NULL, $endYear = NULL)
 	{
 		$this->db->from('user_accounts t1');
@@ -74,7 +74,7 @@ class Generate_tds_m extends CI_Model {
 	}
 
 	/**
-	 * Employees who match the listing filters and have TDS for the selected financial year.
+	 * Employees who match the listing filters and have FT for the selected financial year.
 	 */
 	private function get_listing_users($id = NULL, $user_stage = NULL, $user_suspend = NULL, $startYear = NULL, $endYear = NULL, $limit = NULL, $offset = 0)
 	{
@@ -96,7 +96,7 @@ class Generate_tds_m extends CI_Model {
 	}
 
 	/**
-	 * TDS per month (April..March) summed over every employee matching the
+	 * FT per month (April..March) summed over every employee matching the
 	 * filters, so the "Overall Monthly Total" row is not limited to one page.
 	 */
 	public function get_tds_month_totals($id = NULL, $startYear = NULL, $endYear = NULL, $user_stage = NULL, $user_suspend = NULL)
@@ -327,7 +327,7 @@ class Generate_tds_m extends CI_Model {
 	// 	} else {
 	// 		$this->db->trans_commit();
 	// 		$return_value = TRUE;
-	// 		$this->auth->set_status_message("TDS has been Updated successfully.");
+	// 		$this->auth->set_status_message("FT has been Updated successfully.");
 	// 	}
 	
 	// 	return $return_value;
@@ -372,7 +372,7 @@ class Generate_tds_m extends CI_Model {
         }
     }
 
-    // --- TDS locked lookup ---
+    // --- FT locked lookup ---
     $this->db->select('tds_month, tds_year');
     $this->db->from('tds_locked');
 
@@ -433,14 +433,14 @@ class Generate_tds_m extends CI_Model {
                     $month_id = isset($row['tds_month_id']) ? intval($row['tds_month_id']) : 0;
                     $key = $year_id . '_' . $month_id;
 
-                    // Server-side check: skip if salary credited or TDS locked
+                    // Server-side check: skip if salary credited or FT locked
                     if (isset($salary_lookup[$key])) {
                         $skipped_count++;
                         continue;
                     }
 					if(!$is_admin) {
 						if (isset($locked_lookup[$key]) ) {
-						// TDS locked → block for non-admins
+						// FT locked → block for non-admins
 						$skipped_count++;
 						continue;
 					}
@@ -498,13 +498,13 @@ class Generate_tds_m extends CI_Model {
             $month_id = isset($row['tds_month_id']) ? intval($row['tds_month_id']) : 0;
             $key = $year_id . '_' . $month_id;
 
-            // Server-side check: block update if salary credited or TDS locked
+            // Server-side check: block update if salary credited or FT locked
            	if (isset($salary_lookup[$key])) {
 				// Salary credited → always block
 				$res = false;
 				$skipped_count++;
 			} elseif (isset($locked_lookup[$key]) && !$is_admin) {
-				// TDS locked → block only for non-admins
+				// FT locked → block only for non-admins
 				$res = false;
 				$skipped_count++;
 			}else {
@@ -532,18 +532,18 @@ class Generate_tds_m extends CI_Model {
 
         // Give a clearer message if nothing was updated due to locks/credited
         if ($updated_count === 0 && $skipped_count > 0) {
-            $this->auth->set_error_message("No updates applied — records are salary-credited or TDS-locked.");
+            $this->auth->set_error_message("No updates applied — records are salary-credited or FT-locked.");
         } else {
-            $this->auth->set_error_message("Something went wrong while updating TDS.");
+            $this->auth->set_error_message("Something went wrong while updating FT.");
         }
     } else {
         $this->db->trans_commit();
         $return_value = TRUE;
 
         if ($updated_count > 0 && $skipped_count > 0) {
-            $this->auth->set_status_message("TDS updated for {$updated_count} record(s). Skipped {$skipped_count} locked/credited record(s).");
+            $this->auth->set_status_message("FT updated for {$updated_count} record(s). Skipped {$skipped_count} locked/credited record(s).");
         } elseif ($updated_count > 0) {
-            $this->auth->set_status_message("TDS has been Updated successfully.");
+            $this->auth->set_status_message("FT has been Updated successfully.");
         } else {
             // Should not normally reach here because $res would be false if nothing updated.
             $this->auth->set_status_message("No records needed update.");

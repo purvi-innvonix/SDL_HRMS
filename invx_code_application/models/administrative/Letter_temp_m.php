@@ -225,8 +225,8 @@ class Letter_temp_m extends CI_Model {
 				$parser_data['emp_email'] = $get_user_data['uacc_email'];
 				$parser_data['emp_code'] = $get_user_data['emp_id'];
 				$parser_data['emp_perm_address'] = $get_user_data['uacc_ext_add1'];
-				$parser_data['emp_ctc_pm'] = number_format($get_user_data['uacc_ext_salary'], 2);
-				$parser_data['emp_ctc_pa'] = number_format($get_user_data['uacc_ext_salary'] * 12,2);
+				$parser_data['emp_ctc_pm'] = formatCurrency($get_user_data['uacc_ext_salary']);
+				$parser_data['emp_ctc_pa'] = formatCurrency($get_user_data['uacc_ext_salary'] * 12);
 				$parser_data['emp_designation'] = ucwords($uacc_desg_name);
 				$parser_data['emp_department'] = ucwords($uacc_dept_name);
 				$parser_data['emp_generate_offered_salary'] = $get_user_data['uacc_ext_salary'];
@@ -347,19 +347,19 @@ class Letter_temp_m extends CI_Model {
 			$parser_data['cand_last_name'] = $get_cand_data['cand_last_name'];
 			$parser_data['cand_perm_address'] = $get_cand_data['cand_per_address'];
 			$parser_data['cand_email'] = $get_cand_data['cand_email'];
-			$parser_data['cand_offered_salary'] = number_format($get_cand_data['offered_salary'], 2);
+			$parser_data['cand_offered_salary'] = formatCurrency($get_cand_data['offered_salary']);
 			$parser_data['cand_generate_offered_salary'] = $get_cand_data['offered_salary'];
 			$parser_data['cand_offered_salary_class'] = $get_cand_data['offered_salary_class'];
 			$parser_data['cand_designation'] = ucwords($desg_name);
 			$parser_data['cand_department'] = ucwords($dept_name);
-			$parser_data['cand_ctc_pa'] = number_format($get_cand_data['offered_salary'] * 12,2);
+			$parser_data['cand_ctc_pa'] = formatCurrency($get_cand_data['offered_salary'] * 12);
 
 
 			//Get Joining Time salary data
 			if($getJoiningTimeSalaryData){
 				$joiningTimeSalary = $getJoiningTimeSalaryData->spap_old_salary;
-				$parser_data['emp_joining_ctc_pm'] = number_format($joiningTimeSalary, 2);
-				$parser_data['emp_joining_ctc_pa'] = number_format($joiningTimeSalary * 12,2);
+				$parser_data['emp_joining_ctc_pm'] = formatCurrency($joiningTimeSalary);
+				$parser_data['emp_joining_ctc_pa'] = formatCurrency($joiningTimeSalary * 12);
 				$parser_data['emp_joiningtime_generate_offered_salary'] = $joiningTimeSalary;
 				$parser_data['emp_joiningtime_offered_salary_class'] = $get_cand_data['offered_salary_class'];
 			}else{

@@ -180,7 +180,7 @@ class In_out_time extends My_CI_controller {
 		if ($less_avg_hour == 1) {
 			// The average only exists after calculation, so every matching
 			// employee has to be calculated before this filter can be paged.
-			$list = getMonthlyAverageTimeUsingParameter($user_account, $req_view_month, $department, NULL, NULL, NULL, $no_break_emp);
+			$list = getMonthlyAverageTimeUsingParameter($user_account, $req_view_month, $department, NULL, NULL, NULL, $no_break_emp, NULL, 0, NULL, NULL, TRUE);
 			$average_hours = getDayHoursSetting()->average_month_hours;
 			$rows = array_filter(isset($list['monthly']) ? $list['monthly'] : array(), function ($row) use ($average_hours) {
 				return strtotime($row['average_hours']) < strtotime($average_hours);
@@ -195,7 +195,7 @@ class In_out_time extends My_CI_controller {
 			$total = $page['total'];
 			$offset = $page['offset'];
 			if ($page['ids']) {
-				$output_data['get_month_list'] = getMonthlyAverageTimeUsingParameter($page['ids'], $req_view_month, $department, NULL, NULL, NULL, $no_break_emp);
+				$output_data['get_month_list'] = getMonthlyAverageTimeUsingParameter($page['ids'], $req_view_month, $department, NULL, NULL, NULL, $no_break_emp, NULL, 0, NULL, NULL, TRUE);
 			}
 		}
 		$output_data['monthly_total'] = $total;
@@ -217,7 +217,7 @@ class In_out_time extends My_CI_controller {
 		$page = get_timetrack_day_page($from->format('Y-m-d'), $to->format('Y-m-d'), $offset, $user_account, $department, $no_break_emp);
 		if ($page['pairs']) {
 			$ids = array_values(array_unique(array_column($page['pairs'], 'uacc_id')));
-			$output_data['get_list'] = getMonthlyAverageTimeUsingParameter($ids, NULL, $department, $from_date, $to_date, NULL, $no_break_emp, TRUE, 0, NULL, $page['pairs']);
+			$output_data['get_list'] = getMonthlyAverageTimeUsingParameter($ids, NULL, $department, $from_date, $to_date, NULL, $no_break_emp, TRUE, 0, NULL, $page['pairs'], TRUE);
 		}
 		$output_data['daily_total'] = $page['total'];
 		$output_data['daily_offset'] = $page['offset'];

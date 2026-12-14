@@ -199,7 +199,7 @@ class Create_m extends CI_Model {
 		}
 		$tds_locked_status = $this->lock_tds($this->input->post("req_year"), $this->input->post("req_month"));
 		if(!$tds_locked_status) {
-			$this->auth->set_error_message("Please lock TDS for the " . $this->input->post("req_month") . "  month before generating the salary.");
+			$this->auth->set_error_message("Please lock FT for the " . $this->input->post("req_month") . "  month before generating the salary.");
 			return FALSE;
 		}
 		$return_value = true;
@@ -1869,14 +1869,14 @@ class Create_m extends CI_Model {
 								}
 								/** End professional tax count */
 
-								/** START TDS DEDUCTION */
+								/** START FT DEDUCTION */
 
 								// Get the user tds amount to deduct
 
 								$getTdsDeduction = getTDSDeduction($employee_code, $generate_y , $generate_m);
 								$calc_tds_deduction = isset($getTdsDeduction['month_tds_amount']) ? $getTdsDeduction['month_tds_amount'] : 0;
 								$calc_total_tds_deduction = isset($getTdsDeduction['total_tds_amount']) ? $getTdsDeduction['total_tds_amount'] : 0;
-								/** END TDS DEDUCTION */
+								/** END FT DEDUCTION */
 
 								// $cal_professional_tax = $salary_classes_data["scls_professional_tax_value"];
 								// $salary_classes_data["scls_esic_employee_type"]
@@ -5280,7 +5280,7 @@ class Create_m extends CI_Model {
 		$query1 = $this->db->get();
 		$row1   = $query1->row();
 
-		// 2nd query: TDS total
+		// 2nd query: FT total
 
 		$this->db->select_sum('t1.tds_amount', 'tds_total');
 		$this->db->from('tds_deduction t1');

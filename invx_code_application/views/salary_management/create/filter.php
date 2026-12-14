@@ -234,7 +234,7 @@
             "pageLength": 20,
             "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
             dom: '<"datatable-header"fl><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
-            "order": [[0, "asc"]],
+            "order": [],
             columnDefs: [{orderable: false, targets: [4]}, {className: "text-center", targets: [4]}],
             language: {emptyTable: "No data found.", zeroRecords: "No data found."},
             "ajax": {

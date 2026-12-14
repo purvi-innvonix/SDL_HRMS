@@ -124,7 +124,7 @@
                                         <label>CTC Pay:</label>
                                     </td>
                                     <td class="left-text">
-                                        <label><?= number_format($salm_current_ctc,2); ?></label>
+                                        <label><?= formatCurrency($salm_current_ctc); ?></label>
                                     </td>
                                 </tr><?php */ ?>
                                 <tr>
@@ -198,37 +198,37 @@
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">Basic Salary</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_basic,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_basic,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_basic); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_basic); ?></td>
                         <td class="left-text earning-tbl-cls">State Federal Income Tax</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ded_professional_tax,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_professional_tax,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ded_professional_tax); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_professional_tax); ?></td>
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">HRA</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_hra,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_hra,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_hra); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_hra); ?></td>
                         <td class="left-text earning-tbl-cls">Unpaid Leave Deduction</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ded_leave_ded,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_leave_ded,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ded_leave_ded); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_leave_ded); ?></td>
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">LTA</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_lta,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_lta,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_lta); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_lta); ?></td>
                         <?php
                             if($salm_ded_provident_fund > 0){
                                 echo '<td class="left-text earning-tbl-cls">401(k) Contribution</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_ded_provident_fund,2).'</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_provident_fund,2).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_ded_provident_fund).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_total_provident_fund).'</td>';
                             }else if(!empty($salm_ded_employee_esic) && $salm_ded_employee_esic > 0 ){
                                 echo '<td class="left-text earning-tbl-cls">Health Insurance</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_ded_employee_esic,2).'</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_employee_esic_ded,2).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_ded_employee_esic).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_total_employee_esic_ded).'</td>';
                             }else if($salm_tds_ded > 0){
                                 echo '<td class="left-text earning-tbl-cls">Federal Income Tax</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_tds_ded,2).'</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_tds_ded,2).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_tds_ded).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_total_tds_ded).'</td>';
                             }else{
                                 echo '<td class="left-text earning-tbl-cls"></td>';
                                 echo '<td class="right-text earning-tbl-cls"></td>';
@@ -239,18 +239,18 @@
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">Conveyance Allowance</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_conveyance,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_conveyance,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_conveyance); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_conveyance); ?></td>
 
                         <?php
                             if(!empty($salm_ded_employee_esic) && $salm_ded_employee_esic > 0 && $salm_ded_provident_fund > 0){
                                 echo '<td class="left-text earning-tbl-cls">Health Insurance</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_ded_employee_esic,2).'</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_employee_esic_ded,2).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_ded_employee_esic).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_total_employee_esic_ded).'</td>';
                             }elseif($salm_tds_ded > 0 && $salm_ded_provident_fund > 0){
                                 echo '<td class="left-text earning-tbl-cls">Federal Income Tax</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_tds_ded,2).'</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_tds_ded,2).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_tds_ded).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_total_tds_ded).'</td>';
                             }else{
                                 echo '<td class="left-text earning-tbl-cls"></td>';
                                 echo '<td class="right-text earning-tbl-cls"></td>';
@@ -260,14 +260,14 @@
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">Medical Allowance</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_medical,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_medical,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_medical); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_medical); ?></td>
                         <?php 
                             if($salm_ded_provident_fund > 0 && $salm_tds_ded > 0 && $salm_ded_employee_esic > 0){
                                 
                                 echo '<td class="left-text earning-tbl-cls">Federal Income Tax</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_tds_ded,2).'</td>';
-                                echo '<td class="right-text earning-tbl-cls">'.number_format($salm_total_tds_ded,2).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_tds_ded).'</td>';
+                                echo '<td class="right-text earning-tbl-cls">'.formatCurrency($salm_total_tds_ded).'</td>';
                             }else{
                                 echo '<td class="left-text earning-tbl-cls"></td>';
                                 echo '<td class="right-text earning-tbl-cls"></td>';
@@ -277,40 +277,40 @@
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">Special Allowance</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_special,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_special,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_special); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_special); ?></td>
                         <td class="left-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">Performance Allowance</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_perform_allow,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_perform_allow,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_perform_allow); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_perform_allow); ?></td>
                         <td class="left-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                     </tr>
                     <tr>
                         <td class="left-text earning-tbl-cls">Performance Bonus</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_perform_bonus,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_perform_bonus,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_perform_bonus); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_perform_bonus); ?></td>
                         <td class="left-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                     </tr>
                     <?php /* ?><tr>
                         <td class="left-text earning-tbl-cls">Variable</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_deduction_credit,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_deduction_credit,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_deduction_credit); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_deduction_credit); ?></td>
                         <td class="left-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                     </tr><?php */ ?>
                     <tr>
                         <td class="left-text earning-tbl-cls">EL Encash Amount</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_ear_el_encash_amount,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($salm_total_encash_amount,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_ear_el_encash_amount); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($salm_total_encash_amount); ?></td>
                         <td class="left-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
                         <td class="right-text earning-tbl-cls"></td>
@@ -324,14 +324,14 @@
                         $fourth_col_total = ( $salm_total_professional_tax + $salm_total_provident_fund + $salm_total_leave_ded + $salm_total_tds_ded + $salm_total_employee_esic_ded);
                         ?>
                         <td class="left-text earning-tbl-cls bold-font">Total Earning</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($first_col_total,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($second_col_total,2); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($first_col_total); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($second_col_total); ?></td>
                         <td class="left-text earning-tbl-cls bold-font">Total Deductions</td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($third_col_total,2); ?></td>
-                        <td class="right-text earning-tbl-cls"><?= number_format($fourth_col_total,2); ?> </td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($third_col_total); ?></td>
+                        <td class="right-text earning-tbl-cls"><?= formatCurrency($fourth_col_total); ?> </td>
                     </tr>
                     <tr>
-                        <td class="bold-font earning-tbl-cls" colspan="6">Net Pay <?= number_format($salm_net_amount,2); ?> (Dollars <?= $salm_net_amount_word; ?> Only) for the Month of <?= $monthName; ?>, <?= $salm_year_id; ?></td>
+                        <td class="bold-font earning-tbl-cls" colspan="6">Net Pay <?= formatCurrency($salm_net_amount); ?> (Dollars <?= $salm_net_amount_word; ?> Only) for the Month of <?= $monthName; ?>, <?= $salm_year_id; ?></td>
                     </tr>
                 </tbody>
             </table>

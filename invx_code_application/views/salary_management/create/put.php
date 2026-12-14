@@ -1049,7 +1049,7 @@ if (isset($temp_value) && !empty($temp_value)) {
                                                 ?>
                                             value="<?php echo $field_value; ?>" readonly
                                            />
-                                           <small class="help-block">Note: You can change the Income Tax value from the TDS Generation Module only.</small>
+                                           <small class="help-block">Note: You can change the Income Tax value from the FT Generation Module only.</small>
                                            <?php echo form_error('salm_total_tds_ded'); ?>
                                 </div>
                             </div>

@@ -238,7 +238,9 @@
         var all_user_list = $('#all_user_list').DataTable({
             keys: true,
             responsive: true,
-            "paging":   false,
+            "paging":   true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
             /*"scrollY":  "450px",
             "scrollCollapse": true,*/
             //orderable: false,
@@ -394,16 +396,11 @@
     
     //on click row open new link expect last column, on last column click not work if allow to edit row
     $(document).ready(function(){
-        $('#all_user_list tr').each(function(i,e){
-            var is_data_link = $(e).attr('data-link');
-            if (typeof is_data_link != "undefined" && is_data_link != null && is_data_link.length > 0){
-                var is_data_id = $(e).attr('data-id');
-                $(e).children('td:not(:last, :first)').click(function(){
-                var inner_page_url = $(this).closest('tr').attr("data-link");
-                    if(inner_page_url){
-                        window.location = inner_page_url;
-                    }              
-                });
+        // Delegated so rows on every page (not only the first rendered one) are clickable.
+        $('#all_user_list tbody').on('click', 'tr[data-link] > td:not(:last-child):not(:first-child)', function(){
+            var inner_page_url = $(this).closest('tr').attr("data-link");
+            if (inner_page_url) {
+                window.location = inner_page_url;
             }
         });
     });

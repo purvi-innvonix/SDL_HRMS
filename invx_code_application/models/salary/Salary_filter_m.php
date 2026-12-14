@@ -56,8 +56,13 @@ class Salary_filter_m extends CI_Model {
 		);
 		$this->db->select('t1.uacc_id, t3.id, t3.salm_employee_name, t3.salm_month_year_title, t4.dept_name, t5.desg_name');
 		$this->_payslip_query($filters, $search);
-		foreach (isset($order[$order_column]) ? $order[$order_column] : $order[0] as $column) {
-			$this->db->order_by($column, $order_dir);
+		if (isset($order[$order_column])) {
+			foreach ($order[$order_column] as $column) {
+				$this->db->order_by($column, $order_dir);
+			}
+		} else {
+			// No column chosen (default view): mixed, non-alphabetical employee order.
+			$this->db->order_by(random_user_order_sql('t1'), 'asc', FALSE);
 		}
 		$this->db->order_by('t3.id', 'asc');
 		if ($length > 0) {
@@ -242,7 +247,7 @@ class Salary_filter_m extends CI_Model {
 				}
 			}
 			// Older salary_master schemas call income tax the deduction-policy
-			// amount, while the bundled template uses the shorter TDS aliases.
+			// amount, while the bundled template uses the shorter FT aliases.
 			// Map those values at render time so the PDF never hides a deduction.
 			if (empty($salary['salm_tds_ded'])) {
 				$salary['salm_tds_ded'] = isset($salary['salm_ded_deduction_policy_amount']) ? $salary['salm_ded_deduction_policy_amount'] : 0;

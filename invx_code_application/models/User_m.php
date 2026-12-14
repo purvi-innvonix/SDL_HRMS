@@ -419,7 +419,7 @@ class User_m extends CI_Model {
 					// Federal Tax Withholding data for the new join user 
 					$tdsGenerate = GenerateTDSYear(NULL, NULL, NULL , $response);
 					if(!$tdsGenerate){
-						$this->auth->set_error_message("Error while Generating TDS");
+						$this->auth->set_error_message("Error while Generating FT");
 					}
 
 					// Generate user working days of that particular month

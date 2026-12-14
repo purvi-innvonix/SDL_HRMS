@@ -24,21 +24,21 @@ $totals[] = array_sum($totals);
    
             <div class="employee_name_div">
               <?php if($is_add_tds || $is_editable_tds){ ?>
-              <label for="tds_employee" class="tds_employee_label">TDS for all months</label>
+              <label for="tds_employee" class="tds_employee_label">FT for all months</label>
              
               <div id="tds_employee" class="tds_employee" name="tds_employee" data-id="<?php echo $value['uacc_id']; ?>"
                 data-container="body" data-toggle="popover" data-placement="bottom"
                 data-content='
                   <div class="tds_popup">
                     <div class="allmonths_div">
-                      TDS Amount
+                      FT Amount
                       <button type="button" class="close close-popover" aria-label="Close"><i class="icon-cross3"></i></button>
                     </div>
                     <hr>
                     <div class="add-allmonths-data">
-                      <label>Enter TDS for all months:</label>
-                      <input type="text" id="allmonths-data" class="form-control form-control-sm allmonths-data" placeholder="Enter TDS amount" value="">
-                      <div class="allmonths-notes">Enter TDS amount would be applied for all remaining months in FY</div>
+                      <label>Enter FT for all months:</label>
+                      <input type="text" id="allmonths-data" class="form-control form-control-sm allmonths-data" placeholder="Enter FT amount" value="">
+                      <div class="allmonths-notes">Enter FT amount would be applied for all remaining months in FY</div>
                       <button class="btn btn-success" id="allmonths-save">Save</button>
                     </div>
                   </div>'>
@@ -59,7 +59,7 @@ $totals[] = array_sum($totals);
                   $class    = $user['is_editable'] ? 'tds_edit' : 'tds_edit disabled';
                   $editable = $user['is_editable'] ? 'true' : 'false';
               } else {
-                  // Non-admin must be editable when TDS not locked
+                  // Non-admin must be editable when FT not locked
                   if ($user['is_editable'] && !$user['is_locked']) {
                       $class    = 'tds_edit';
                   } else {

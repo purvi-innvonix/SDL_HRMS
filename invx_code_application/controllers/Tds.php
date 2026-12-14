@@ -80,7 +80,7 @@ class Tds extends My_CI_controller {
 		}
 		$this->db->where("tds_is_active", TRUE);
 		if ($this->db->count_all_results() > 0) {
-			$this->form_validation->set_message('financial_year_exists', "TDS Information already exist for this financial year.");
+			$this->form_validation->set_message('financial_year_exists', "FT Information already exist for this financial year.");
 			return false;
 		}
 		return true;

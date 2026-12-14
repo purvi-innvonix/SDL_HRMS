@@ -30,11 +30,11 @@
                 <?php /* echo ucwords($value['salm_employee_name']); */ ?>
             <td align="left"><?php echo $value['uacc_ext_bank_name']; ?></td>
              <td align="left"><?php echo $value['uacc_ext_bank_acc_no']; ?></td>
-            <td align="left"><?php echo '<span style="font-family: DejaVu Sans; sans-serif;">$ </span>' . money_format('%!i', $value['salm_net_amount']);
+            <td align="left"><?php echo formatCurrency($value['salm_net_amount']);
 	$total_net_balance += $value['salm_net_amount'];
 	foreach ($get_user_release_list as $key1 => $value1) {
 		if ($value['uacc_id'] == $value1['uacc_id']) {
-			echo ' + <span style="font-family: DejaVu Sans; sans-serif;">$ </span>' . money_format('%!i', $value1['salm_net_amount']);
+			echo ' + ' . formatCurrency($value1['salm_net_amount']);
 			$total_net_balance += $value1['salm_net_amount'];
 		}
 	}
@@ -49,7 +49,7 @@
             <td></td>
             <td></td>
             <td align="left">
-            <?php echo ' <span style="font-family: DejaVu Sans; sans-serif;">$ </span>' . money_format('%!i', $total_net_balance); ?>
+            <?php echo formatCurrency($total_net_balance); ?>
 
             </td>
         </tr>

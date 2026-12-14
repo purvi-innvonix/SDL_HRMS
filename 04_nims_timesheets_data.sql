@@ -18,8 +18,10 @@ SELECT
     (@ts_seq := @ts_seq + 1), UUID(), tm.uuid, tm.project_uuid, ua.uuid,
     'Implemented sprint tasks, code review and unit testing', io.date,
     '10:00:00',
-    SEC_TO_TIME(36000 + 27000 + FLOOR(RAND() * 3600)),
-    SEC_TO_TIME(27000 + FLOOR(RAND() * 3600)),
+    -- Deterministic per employee/day (same CRC32 style as 02): end time and
+    -- total hours always agree, instead of two independent RAND() values.
+    SEC_TO_TIME(36000 + 27000 + MOD(CRC32(CONCAT(io.uacc_id, '-', io.date, '-TSO')), 3600)),
+    SEC_TO_TIME(27000 + MOD(CRC32(CONCAT(io.uacc_id, '-', io.date, '-TSO')), 3600)),
     160.00, 160.00, 20.00, 20.00, 256.00, 32.00,
     1, ua.uuid, ua.uuid, CONCAT(io.date, ' 18:30:00'), CONCAT(io.date, ' 18:30:00'), 0
 FROM in_out_time io

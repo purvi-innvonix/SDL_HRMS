@@ -6,9 +6,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Web_applicant_m extends CI_Model {
 
-	var $table = 'candidate_apply_list';
+	var $table = 'candidate_apply';
 	var $column_order = array('full_name', 'canda_email', 'car_name','canda_created_date', 'canda_current_location', 'canda_relevant_exp_year', 'canda_interview_date', '', '','canda_id');
-	var $column_search = array('canda_first_name', 'canda_last_name', 'canda_email', 'canda_contact_number', 'canda_apply_for',"DATE_FORMAT(canda_created_date, '%d %b, %Y')", 'canda_interview_date', 'canda_interview_time',  'canda_current_location','interview_time_experience', 'current_experience', 'canda_relevant_exp_year', 'canda_relevant_exp_month', 'canda_created_date', "DATE_FORMAT(concat(canda_interview_date,' ',canda_interview_time), '%d %b, %Y %h:%i %p')", "concat(canda_relevant_exp_year,'.',canda_relevant_exp_month)");
+	var $column_search = array();
+	var $interview_time_experience_expr = "concat_ws('.', canda_relevant_exp_year, canda_relevant_exp_month)";
+	var $current_experience_expr = "CASE WHEN ((TIMESTAMPDIFF(MONTH, canda_created_date, NOW()) % 12) + canda_relevant_exp_month) > 11 THEN concat_ws('.', (TIMESTAMPDIFF(YEAR, canda_created_date, NOW()) + canda_relevant_exp_year) + 1, ((TIMESTAMPDIFF(MONTH, canda_created_date, NOW()) % 12) + canda_relevant_exp_month) - 12) ELSE concat_ws('.', TIMESTAMPDIFF(YEAR, canda_created_date, NOW()) + canda_relevant_exp_year, (TIMESTAMPDIFF(MONTH, canda_created_date, NOW()) % 12) + canda_relevant_exp_month) END";
 	var $order = array('canda_id' => 'desc'); // default order
 
 	public function __construct() {
@@ -19,6 +21,7 @@ class Web_applicant_m extends CI_Model {
 		$this->cnt_key = "cnt_1_5";
 		$this->cnt = $this->cnt_settings["cnt_1"]["child"][$this->cnt_key];
 		$this->child = $this->cnt["childs"];
+		$this->column_search = array('canda_first_name', 'canda_last_name', 'canda_email', 'canda_contact_number', 'canda_apply_for',"DATE_FORMAT(canda_created_date, '%d %b, %Y')", 'canda_interview_date', 'canda_interview_time',  'canda_current_location', $this->interview_time_experience_expr, $this->current_experience_expr, 'canda_relevant_exp_year', 'canda_relevant_exp_month', 'canda_created_date', "DATE_FORMAT(concat(canda_interview_date,' ',canda_interview_time), '%d %b, %Y %h:%i %p')", "concat(canda_relevant_exp_year,'.',canda_relevant_exp_month)");
 	}
 
 	public function index($id = NULL) {
@@ -183,7 +186,7 @@ class Web_applicant_m extends CI_Model {
 	// for datatable
 	private function _get_datatables_query() {
 		//$this->db->select($this->table . ".*,t2.car_name,concat(canda_first_name,' ',canda_last_name) as full_name,DATE_FORMAT(concat(COALESCE(canda_interview_date,''),' ',COALESCE(canda_interview_time,'')), '%d %b, %Y %h:%i %p') as interview_date, concat(concat(COALESCE(canda_relevant_exp_year,''),' Year ',COALESCE(canda_relevant_exp_month,'')),' ','Month') as experience");
-		$this->db->select($this->table . ".*,concat(canda_first_name,' ',canda_last_name) as full_name,DATE_FORMAT(concat(canda_interview_date,' ',canda_interview_time), '%d %b, %Y %h:%i %p') as interview_date, concat(concat(canda_relevant_exp_year,' Year ',canda_relevant_exp_month),' ','Month') as experience");
+		$this->db->select(array($this->table . ".*", "t2.car_id", "t2.car_name", "concat(canda_first_name,' ',canda_last_name) as full_name", "DATE_FORMAT(concat(canda_interview_date,' ',canda_interview_time), '%d %b, %Y %h:%i %p') as interview_date", "concat(concat(canda_relevant_exp_year,' Year ',canda_relevant_exp_month),' ','Month') as experience", $this->interview_time_experience_expr . " as interview_time_experience", $this->current_experience_expr . " as current_experience"));
 		$this->db->from($this->table);
 		if (isset($_POST['canda_apply_for']) && !is_null($_POST['canda_apply_for']) && $_POST['canda_apply_for'] != '' && $_POST['canda_apply_for'] != 'All') {
 			$this->db->where('canda_apply_for', $_POST['canda_apply_for']);
@@ -218,18 +221,18 @@ class Web_applicant_m extends CI_Model {
 			/*$this->db->where('canda_relevant_exp_year >= ', $from_relevant_exp_year);
 			$this->db->where('canda_relevant_exp_year <= ', $to_relevant_exp_year);*/
 
-			$this->db->where("interview_time_experience >= ".$from_relevant_exp_year);
-			$this->db->where("interview_time_experience <= ".$to_relevant_exp_year);
+			$this->db->where($this->interview_time_experience_expr . " >= " . (float)$from_relevant_exp_year);
+			$this->db->where($this->interview_time_experience_expr . " <= " . (float)$to_relevant_exp_year);
 			$this->db->group_end();
 		} else if (isset($from_relevant_exp_year) && ($from_relevant_exp_year != '')) {
 			$this->db->group_start();
 			//$this->db->where('canda_relevant_exp_year >= ', $from_relevant_exp_year);
-			$this->db->where("interview_time_experience >= ".$from_relevant_exp_year);
+			$this->db->where($this->interview_time_experience_expr . " >= " . (float)$from_relevant_exp_year);
 			$this->db->group_end();
 		} else if (isset($to_relevant_exp_year) && ($to_relevant_exp_year != '')) {
 			$this->db->group_start();
 			//$this->db->where('canda_relevant_exp_year <= ', $to_relevant_exp_year);
-			$this->db->where("interview_time_experience <= ".$to_relevant_exp_year);
+			$this->db->where($this->interview_time_experience_expr . " <= " . (float)$to_relevant_exp_year);
 			$this->db->group_end();
 		}
 
@@ -274,18 +277,18 @@ class Web_applicant_m extends CI_Model {
 			$this->db->group_start();
 			/*$this->db->where('current_experience >= ', $canda_now_exp_year_from);
 			$this->db->where('current_experience <= ', $canda_now_exp_year_to);*/
-			$this->db->where("current_experience >= ".$canda_now_exp_year_from);
-			$this->db->where("current_experience <= ".$canda_now_exp_year_to);
+			$this->db->where($this->current_experience_expr . " >= " . (float)$canda_now_exp_year_from);
+			$this->db->where($this->current_experience_expr . " <= " . (float)$canda_now_exp_year_to);
 			$this->db->group_end();
 		} else if (isset($canda_now_exp_year_from) && ($canda_now_exp_year_from != '')) {
 			$this->db->group_start();
 			/*$this->db->where('current_experience >= ', $canda_now_exp_year_from);*/
-			$this->db->where("current_experience >= ".$canda_now_exp_year_from);
+			$this->db->where($this->current_experience_expr . " >= " . (float)$canda_now_exp_year_from);
 			$this->db->group_end();
 		} else if (isset($canda_now_exp_year_to) && ($canda_now_exp_year_to != '')) {
 			$this->db->group_start();
 			/*$this->db->where('current_experience <= ', $canda_now_exp_year_to);*/
-			$this->db->where("current_experience <= ".$canda_now_exp_year_to);
+			$this->db->where($this->current_experience_expr . " <= " . (float)$canda_now_exp_year_to);
 			$this->db->group_end();
 		}
 

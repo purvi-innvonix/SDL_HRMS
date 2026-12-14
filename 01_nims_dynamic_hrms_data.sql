@@ -17,8 +17,11 @@
 --   1. Required master references (departments, designations, careers, roles, skills)
 --   2. Candidate/onboarding records required to link an employee account
 --   3. Employee account, profile/KYC, department/reporting manager, group, role, and skills
+--   4. Payroll -> Federal Tax backfill (SECTION 4, before COMMIT)
+--   5. Leave Tracker -> Working Days records (SECTION 5, before COMMIT)
+--   6. Payroll -> Performance Bonus records (SECTION 6, before COMMIT)
 --
--- Deliberately excluded: attendance, working days, leave, projects,
+-- Deliberately excluded: attendance, leave, projects,
 -- tasks, timesheets, KRA, assets, resignation, and extra recruitment pipeline.
 
 -- Taking approximately 7–8 minutes to execute
@@ -50,10 +53,13 @@ TRUNCATE TABLE `holiday_master`;
 TRUNCATE TABLE `salary_master`;
 TRUNCATE TABLE `leave_master`;
 TRUNCATE TABLE `working_day_master`;
+TRUNCATE TABLE `monthly_working_days`;
+TRUNCATE TABLE `user_vise_working_days`;
 TRUNCATE TABLE `user_dept`;
 TRUNCATE TABLE `user_desg`;
 TRUNCATE TABLE `candidate_apply`;
 TRUNCATE TABLE `salary_performance_appraisal`;
+TRUNCATE TABLE `salary_performance_allowance`;
 TRUNCATE TABLE `candidate_feedback`;
 TRUNCATE TABLE `questions_mstr`;
 TRUNCATE TABLE `question_category_mstr`;
@@ -75,6 +81,7 @@ TRUNCATE TABLE `candidate`;
 TRUNCATE TABLE `invite_master`;
 TRUNCATE TABLE `user_account_salary`;
 TRUNCATE TABLE `tds_deduction`;
+TRUNCATE TABLE `tds_locked`;
 TRUNCATE TABLE `salary_credited`;
 TRUNCATE TABLE `project_master`;
 TRUNCATE TABLE `project_sprints`;
@@ -577,12 +584,20 @@ INSERT INTO tmp_hrms_extra_applicants VALUES
 -- SECTION 2: DEPARTMENTS, DESIGNATIONS, CAREERS, QUESTIONS, KRAs AND HOLIDAYS
 -- ============================================================================
 INSERT INTO user_dept (dept_name, dept_time, dept_desc, is_delete, created_by, updated_by, created_date)
-SELECT t.dept_name, '10:00:00', t.dept_desc, 0, @admin_id, @admin_id, @base_datetime
+-- Stagger department creation dates (Resignation-listing style): each department
+-- gets its own seeded day/time after the base date instead of all sharing it.
+SELECT t.dept_name, '10:00:00', t.dept_desc, 0, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(@base_datetime, INTERVAL MOD(CRC32(t.dept_name), 600) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.dept_name, '_t')), 480) MINUTE)
 FROM tmp_hrms_depts t
 WHERE NOT EXISTS (SELECT 1 FROM user_dept d WHERE CONVERT(d.dept_name USING utf8mb4) = t.dept_name AND d.is_delete = 0);
 
 INSERT INTO user_desg (dept_fk_id, desg_fk_id, desg_name, desg_code, desg_desc, is_delete, created_by, updated_by, created_date)
-SELECT d.dept_id, 0, t.desg_name, t.desg_code, CONCAT(t.desg_name, ' in ', t.dept_name), 0, @admin_id, @admin_id, @base_datetime
+-- Designations are created after their parent department, each on its own
+-- seeded day/time (never before the department exists, never all together).
+SELECT d.dept_id, 0, t.desg_name, t.desg_code, CONCAT(t.desg_name, ' in ', t.dept_name), 0, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(d.created_date, INTERVAL MOD(CRC32(t.desg_name), 300) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.desg_name, '_t')), 480) MINUTE)
 FROM tmp_hrms_desgs t
 JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) = t.dept_name AND d.is_delete = 0
 WHERE NOT EXISTS (SELECT 1 FROM user_desg dg WHERE CONVERT(dg.desg_name USING utf8mb4) = t.desg_name AND dg.dept_fk_id = d.dept_id AND dg.is_delete = 0);
@@ -690,12 +705,53 @@ WHERE dg.is_delete = 0;
 DROP TEMPORARY TABLE IF EXISTS tmp_desg_parent_sync;
 DROP TEMPORARY TABLE IF EXISTS tmp_desg_reporting_map;
 
+-- -- Careers (Required by candidate_list & candidate_apply_list views!)
+-- INSERT INTO user_career (car_name, car_desc, car_is_open, no_of_opening, is_delete, created_by, updated_by, created_date)
+-- SELECT t.desg_name, CONCAT('Open position for ', t.desg_name, ' in ', t.dept_name), 1, 1 + MOD(CRC32(t.desg_name), 5), 0, @admin_id, @admin_id,
+--        DATE_ADD(@base_datetime, INTERVAL (CRC32(t.desg_name) % 2100) DAY)
+-- FROM tmp_hrms_desgs t
+-- WHERE NOT EXISTS (SELECT 1 FROM user_career uc WHERE CONVERT(uc.car_name USING utf8mb4) = t.desg_name AND uc.is_delete = 0);
+
 -- Careers (Required by candidate_list & candidate_apply_list views!)
-INSERT INTO user_career (car_name, car_desc, car_is_open, no_of_opening, is_delete, created_by, updated_by, created_date)
-SELECT t.desg_name, CONCAT('Open position for ', t.desg_name, ' in ', t.dept_name), 1, 1 + MOD(CRC32(t.desg_name), 5), 0, @admin_id, @admin_id,
-       DATE_ADD(@base_datetime, INTERVAL (CRC32(t.desg_name) % 2100) DAY)
+-- CEO / Managing Director is excluded because this designation
+-- should not have an opening in the recruitment career table.
+
+INSERT INTO user_career (
+    car_name,
+    car_desc,
+    car_is_open,
+    no_of_opening,
+    is_delete,
+    created_by,
+    updated_by,
+    created_date
+)
+SELECT
+    t.desg_name,
+    CONCAT(
+        'Open position for ',
+        t.desg_name,
+        ' in ',
+        t.dept_name
+    ),
+    1,
+    1 + MOD(CRC32(t.desg_name), 5),
+    0,
+    @admin_id,
+    @admin_id,
+    DATE_ADD(
+        @base_datetime,
+        INTERVAL (CRC32(t.desg_name) % 2100) DAY
+    )
 FROM tmp_hrms_desgs t
-WHERE NOT EXISTS (SELECT 1 FROM user_career uc WHERE CONVERT(uc.car_name USING utf8mb4) = t.desg_name AND uc.is_delete = 0);
+WHERE CONVERT(t.desg_name USING utf8mb4)
+          <> 'CEO / Managing Director'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM user_career uc
+      WHERE CONVERT(uc.car_name USING utf8mb4) = t.desg_name
+        AND uc.is_delete = 0
+  );
 
 -- Question Categories & Questions
 INSERT INTO question_category_mstr (category_name, cat_type, is_active)
@@ -778,23 +834,29 @@ FROM (
     SELECT 'Two departments request the same limited budget. Best CEO approach? A) Loudest wins B) Equal split C) Cancel both D) Prioritize strategic goals and measurable impact', 'MCQ - Single Choice', 'Event & Operations Planning', 'D'
 ) q
 JOIN question_category_mstr qcm ON CONVERT(qcm.category_name USING utf8mb4) = q.tech
-WHERE NOT EXISTS (SELECT 1 FROM questions_mstr qm WHERE CONVERT(qm.question_text USING utf8mb4) = q.q_text);
+WHERE NOT EXISTS (
+    SELECT 1 FROM questions_mstr qm
+    WHERE CONVERT(qm.question_text USING utf8mb4) IN (q.q_text, TRIM(SUBSTRING_INDEX(q.q_text, ' A) ', 1)))
+);
 
 UPDATE questions_mstr qm
 JOIN question_category_mstr qcm ON CONVERT(qm.technology USING utf8mb4) = CONVERT(qcm.category_name USING utf8mb4)
 SET qm.technology = qcm.cat_id;
 
--- The legacy exam UI reads choices from options and expects these exact type
--- values.  The prompt retains the choices for backwards-compatible reporting,
--- while the rows below make every choice selectable in the exam screen.
+-- The exam / question-edit screens read choices from `options` and the correct
+-- answer(s) from `answers_mstr` (true_ans = comma-separated option ids), and
+-- expect the exact type values 'MCQ Single Choice' / 'MCQ Multi Choice'.
+-- The seed text above carries the choices inline ("... A) x B) y"); the steps
+-- below split them into options rows, then leave only the stem in
+-- question_text.  Rows are selected by the inline "A) " choices plus a letter
+-- true_ans, so already-converted questions are skipped on a re-run.
 UPDATE questions_mstr
-SET question_type = REPLACE(question_type, 'MCQ - ', 'MCQ ')
-WHERE technology IN (
-    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
-    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
-    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
-    'HR & Compliance Awareness', 'Event & Operations Planning'
-) AND question_type IN ('MCQ - Single Choice', 'MCQ - Multiple Choice');
+SET question_type = CASE
+        WHEN question_type IN ('MCQ - Single Choice', 'MCQ Single Choice') THEN 'MCQ Single Choice'
+        ELSE 'MCQ Multi Choice'
+    END
+WHERE question_type IN ('MCQ - Single Choice', 'MCQ - Multiple Choice', 'MCQ Multiple Choice')
+  AND question_text LIKE '% A) %';
 
 INSERT INTO options (question_id, option_text, state)
 SELECT q.id, x.option_text, 1
@@ -806,31 +868,22 @@ JOIN (
     UNION ALL SELECT id, 4, TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(question_text, ' E) ', 1), ' D) ', -1)) FROM questions_mstr
     UNION ALL SELECT id, 5, TRIM(SUBSTRING_INDEX(question_text, ' E) ', -1)) FROM questions_mstr WHERE LOCATE(' E) ', question_text) > 0
 ) x ON x.id = q.id
-WHERE q.technology IN (
-    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
-    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
-    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
-    'HR & Compliance Awareness', 'Event & Operations Planning'
-)
-  AND q.true_ans REGEXP '^[A-E](, [A-E])*'
+WHERE q.question_text LIKE '% A) %'
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*$'
   AND x.option_text <> ''
   AND NOT EXISTS (
       SELECT 1 FROM options o
       WHERE o.question_id = q.id AND o.option_text = x.option_text AND o.state = 1
-  );
+  )
+ORDER BY q.id, x.option_no;
 
 INSERT INTO answers_mstr (question_id, answer_id)
 SELECT q.id,
        GROUP_CONCAT(o.id ORDER BY o.id SEPARATOR ',')
 FROM questions_mstr q
 JOIN options o ON o.question_id = q.id AND o.state = 1
-WHERE q.technology IN (
-    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
-    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
-    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
-    'HR & Compliance Awareness', 'Event & Operations Planning'
-)
-  AND q.true_ans REGEXP '^[A-E](, [A-E])*'
+WHERE q.question_text LIKE '% A) %'
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*$'
   AND FIND_IN_SET(
       CHAR(64 + (SELECT COUNT(*) FROM options o2 WHERE o2.question_id = q.id AND o2.state = 1 AND o2.id <= o.id)),
       REPLACE(q.true_ans, ' ', '')
@@ -841,17 +894,26 @@ GROUP BY q.id;
 UPDATE questions_mstr q
 JOIN answers_mstr a ON a.question_id = q.id
 SET q.true_ans = a.answer_id
-WHERE q.technology IN (
-    'Sports Knowledge & Rules', 'Quantitative Ability', 'Logical Reasoning',
-    'Data Interpretation', 'Verbal & Communication', 'Situational Judgement',
-    'Sports Science & Medical Basics', 'Finance & Payroll Aptitude',
-    'HR & Compliance Awareness', 'Event & Operations Planning'
-)
-  AND q.true_ans REGEXP '^[A-E](, [A-E])*';
+WHERE q.question_text LIKE '% A) %'
+  AND q.true_ans REGEXP '^[A-E](, [A-E])*$';
+
+-- Remove the choices from the question text (wording of the stem unchanged);
+-- only questions whose options now exist are touched.
+UPDATE questions_mstr q
+SET q.question_text = TRIM(SUBSTRING_INDEX(q.question_text, ' A) ', 1))
+WHERE q.question_text LIKE '% A) %'
+  AND EXISTS (SELECT 1 FROM options o WHERE o.question_id = q.id AND o.state = 1)
+  AND EXISTS (SELECT 1 FROM answers_mstr a WHERE a.question_id = q.id);
 
 -- Skills
 INSERT INTO skill_masters (name, description, status, is_delete, is_skill_added, dep_id, created_by, updated_by, created_date, updated_date)
-SELECT s.skill_name, CONCAT(s.skill_name, ' - ', s.dept_name, ' competency'), 1, 0, 1, d.dept_id, @admin_id, @admin_id, @base_datetime, @base_datetime
+SELECT s.skill_name, CONCAT(s.skill_name, ' - ', s.dept_name, ' competency'), 1, 0, 1, d.dept_id, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(d.created_date, INTERVAL MOD(CRC32(s.skill_name), 400) DAY),
+                INTERVAL MOD(CRC32(CONCAT(s.skill_name, '_t')), 480) MINUTE),
+       LEAST(DATE_ADD(DATE_ADD(DATE_ADD(d.created_date, INTERVAL MOD(CRC32(s.skill_name), 400) DAY),
+                INTERVAL MOD(CRC32(CONCAT(s.skill_name, '_t')), 480) MINUTE),
+                INTERVAL MOD(CRC32(CONCAT(s.skill_name, '_u')), 180) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00'))
 FROM tmp_hrms_skills s
 JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) = s.dept_name AND d.is_delete = 0
 WHERE NOT EXISTS (SELECT 1 FROM skill_masters sm WHERE CONVERT(sm.name USING utf8mb4) = s.skill_name AND sm.is_delete = 0);
@@ -861,7 +923,13 @@ WHERE NOT EXISTS (SELECT 1 FROM skill_masters sm WHERE CONVERT(sm.name USING utf
 -- US employment and SDL sports industry terminology
 -- ============================================================================
 INSERT INTO resignation_reasons (title, created_by, updated_by, created_date, updated_date, is_delete, status)
-SELECT t.title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+SELECT t.title, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(DATE_FORMAT(t.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(t.title), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.title, '_t')), 480) MINUTE),
+       LEAST(DATE_ADD(DATE_ADD(DATE_ADD(DATE_FORMAT(t.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(t.title), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.title, '_t')), 480) MINUTE),
+                INTERVAL MOD(CRC32(CONCAT(t.title, '_u')), 240) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00')), 0, 1
 FROM (
     SELECT 'Career Advancement & Growth' AS title, DATE_SUB(@till_date, INTERVAL 8 YEAR) AS created_date UNION ALL
     SELECT 'Compensation & Benefits', DATE_SUB(@till_date, INTERVAL 7 YEAR) UNION ALL
@@ -879,7 +947,11 @@ FROM (
 WHERE NOT EXISTS (SELECT 1 FROM resignation_reasons rr WHERE CONVERT(rr.title USING utf8mb4) = t.title AND rr.is_delete = 0);
 
 INSERT INTO resignation_sub_reasons (resign_reason_id, title, created_by, updated_by, created_date, updated_date, is_delete, status)
-SELECT rr.id, t.sub_title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+SELECT rr.id, t.sub_title, @admin_id, @admin_id,
+       LEAST(DATE_ADD(rr.created_date, INTERVAL 1 + MOD(CRC32(t.sub_title), 120) DAY), CONCAT(DATE(@till_date), ' 18:00:00')),
+       LEAST(DATE_ADD(DATE_ADD(rr.created_date, INTERVAL 1 + MOD(CRC32(t.sub_title), 120) DAY),
+                INTERVAL 1 + MOD(CRC32(CONCAT(t.sub_title, '_u')), 180) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00')), 0, 1
 FROM (
     SELECT 'Career Advancement & Growth' AS reason_title, 'Better career growth opportunity' AS sub_title, DATE_SUB(@till_date, INTERVAL 8 YEAR) AS created_date UNION ALL
     SELECT 'Career Advancement & Growth', 'Higher position / promotion elsewhere', DATE_SUB(@till_date, INTERVAL 8 YEAR) UNION ALL
@@ -927,7 +999,9 @@ WHERE NOT EXISTS (SELECT 1 FROM resignation_sub_reasons rsr WHERE rsr.resign_rea
 -- US employment and SDL sports industry terminology
 -- ============================================================================
 INSERT INTO practical_task (desg_id, pract_name, pract_desc, pract_duration, created_by, updated_by, created_date, is_delete)
-SELECT ud.desg_id, t.pract_name, t.pract_desc, t.pract_duration, @admin_id, @admin_id, t.created_date, 0
+SELECT ud.desg_id, t.pract_name, t.pract_desc, t.pract_duration, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(DATE_FORMAT(t.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(t.pract_name), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.pract_name, '_t')), 480) MINUTE), 0
 FROM (
     SELECT 'CEO / Managing Director' AS desg_name, 'Strategic Leadership Assessment' AS pract_name,
            'Objective: Develop a comprehensive 5-year organizational strategic plan for the SDL sports organization. Responsibilities include defining long-term vision, setting budgetary targets, establishing key performance indicators (KPIs), and aligning stakeholder communication across executive leadership, department heads, and board members. The candidate must conduct a SWOT analysis, identify growth opportunities in the sports market, and produce a board-ready strategic roadmap. Expected deliverables: (1) 5-year strategic plan document, (2) annual operating budget framework, (3) KPI dashboard design, (4) stakeholder communication plan. Evaluation criteria: strategic clarity, financial feasibility, stakeholder alignment, risk assessment quality, and presentation readiness.' AS pract_desc,
@@ -1012,7 +1086,15 @@ INSERT INTO tmp_kra_sheets (dept_name, desg_name, sheet_title, created_date, upd
 ('Sports & Technical',          'Referee',                       'Referee - Match Officiating, Rule Integrity & SafeSport KRA (US)',           DATE_SUB(@till_date, INTERVAL 1 YEAR), DATE_SUB(@till_date, INTERVAL 1 YEAR));
 
 INSERT INTO kra_master (desg_id, sheet_title, created_date, updated_date, is_delete)
-SELECT dg.desg_id, s.sheet_title, s.created_date, s.updated_date, 0
+-- Sheet creation keeps its anchor year but lands on a seeded day/time within
+-- that year, instead of every sheet showing 07 Dec of the anchor year.
+SELECT dg.desg_id, s.sheet_title,
+       DATE_ADD(DATE_ADD(DATE_FORMAT(s.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(s.sheet_title), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(s.sheet_title, '_t')), 480) MINUTE),
+       LEAST(DATE_ADD(DATE_ADD(DATE_ADD(DATE_FORMAT(s.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(s.sheet_title), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(s.sheet_title, '_t')), 480) MINUTE),
+                INTERVAL MOD(CRC32(CONCAT(s.sheet_title, '_u')), 240) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00')), 0
 FROM tmp_kra_sheets s
 JOIN user_dept d ON CONVERT(d.dept_name USING utf8mb4) = s.dept_name AND d.is_delete = 0
 JOIN user_desg dg ON dg.dept_fk_id = d.dept_id AND CONVERT(dg.desg_name USING utf8mb4) = s.desg_name AND dg.is_delete = 0
@@ -1029,7 +1111,9 @@ CREATE TEMPORARY TABLE tmp_kra_sheet_map (
 );
 
 INSERT INTO tmp_kra_sheet_map (kra_sheet_id, desg_id, desg_name, sheet_title, created_date, updated_date)
-SELECT km.kra_sheet_id, dg.desg_id, s.desg_name, s.sheet_title, s.created_date, s.updated_date
+-- Carry the dates actually stored on kra_master (seeded above), not the raw
+-- 07-Dec anchors from tmp_kra_sheets, so dependent rows stay >= sheet date.
+SELECT km.kra_sheet_id, dg.desg_id, s.desg_name, s.sheet_title, km.created_date, km.updated_date
 FROM kra_master km
 JOIN user_desg dg ON dg.desg_id = km.desg_id AND dg.is_delete = 0
 JOIN user_dept d ON d.dept_id = dg.dept_fk_id AND d.is_delete = 0
@@ -1114,7 +1198,15 @@ INSERT INTO tmp_kra_functions (desg_name, functions, objective, weightage, creat
 ('Referee', 'Game Control, De-escalation & SafeSport', 'Manage player/coach conduct professionally and enforce athlete safety and SafeSport rules.', 15, DATE_SUB(@till_date, INTERVAL 1 YEAR), DATE_SUB(@till_date, INTERVAL 1 YEAR));
 
 INSERT INTO kra_details (fk_kra_sheet_id, functions, objective, weightage, created_date, updated_date, is_delete)
-SELECT m.kra_sheet_id, f.functions, f.objective, f.weightage, f.created_date, f.updated_date, 0
+-- Functions are added just after their sheet: created within 0-3 days of the
+-- sheet's own seeded creation datetime, updated shortly afterwards.
+SELECT m.kra_sheet_id, f.functions, f.objective, f.weightage,
+       DATE_ADD(DATE_ADD(m.created_date, INTERVAL MOD(CRC32(f.functions), 4) DAY),
+                INTERVAL MOD(CRC32(CONCAT(f.functions, '_t')), 480) MINUTE),
+       LEAST(DATE_ADD(DATE_ADD(DATE_ADD(m.created_date, INTERVAL MOD(CRC32(f.functions), 4) DAY),
+                INTERVAL MOD(CRC32(CONCAT(f.functions, '_t')), 480) MINUTE),
+                INTERVAL MOD(CRC32(CONCAT(f.functions, '_u')), 120) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00')), 0
 FROM tmp_kra_functions f
 JOIN tmp_kra_sheet_map m ON m.desg_name = f.desg_name
 WHERE NOT EXISTS (
@@ -1129,11 +1221,12 @@ CREATE TEMPORARY TABLE tmp_kra_func_map (
     kra_details_id INT NOT NULL PRIMARY KEY,
     kra_sheet_id   INT NOT NULL,
     desg_name      VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL,
-    functions      VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL
+    functions      VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
+    created_date   DATETIME NOT NULL
 );
 
-INSERT INTO tmp_kra_func_map (kra_details_id, kra_sheet_id, desg_name, functions)
-SELECT kd.kra_details_id, m.kra_sheet_id, m.desg_name, f.functions
+INSERT INTO tmp_kra_func_map (kra_details_id, kra_sheet_id, desg_name, functions, created_date)
+SELECT kd.kra_details_id, m.kra_sheet_id, m.desg_name, f.functions, kd.created_date
 FROM kra_details kd
 JOIN tmp_kra_sheet_map m ON m.kra_sheet_id = kd.fk_kra_sheet_id
 JOIN tmp_kra_functions f ON f.desg_name = m.desg_name AND CONVERT(kd.functions USING utf8mb4) = f.functions
@@ -1154,7 +1247,12 @@ SELECT
     CONCAT(fm.desg_name, ' Core Competency'),
     'Cross-Team Collaboration, Documentation',
     100,
-    CONCAT(DATE(@till_date), ' 10:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
+    DATE_ADD(DATE_ADD(fm.created_date, INTERVAL MOD(CRC32(fm.functions), 5) DAY),
+             INTERVAL MOD(CRC32(CONCAT(fm.functions, '_ct')), 480) MINUTE),
+    LEAST(DATE_ADD(DATE_ADD(DATE_ADD(fm.created_date, INTERVAL MOD(CRC32(fm.functions), 5) DAY),
+             INTERVAL MOD(CRC32(CONCAT(fm.functions, '_ct')), 480) MINUTE),
+             INTERVAL MOD(CRC32(CONCAT(fm.functions, '_cu')), 90) DAY),
+          CONCAT(DATE(@till_date), ' 18:00:00')), 0
 FROM tmp_kra_func_map fm
 WHERE NOT EXISTS (
     SELECT 1 FROM kra_contents kc
@@ -1196,7 +1294,13 @@ GROUP BY h.h_date;
 -- US employment and SDL sports industry terminology
 -- ============================================================================
 INSERT INTO resignation_reasons (title, created_by, updated_by, created_date, updated_date, is_delete, status)
-SELECT t.title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+SELECT t.title, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(DATE_FORMAT(t.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(t.title), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.title, '_t')), 480) MINUTE),
+       LEAST(DATE_ADD(DATE_ADD(DATE_ADD(DATE_FORMAT(t.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(t.title), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.title, '_t')), 480) MINUTE),
+                INTERVAL MOD(CRC32(CONCAT(t.title, '_u')), 240) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00')), 0, 1
 FROM (
     SELECT 'Career Advancement & Growth' AS title, DATE_SUB(@till_date, INTERVAL 8 YEAR) AS created_date UNION ALL
     SELECT 'Compensation & Benefits', DATE_SUB(@till_date, INTERVAL 7 YEAR) UNION ALL
@@ -1214,7 +1318,11 @@ FROM (
 WHERE NOT EXISTS (SELECT 1 FROM resignation_reasons rr WHERE rr.title = t.title AND rr.is_delete = 0);
 
 INSERT INTO resignation_sub_reasons (resign_reason_id, title, created_by, updated_by, created_date, updated_date, is_delete, status)
-SELECT rr.id, t.sub_title, @admin_id, @admin_id, t.created_date, t.created_date, 0, 1
+SELECT rr.id, t.sub_title, @admin_id, @admin_id,
+       LEAST(DATE_ADD(rr.created_date, INTERVAL 1 + MOD(CRC32(t.sub_title), 120) DAY), CONCAT(DATE(@till_date), ' 18:00:00')),
+       LEAST(DATE_ADD(DATE_ADD(rr.created_date, INTERVAL 1 + MOD(CRC32(t.sub_title), 120) DAY),
+                INTERVAL 1 + MOD(CRC32(CONCAT(t.sub_title, '_u')), 180) DAY),
+             CONCAT(DATE(@till_date), ' 18:00:00')), 0, 1
 FROM (
     SELECT 'Career Advancement & Growth' AS reason_title, 'Better career growth opportunity' AS sub_title, DATE_SUB(@till_date, INTERVAL 8 YEAR) AS created_date UNION ALL
     SELECT 'Career Advancement & Growth', 'Higher position / promotion elsewhere', DATE_SUB(@till_date, INTERVAL 8 YEAR) UNION ALL
@@ -1262,7 +1370,9 @@ WHERE NOT EXISTS (SELECT 1 FROM resignation_sub_reasons rsr WHERE rsr.resign_rea
 -- US employment and SDL sports industry terminology
 -- ============================================================================
 INSERT INTO practical_task (desg_id, pract_name, pract_desc, pract_duration, created_by, updated_by, created_date, is_delete)
-SELECT ud.desg_id, t.pract_name, t.pract_desc, t.pract_duration, @admin_id, @admin_id, t.created_date, 0
+SELECT ud.desg_id, t.pract_name, t.pract_desc, t.pract_duration, @admin_id, @admin_id,
+       DATE_ADD(DATE_ADD(DATE_FORMAT(t.created_date, '%Y-01-01'), INTERVAL MOD(CRC32(t.pract_name), 330) DAY),
+                INTERVAL MOD(CRC32(CONCAT(t.pract_name, '_t')), 480) MINUTE), 0
 FROM (
     SELECT 'CEO / Managing Director' AS desg_name, 'Strategic Leadership Assessment' AS pract_name,
            'Objective: Develop a comprehensive 5-year organizational strategic plan for the SDL sports organization. Responsibilities include defining long-term vision, setting budgetary targets, establishing key performance indicators (KPIs), and aligning stakeholder communication across executive leadership, department heads, and board members. The candidate must conduct a SWOT analysis, identify growth opportunities in the sports market, and produce a board-ready strategic roadmap. Expected deliverables: (1) 5-year strategic plan document, (2) annual operating budget framework, (3) KPI dashboard design, (4) stakeholder communication plan. Evaluation criteria: strategic clarity, financial feasibility, stakeholder alignment, risk assessment quality, and presentation readiness.' AS pract_desc,
@@ -1429,6 +1539,13 @@ DECLARE v_fc_total_time TIME;
 DECLARE v_fc_type INT DEFAULT 0;
 DECLARE v_fc_status TINYINT(1) DEFAULT 0;
 DECLARE v_fc_created DATETIME;
+    DECLARE v_pw_cand_emp VARCHAR(32);
+    DECLARE v_pw_cand_join DATE;
+    DECLARE v_kra_uacc INT;
+    DECLARE v_kra_emp VARCHAR(255);
+    DECLARE v_kra_sheet INT;
+    DECLARE v_kra_year INT;
+    DECLARE v_kra_join DATE;
 
 DECLARE cur_fc_users CURSOR FOR
     SELECT ua.uacc_id
@@ -1440,6 +1557,27 @@ DECLARE cur_users CURSOR FOR
     SELECT emp_code, first_name, last_name, gender, dob, contact_no,
            dept_name, desg_name, join_date, monthly_gross, bank_name, ifsc_code, pan_no, exp_years, is_manager, is_resigned, emp_role
     FROM tmp_hrms_users;
+
+-- KRA sparse assignment allocation: (rating year, joining date) order.
+DECLARE cur_kra_alloc CURSOR FOR
+    SELECT ua.uacc_id, ua.emp_id, km.kra_sheet_id, y.kra_year, t.join_date
+    FROM user_accounts ua
+    JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
+    JOIN kra_master km ON km.desg_id = uae.uacc_ext_designation AND km.is_delete = 0
+    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4)
+    JOIN (
+        SELECT 2018 AS kra_year UNION ALL SELECT 2019 UNION ALL SELECT 2020 UNION ALL SELECT 2021
+        UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
+        UNION ALL SELECT 2026
+    ) y ON y.kra_year >= YEAR(t.join_date) AND y.kra_year <= YEAR(@till_date)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM user_kra uk
+        WHERE uk.uacc_id = ua.uacc_id
+          AND uk.fk_kra_sheet_id = km.kra_sheet_id
+          AND YEAR(uk.month_year) = y.kra_year
+          AND uk.is_delete = 0
+    )
+    ORDER BY y.kra_year ASC, t.join_date ASC, ua.emp_id ASC;
     DECLARE CONTINUE HANDLER FOR NOT FOUND
     BEGIN
         SET v_done = 1;
@@ -1539,6 +1677,127 @@ DECLARE cur_users CURSOR FOR
         CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
         CROSS JOIN (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
     ) s;
+
+    -- ------------------------------------------------------------------------
+    -- SNOWFLAKES SPARSE ALLOCATION SCHEDULE
+    -- Password-creation events are allocated globally as dated slots before
+    -- the employee loop. The builder walks day by day from the earliest
+    -- joining date to @till_date and paces itself adaptively: the daily
+    -- rate is driven by the remaining sites over the remaining days (with
+    -- a seeded jitter, so some dates stay empty and gaps are irregular),
+    -- capped at 2 records per date. While fewer than 8 joined users still
+    -- have sites left and there is comfortable slack, days are skipped so
+    -- a backlog builds up first; once slack (days beyond the minimum
+    -- needed at 2/day) falls to 30 days the builder runs at the full 2/day
+    -- to guarantee every site is placed without piling onto @till_date.
+    -- Each slot goes to the eligible user with the smallest assigned/site
+    -- ratio (skipping the previous slot's user and users already served
+    -- today), so consecutive records belong to different users, late
+    -- joiners are served promptly, every event is on/after its owner's
+    -- joining date, and creation times are seeded across 07:00-18:59
+    -- (never after @till_date). The employee loop reads its Snowflakes
+    -- timestamps from tmp_pw_schedule.
+    -- ------------------------------------------------------------------------
+    DROP TEMPORARY TABLE IF EXISTS tmp_pw_schedule;
+    CREATE TEMPORARY TABLE tmp_pw_schedule (
+        emp_code VARCHAR(32) CHARACTER SET utf8mb4 NOT NULL,
+        site_idx INT NOT NULL,
+        event_dt DATETIME NOT NULL,
+        PRIMARY KEY (emp_code, site_idx)
+    );
+    DROP TEMPORARY TABLE IF EXISTS tmp_pw_alloc;
+    CREATE TEMPORARY TABLE tmp_pw_alloc (
+        emp_code   VARCHAR(32) CHARACTER SET utf8mb4 NOT NULL PRIMARY KEY,
+        join_date  DATE NOT NULL,
+        site_count INT NOT NULL,
+        assigned   INT NOT NULL DEFAULT 0
+    );
+    INSERT INTO tmp_pw_alloc (emp_code, join_date, site_count)
+    SELECT emp_code, join_date,
+           4 + MOD(CAST(SUBSTRING(emp_code, 5) AS UNSIGNED) - @sdl_batch_base - 1, 2)
+    FROM tmp_hrms_users;
+
+    SET @pw_total_sites = (SELECT COALESCE(SUM(site_count), 0) FROM tmp_pw_alloc);
+    SET @pw_assigned_total = 0;
+    SET @pw_slot_date = (SELECT MIN(join_date) FROM tmp_pw_alloc);
+    SET @pw_credit = 0;
+    SET @pw_last_emp = '';
+    pw_day_loop: LOOP
+        IF @pw_assigned_total >= @pw_total_sites THEN
+            LEAVE pw_day_loop;
+        END IF;
+        IF @pw_slot_date > DATE(@till_date) THEN
+            LEAVE pw_day_loop;
+        END IF;
+        SET @pw_remaining_days = DATEDIFF(DATE(@till_date), @pw_slot_date) + 1;
+        SET @pw_slack = @pw_remaining_days - CEIL((@pw_total_sites - @pw_assigned_total) / 2);
+        SET @pw_backlog = (
+            SELECT COUNT(*) FROM tmp_pw_alloc
+            WHERE join_date <= @pw_slot_date AND assigned < site_count);
+        IF @pw_backlog = 0 THEN
+            SET @pw_slot_date = COALESCE(
+                (SELECT MIN(join_date) FROM tmp_pw_alloc
+                 WHERE join_date > @pw_slot_date AND assigned < site_count),
+                DATE_ADD(@pw_slot_date, INTERVAL 1 DAY));
+            ITERATE pw_day_loop;
+        END IF;
+        IF @pw_backlog < 8 AND @pw_slack > 120 THEN
+            SET @pw_slot_date = DATE_ADD(@pw_slot_date, INTERVAL 1 DAY);
+            ITERATE pw_day_loop;
+        END IF;
+        IF @pw_slack <= 30 THEN
+            SET @pw_credit = LEAST(2, @pw_credit + 2);
+        ELSE
+            SET @pw_target_rate = LEAST(2, (@pw_total_sites - @pw_assigned_total) / @pw_remaining_days * 1.15);
+            SET @pw_roll = MOD(CRC32(CONCAT('pwday-', @pw_slot_date)), 1000) / 1000;
+            SET @pw_credit = LEAST(2, @pw_credit + @pw_target_rate * (0.5 + @pw_roll));
+        END IF;
+        SET @pw_cap = CAST(FLOOR(@pw_credit) AS UNSIGNED);
+        IF @pw_cap = 0 THEN
+            SET @pw_slot_date = DATE_ADD(@pw_slot_date, INTERVAL 1 DAY);
+            ITERATE pw_day_loop;
+        END IF;
+        SET @pw_credit = @pw_credit - @pw_cap;
+        SET @pw_today1 = '';
+        SET @pw_today2 = '';
+        pw_pick_loop: WHILE @pw_cap > 0 AND @pw_assigned_total < @pw_total_sites DO
+            SET @pw_pick_emp = (
+                SELECT emp_code FROM tmp_pw_alloc
+                WHERE join_date <= @pw_slot_date AND assigned < site_count
+                  AND emp_code <> @pw_last_emp
+                  AND emp_code <> @pw_today1 AND emp_code <> @pw_today2
+                ORDER BY assigned / site_count ASC, assigned ASC, join_date ASC, emp_code ASC
+                LIMIT 1);
+            IF @pw_pick_emp IS NULL THEN
+                SET @pw_pick_emp = (
+                    SELECT emp_code FROM tmp_pw_alloc
+                    WHERE join_date <= @pw_slot_date AND assigned < site_count
+                      AND emp_code <> @pw_today1 AND emp_code <> @pw_today2
+                    ORDER BY assigned / site_count ASC, assigned ASC, join_date ASC, emp_code ASC
+                    LIMIT 1);
+            END IF;
+            IF @pw_pick_emp IS NULL THEN
+                LEAVE pw_pick_loop;
+            END IF;
+            SET @pw_pick_assigned = (
+                SELECT assigned FROM tmp_pw_alloc WHERE emp_code = @pw_pick_emp);
+            INSERT INTO tmp_pw_schedule (emp_code, site_idx, event_dt) VALUES (
+                @pw_pick_emp, @pw_pick_assigned,
+                DATE_ADD(CONCAT(@pw_slot_date, ' 07:00:00'),
+                         INTERVAL MOD(CRC32(CONCAT('pwmin-', @pw_assigned_total)), 720) MINUTE));
+            UPDATE tmp_pw_alloc SET assigned = assigned + 1 WHERE emp_code = @pw_pick_emp;
+            SET @pw_assigned_total = @pw_assigned_total + 1;
+            SET @pw_last_emp = @pw_pick_emp;
+            IF @pw_today1 = '' THEN
+                SET @pw_today1 = @pw_pick_emp;
+            ELSE
+                SET @pw_today2 = @pw_pick_emp;
+            END IF;
+            SET @pw_cap = @pw_cap - 1;
+        END WHILE pw_pick_loop;
+        SET @pw_slot_date = DATE_ADD(@pw_slot_date, INTERVAL 1 DAY);
+    END LOOP pw_day_loop;
+    DROP TEMPORARY TABLE tmp_pw_alloc;
 
 OPEN cur_users;
 user_loop: LOOP
@@ -1818,9 +2077,15 @@ user_loop: LOOP
             offer_letter_date, document_needed, document_submitted_date, type_of_document,
             allow_to_show_snoflakes, uacc_ext_next_increment, uacc_ext_next_increment_date, created_date
         ) VALUES (
-            v_ext_id, v_uacc_id, v_uuid, v_join_date, IF(v_conf_date <= @till_date, 1, 0),
-            v_exp, MOD(v_uacc_id, 12), v_conf_date,
-            0, v_join_date, v_prob_end,
+            v_ext_id, v_uacc_id, v_uuid, v_join_date,
+            -- Employment status history dates must never exceed @till_date:
+            -- probation completing after @till_date keeps the employee On
+            -- Probation (no future Confirmation record is generated), and
+            -- the displayed probation end is capped at @till_date.
+            IF(v_conf_date <= DATE(@till_date), 1, 0),
+            v_exp, MOD(v_uacc_id, 12),
+            IF(v_conf_date <= DATE(@till_date), v_conf_date, NULL),
+            0, v_join_date, IF(v_conf_date <= DATE(@till_date), v_prob_end, DATE(@till_date)),
             v_resign_date, v_lwd,
             v_gross, v_gross, @sal_class_id,
             UPPER(CONCAT(v_first, ' ', v_last)), v_bank,
@@ -1854,33 +2119,356 @@ user_loop: LOOP
             1, CONCAT(1 + MOD(v_uacc_id, 3), ' Year'), DATE_ADD(v_join_date, INTERVAL (12 + MOD(v_uacc_id, 24)) MONTH), CONCAT(v_join_date, ' 10:00:00')
         );
 
+        -- -- --------------------------------------------------------------------
+        -- -- D. SNOWFLAKES / PASSWORD MANAGEMENT DATA
+        -- -- --------------------------------------------------------------------
+        -- -- Snowflakes dates come from the sparse allocation schedule built
+        -- -- above (tmp_pw_schedule): 1-2 users per selected date, empty dates
+        -- -- between 1-3 day gaps, independent per-user histories.
+        -- --   @pw_user_pos: 0-based position of this user within the batch.
+        -- SET @pw_user_pos = CAST(SUBSTRING(v_emp_code, 5) AS UNSIGNED) - @sdl_batch_base - 1;
+
+        -- -- Every 5th employee owns a password group with manager as member
+        -- SET @pw_is_group_owner = IF(MOD(v_uacc_id, 5) = 0, 1, 0);
+        -- SET v_pw_grp_id = NULL;
+
+        -- IF @pw_is_group_owner = 1 THEN
+        --     SET v_pw_grp_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM password_group);
+
+        --     INSERT INTO password_group (
+        --         id, title, description, uacc_id, created_by, updated_by,
+        --         created_date, updated_date, is_delete
+        --     ) VALUES (
+        --         v_pw_grp_id,
+        --         CASE v_dept_name
+        --             WHEN 'Sports & Technical' THEN ELT(
+        --                 1 + MOD(v_uacc_id DIV 5, 5),
+        --                 'Sports & Technical',
+        --                 'Team Operations',
+        --                 'Coaching Resources',
+        --                 'Athlete Performance',
+        --                 'Technical Operations'
+        --             )
+        --             WHEN 'Leadership & Administration' THEN ELT(
+        --                 1 + MOD(v_uacc_id DIV 5, 5),
+        --                 'Leadership & Administration',
+        --                 'Executive Management',
+        --                 'Administration Operations',
+        --                 'Strategic Planning',
+        --                 'Corporate Services'
+        --             )
+        --             WHEN 'Medical & Performance' THEN ELT(
+        --                 1 + MOD(v_uacc_id DIV 5, 5),
+        --                 'Medical & Performance',
+        --                 'Medical Records',
+        --                 'Sports Medicine',
+        --                 'Fitness & Wellness',
+        --                 'Performance Analysis'
+        --             )
+        --             WHEN 'Finance' THEN ELT(
+        --                 1 + MOD(v_uacc_id DIV 5, 5),
+        --                 'Finance',
+        --                 'Accounts & Payroll',
+        --                 'Budget Management',
+        --                 'Financial Operations',
+        --                 'Audit & Compliance'
+        --             )
+        --             ELSE CONCAT(v_dept_name, ' Operations')
+        --         END,
+        --         CONCAT('Shared team credentials for ', v_dept_name),
+        --         v_uacc_id, v_uacc_id, v_uacc_id,
+        --         CONCAT(v_join_date, ' 10:00:00'),
+        --         CONCAT(v_join_date, ' 10:00:00'), 0
+        --     );
+
+        --     INSERT INTO password_group_users (
+        --         password_group_id, uacc_id, user_role, created_by, updated_by,
+        --         created_date, updated_date, is_delete
+        --     ) VALUES (
+        --         v_pw_grp_id, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+        --         CONCAT(v_join_date, ' 10:00:00'),
+        --         CONCAT(v_join_date, ' 10:00:00'), 0
+        --     );
+
+        --     IF v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
+        --         INSERT INTO password_group_users (
+        --             password_group_id, uacc_id, user_role, created_by, updated_by,
+        --             created_date, updated_date, is_delete
+        --         ) VALUES (
+        --             v_pw_grp_id, v_mgr_uacc_id, 0, v_uacc_id, v_uacc_id,
+        --             CONCAT(v_join_date, ' 10:00:00'),
+        --             CONCAT(v_join_date, ' 10:00:00'), 0
+        --         );
+        --     END IF;
+        -- END IF;
+
+        -- -- Snowflakes: Generate 4-5 unique website accounts per employee.
+        -- -- Count follows the batch position, matching tmp_pw_schedule.
+        -- SET @pw_site_count = 4 + MOD(@pw_user_pos, 2);  -- 4 or 5 records per user
+        -- SET @pw_site_idx = 0;
+
+        -- -- Extended pool of services for variety (30 services)
+        -- SET @pw_services = 'Gmail,Microsoft Outlook,Yahoo Mail,Apple iCloud,AOL Mail,ProtonMail,Zoho Mail,Fastmail,GMX Mail,Mail.com,LinkedIn,Twitter,X,Facebook,Instagram,GitHub,GitLab,Bitbucket,Stack Overflow,Reddit,Discord,Slack,Microsoft Teams,Zoom,Google Drive,Dropbox,OneDrive,Box,iCloud Drive,Notion';
+
+        -- WHILE @pw_site_idx < @pw_site_count DO
+        --     SET @pw_service_idx = MOD(v_uacc_id * 17 + @pw_site_idx * 7, 30) + 1;
+        --     SET @pw_service_name = TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(@pw_services, ',', @pw_service_idx), ',', -1));
+        --     SET @pw_service_domain = LOWER(REPLACE(REPLACE(@pw_service_name, ' ', ''), '.', ''));
+            
+        --     -- Map service to actual domain
+        --     SET @pw_url = CASE @pw_service_name
+        --         WHEN 'Gmail' THEN 'https://gmail.com'
+        --         WHEN 'Microsoft Outlook' THEN 'https://outlook.live.com'
+        --         WHEN 'Yahoo Mail' THEN 'https://mail.yahoo.com'
+        --         WHEN 'Apple iCloud' THEN 'https://icloud.com'
+        --         WHEN 'AOL Mail' THEN 'https://mail.aol.com'
+        --         WHEN 'ProtonMail' THEN 'https://proton.me'
+        --         WHEN 'Zoho Mail' THEN 'https://mail.zoho.com'
+        --         WHEN 'Fastmail' THEN 'https://fastmail.com'
+        --         WHEN 'GMX Mail' THEN 'https://gmx.com'
+        --         WHEN 'Mail.com' THEN 'https://mail.com'
+        --         WHEN 'LinkedIn' THEN 'https://linkedin.com'
+        --         WHEN 'Twitter' THEN 'https://twitter.com'
+        --         WHEN 'X' THEN 'https://x.com'
+        --         WHEN 'Facebook' THEN 'https://facebook.com'
+        --         WHEN 'Instagram' THEN 'https://instagram.com'
+        --         WHEN 'GitHub' THEN 'https://github.com'
+        --         WHEN 'GitLab' THEN 'https://gitlab.com'
+        --         WHEN 'Bitbucket' THEN 'https://bitbucket.org'
+        --         WHEN 'Stack Overflow' THEN 'https://stackoverflow.com'
+        --         WHEN 'Reddit' THEN 'https://reddit.com'
+        --         WHEN 'Discord' THEN 'https://discord.com'
+        --         WHEN 'Slack' THEN 'https://slack.com'
+        --         WHEN 'Microsoft Teams' THEN 'https://teams.microsoft.com'
+        --         WHEN 'Zoom' THEN 'https://zoom.us'
+        --         WHEN 'Google Drive' THEN 'https://drive.google.com'
+        --         WHEN 'Dropbox' THEN 'https://dropbox.com'
+        --         WHEN 'OneDrive' THEN 'https://onedrive.live.com'
+        --         WHEN 'Box' THEN 'https://box.com'
+        --         WHEN 'iCloud Drive' THEN 'https://icloud.com'
+        --         WHEN 'Notion' THEN 'https://notion.so'
+        --         ELSE 'https://example.com'
+        --     END;
+
+        --     SET @pw_record_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
+        --     -- Name: just the service name (e.g., "OneDrive" instead of "OneDrive SDL-299-2")
+        --     SET @pw_name = @pw_service_name;
+        --     -- Username: firstname.lastname (e.g., "atlas.robinson" instead of "atlas.robinson_4_y")
+        --     SET @pw_username = CONCAT(LOWER(v_first), '.', LOWER(v_last));
+        --     SET @pw_password = CONCAT(
+        --         ELT(1 + MOD(v_uacc_id + @pw_site_idx * 3, 4), UPPER(LEFT(v_first, 1)), UPPER(LEFT(v_last, 1)), LOWER(LEFT(v_first, 1)), LOWER(LEFT(v_last, 1))),
+        --         ELT(1 + MOD(v_uacc_id + @pw_site_idx * 5, 4), UPPER(SUBSTRING(v_last, 2, 1)), LOWER(SUBSTRING(v_first, 2, 1)), UPPER(SUBSTRING(v_first, 2, 1)), LOWER(SUBSTRING(v_last, 2, 1))),
+        --         LPAD(MOD(v_uacc_id * (7919 + @pw_site_idx * 113) + @pw_site_idx * 3571, 1000000), 6, '0'),
+        --         ELT(1 + MOD(v_uacc_id + @pw_site_idx * 7, 10), '!', '@', '#', '$', '%', '^', '&', '*', '?', '~'),
+        --         CHAR(48 + MOD(v_uacc_id * 13 + @pw_site_idx * 17, 10)),
+        --         CHAR(97 + MOD(v_uacc_id * 19 + @pw_site_idx * 23, 26))
+        --     );
+        --     SET @pw_favourite = IF(MOD(v_uacc_id + @pw_site_idx, 4) = 0, 1, 0);
+        --     -- Creation datetime from the sparse allocation schedule (see
+        --     -- tmp_pw_schedule builder): seeded date/time per record with
+        --     -- rotating users, so the listing shows a different user on
+        --     -- (almost) every row, irregular 1-3 day gaps with empty dates,
+        --     -- and morning/afternoon/evening times varying by user. Updated
+        --     -- is seeded after creation on the same calendar date.
+        --     -- SET @pw_created_time = COALESCE(
+        --     --     (SELECT event_dt FROM tmp_pw_schedule
+        --     --      WHERE CONVERT(emp_code USING utf8mb4) = CONVERT(v_emp_code USING utf8mb4)
+        --     --        AND site_idx = @pw_site_idx),
+        --     --     CONCAT(v_join_date, ' 10:00:00'));
+        --     -- SET @pw_updated_time = DATE_ADD(@pw_created_time, INTERVAL LEAST(
+        --     --     MOD(CRC32(CONCAT(v_emp_code, '-', @pw_site_idx, '-upd')), 600),
+        --     --     TIMESTAMPDIFF(MINUTE, @pw_created_time, CONCAT(DATE(@pw_created_time), ' 23:59:59'))) MINUTE);
+
+        --     -- Generate naturally distributed Snowflakes dates
+        --     -- Each employee/password combination gets a deterministic date.
+
+        --     SET @pw_span_days = GREATEST(
+        --         DATEDIFF(DATE(@till_date), DATE(v_join_date)),
+        --         0
+        --     );
+
+        --     -- Generate an irregular date within the employee's employment period
+        --     SET @pw_offset_days = MOD(
+        --         CRC32(CONCAT(v_emp_code, '-', @pw_site_idx, '-snowflake-date')),
+        --         @pw_span_days + 1
+        --     );
+
+        --     SET @pw_created_date = DATE_SUB(
+        --         DATE(@till_date),
+        --         INTERVAL @pw_offset_days DAY
+        --     );
+
+        --     -- Vary creation time between 08:00 AM and 08:59 PM
+        --     SET @pw_created_time = TIMESTAMP(
+        --         @pw_created_date,
+        --         MAKETIME(
+        --             8 + MOD(
+        --                 CRC32(CONCAT(v_emp_code, '-', @pw_site_idx, '-hour')),
+        --                 13
+        --             ),
+        --             MOD(
+        --                 CRC32(CONCAT(v_emp_code, '-', @pw_site_idx, '-minute')),
+        --                 60
+        --             ),
+        --             0
+        --         )
+        --     );
+
+        --     -- Updated time: 0–180 minutes after creation, same day
+        --     SET @pw_updated_time = DATE_ADD(
+        --         @pw_created_time,
+        --         INTERVAL LEAST(
+        --             MOD(
+        --                 CRC32(CONCAT(v_emp_code, '-', @pw_site_idx, '-update')),
+        --                 181
+        --             ),
+        --             TIMESTAMPDIFF(
+        --                 MINUTE,
+        --                 @pw_created_time,
+        --                 CONCAT(@pw_created_date, ' 23:59:59')
+        --             ),
+        --             GREATEST(
+        --                 TIMESTAMPDIFF(
+        --                     MINUTE,
+        --                     @pw_created_time,
+        --                     CONCAT(DATE(@till_date), ' 23:59:59')
+        --                 ),
+        --                 0
+        --             )
+        --         ) MINUTE
+        --     );
+
+        --     INSERT INTO passwords (
+        --         id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
+        --         favourite, created_by, updated_by, created_date, updated_date, is_delete
+        --     ) VALUES (
+        --         @pw_record_id,
+        --         @pw_name,
+        --         @pw_username,
+        --         @pw_password,
+        --         @pw_url,
+        --         CONCAT('Personal ', @pw_service_name, ' account for ', v_first, ' ', v_last),
+        --         v_uacc_id, v_pw_grp_id, NULL,
+        --         @pw_favourite, v_uacc_id, v_uacc_id,
+        --         @pw_created_time, @pw_updated_time, 0
+        --     );
+
+        --     -- Add to favourites for some records
+        --     IF @pw_favourite = 1 THEN
+        --         INSERT INTO password_favourites (
+        --             fav_password_creation_id, fav_password_group_id, fav_uacc_id, fav_status,
+        --             created_by, updated_by, created_date, updated_date, is_delete
+        --         ) VALUES (
+        --             @pw_record_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+        --             @pw_created_time, @pw_updated_time, 0
+        --         );
+        --     END IF;
+
+        --     -- Share with manager for first record
+        --     IF @pw_site_idx = 0 AND v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
+        --         SET @pw_share_id = (SELECT COALESCE(MAX(share_id), 900000) + 1 FROM password_shares);
+        --         INSERT INTO password_shares (
+        --             share_id, password_creation_id, password_group_id, to_uacc_id, from_uacc_id,
+        --             password_permission, created_by, updated_by, created_date, updated_date, is_delete
+        --         ) VALUES (
+        --             @pw_share_id, @pw_record_id, NULL, v_mgr_uacc_id, v_uacc_id, 2,
+        --             v_uacc_id, v_uacc_id, @pw_created_time, @pw_created_time, 0
+        --         );
+        --     END IF;
+
+        --     -- Share all passwords with admin (if admin is not the owner and not the manager)
+        --     IF @admin_id IS NOT NULL AND @admin_id != v_uacc_id AND @admin_id != v_mgr_uacc_id THEN
+        --         SET @pw_admin_share_id = (SELECT COALESCE(MAX(share_id), 900000) + 1 FROM password_shares);
+        --         INSERT INTO password_shares (
+        --             share_id, password_creation_id, password_group_id, to_uacc_id, from_uacc_id,
+        --             password_permission, created_by, updated_by, created_date, updated_date, is_delete
+        --         ) VALUES (
+        --             @pw_admin_share_id, @pw_record_id, NULL, @admin_id, v_uacc_id, 3,
+        --             v_uacc_id, v_uacc_id, @pw_created_time, @pw_created_time, 0
+        --         );
+        --     END IF;
+
+        --     SET @pw_site_idx = @pw_site_idx + 1;
+        -- END WHILE;
+
+        -- -- Role / group: assign strictly based on designation in user_group_users (non-admin only)
+        -- IF v_desg_name IN ('HR Manager', 'HR Executive') THEN
+        --     SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'hr' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @hr_group_id);
+        -- ELSEIF v_desg_name IN ('General Manager', 'Operations Manager') THEN
+        --     SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'manager' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @mgr_group_id);
+        -- ELSE
+        --     SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'employee' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @emp_group_id);
+        -- END IF;
+
+        -- IF NOT EXISTS (
+        --     SELECT 1 FROM user_group_users ugu
+        --     WHERE ugu.ugrpu_uacc_fk = v_uacc_id
+        --       AND ugu.ugrpu_ugrp_fk = v_grp_id
+        --       AND ugu.is_delete = 0
+        -- ) THEN
+        --     SET v_ugrpu_id = (SELECT COALESCE(MAX(ugrpu_id), 900000) + 1 FROM user_group_users);
+        --     INSERT INTO user_group_users (ugrpu_id, ugrpu_uacc_fk, ugrpu_ugrp_fk, description, is_delete, created_by, updated_by, created_date)
+        --     VALUES (v_ugrpu_id, v_uacc_id, v_grp_id, 'Assigned during HRMS data load', 0, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'));
+        -- END IF;
+
+        -- -- Skills
+        -- INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
+        -- SELECT sm.id, v_uacc_id, v_exp,
+        --        CASE MOD(v_uacc_id + sm.id, 5) WHEN 0 THEN '3.5' WHEN 1 THEN '4.0' WHEN 2 THEN '4.5' WHEN 3 THEN '5.0' ELSE '3.0' END,
+        --        CONCAT('Applied ', LOWER(sm.name), ' in US-based SDL sports operations with ', v_exp, ' years of hands-on experience.'),
+        --        1, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+        -- FROM skill_masters sm WHERE sm.dep_id = v_dept_id AND sm.is_delete = 0 LIMIT 3;
+
+        -- -- Resignation + Snowflake handover
+        -- IF v_is_resigned = 1 THEN
+        --     SET v_resign_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM resignation_master);
+        --     INSERT INTO resignation_master (
+        --         id, uacc_id, uacc_ext_resig_status, resign_ext_resignation_date,
+        --         uacc_ext_resig_sys_notice_last_date, uacc_ext_resign_approver_uacc_id,
+        --         uacc_ext_resig_approved_date, uacc_ext_resig_approve_notice_last_date,
+        --         uacc_ext_resign_reason, uacc_ext_resign_comment, uacc_ext_last_date,
+        --         notice_period_served, created_by, updated_by, created_date, updated_date, is_delete,
+        --         is_activated_exit_form, add_all_pass, remove_server_access, committed_in_git,
+        --         punch_card_return, all_hardware_return, document_provided, is_exit_form_submit
+        --     ) VALUES (
+        --         v_resign_id, v_uacc_id, 1, v_resign_date, v_lwd, v_mgr_uacc_id,
+        --         DATE_ADD(v_resign_date, INTERVAL 1 DAY), v_lwd,
+        --         '1', 'Pursuing higher studies / career growth opportunity.', v_lwd,
+        --         1, v_uacc_id, v_mgr_uacc_id, CONCAT(v_resign_date, ' 10:00:00'), CONCAT(v_lwd, ' 18:00:00'), 0,
+        --         1, 1, 1, 1, 1, 1, 1, 1
+        --     );
+
+        --     INSERT INTO assign_snowflakes_user (assign_uacc_id, resign_uacc_id, resign_id, status, created_by, updated_by, created_date, updated_date, is_delete)
+        --     VALUES (v_mgr_uacc_id, v_uacc_id, v_resign_id, 1, @admin_id, @admin_id, CONCAT(v_resign_date, ' 12:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0);
+        -- END IF;
+
+
         -- --------------------------------------------------------------------
         -- D. SNOWFLAKES / PASSWORD MANAGEMENT DATA
         -- --------------------------------------------------------------------
-        -- Snowflakes listing distribution (listing sorts by updated_date DESC):
-        --   * A user's entries are spread between their join date and
-        --     30 days before @till_date, each on a different date.
-        --   * The last 30 days are reserved: one entry per day, each from a
-        --     different user, so the first page always shows different users.
-        --   @pw_user_pos: 0-based position of this user within the batch.
-        SET @pw_user_pos = CAST(SUBSTRING(v_emp_code, 5) AS UNSIGNED) - @sdl_batch_base - 1;
-        -- Window start is capped so users who joined close to @till_date
-        -- still get past-dated entries.
-        SET @pw_start_date = LEAST(v_join_date, DATE_SUB(@till_date, INTERVAL 60 DAY));
-        SET @pw_window_days = DATEDIFF(DATE_SUB(@till_date, INTERVAL 30 DAY), @pw_start_date);
 
-        -- Every 5th employee owns a password group with manager as member
+        -- Position of this employee within the current batch.
+        SET @pw_user_pos =
+            CAST(SUBSTRING(v_emp_code, 5) AS UNSIGNED)
+            - @sdl_batch_base - 1;
+
+        -- Every 5th employee owns a password group with manager as member.
         SET @pw_is_group_owner = IF(MOD(v_uacc_id, 5) = 0, 1, 0);
         SET v_pw_grp_id = NULL;
 
         IF @pw_is_group_owner = 1 THEN
-            SET v_pw_grp_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM password_group);
+
+            SET v_pw_grp_id = (
+                SELECT COALESCE(MAX(id), 900000) + 1
+                FROM password_group
+            );
 
             INSERT INTO password_group (
                 id, title, description, uacc_id, created_by, updated_by,
                 created_date, updated_date, is_delete
             ) VALUES (
                 v_pw_grp_id,
+
                 CASE v_dept_name
                     WHEN 'Sports & Technical' THEN ELT(
                         1 + MOD(v_uacc_id DIV 5, 5),
@@ -1890,6 +2478,7 @@ user_loop: LOOP
                         'Athlete Performance',
                         'Technical Operations'
                     )
+
                     WHEN 'Leadership & Administration' THEN ELT(
                         1 + MOD(v_uacc_id DIV 5, 5),
                         'Leadership & Administration',
@@ -1898,6 +2487,7 @@ user_loop: LOOP
                         'Strategic Planning',
                         'Corporate Services'
                     )
+
                     WHEN 'Medical & Performance' THEN ELT(
                         1 + MOD(v_uacc_id DIV 5, 5),
                         'Medical & Performance',
@@ -1906,6 +2496,7 @@ user_loop: LOOP
                         'Fitness & Wellness',
                         'Performance Analysis'
                     )
+
                     WHEN 'Finance' THEN ELT(
                         1 + MOD(v_uacc_id DIV 5, 5),
                         'Finance',
@@ -1914,49 +2505,95 @@ user_loop: LOOP
                         'Financial Operations',
                         'Audit & Compliance'
                     )
+
                     ELSE CONCAT(v_dept_name, ' Operations')
                 END,
+
                 CONCAT('Shared team credentials for ', v_dept_name),
-                v_uacc_id, v_uacc_id, v_uacc_id,
+                v_uacc_id,
+                v_uacc_id,
+                v_uacc_id,
                 CONCAT(v_join_date, ' 10:00:00'),
-                CONCAT(v_join_date, ' 10:00:00'), 0
+                CONCAT(v_join_date, ' 10:00:00'),
+                0
             );
 
             INSERT INTO password_group_users (
                 password_group_id, uacc_id, user_role, created_by, updated_by,
                 created_date, updated_date, is_delete
             ) VALUES (
-                v_pw_grp_id, v_uacc_id, 1, v_uacc_id, v_uacc_id,
+                v_pw_grp_id,
+                v_uacc_id,
+                1,
+                v_uacc_id,
+                v_uacc_id,
                 CONCAT(v_join_date, ' 10:00:00'),
-                CONCAT(v_join_date, ' 10:00:00'), 0
+                CONCAT(v_join_date, ' 10:00:00'),
+                0
             );
 
-            IF v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
+            IF v_mgr_uacc_id IS NOT NULL
+            AND v_mgr_uacc_id != v_uacc_id THEN
+
                 INSERT INTO password_group_users (
                     password_group_id, uacc_id, user_role, created_by, updated_by,
                     created_date, updated_date, is_delete
                 ) VALUES (
-                    v_pw_grp_id, v_mgr_uacc_id, 0, v_uacc_id, v_uacc_id,
+                    v_pw_grp_id,
+                    v_mgr_uacc_id,
+                    0,
+                    v_uacc_id,
+                    v_uacc_id,
                     CONCAT(v_join_date, ' 10:00:00'),
-                    CONCAT(v_join_date, ' 10:00:00'), 0
+                    CONCAT(v_join_date, ' 10:00:00'),
+                    0
                 );
+
             END IF;
+
         END IF;
 
-        -- Snowflakes: Generate 4-5 unique website accounts per employee
-        -- Using a deterministic but varied approach based on user ID
-        SET @pw_site_count = 4 + MOD(v_uacc_id, 2);  -- 4 or 5 records per user
+
+        -- --------------------------------------------------------------------
+        -- SNOWFLAKES PASSWORD RECORDS
+        -- Generate 4-5 unique website accounts per employee.
+        -- --------------------------------------------------------------------
+
+        SET @pw_site_count = 4 + MOD(@pw_user_pos, 2);
         SET @pw_site_idx = 0;
 
-        -- Extended pool of services for variety (30 services)
-        SET @pw_services = 'Gmail,Microsoft Outlook,Yahoo Mail,Apple iCloud,AOL Mail,ProtonMail,Zoho Mail,Fastmail,GMX Mail,Mail.com,LinkedIn,Twitter,X,Facebook,Instagram,GitHub,GitLab,Bitbucket,Stack Overflow,Reddit,Discord,Slack,Microsoft Teams,Zoom,Google Drive,Dropbox,OneDrive,Box,iCloud Drive,Notion';
+        SET @pw_services =
+        'Gmail,Microsoft Outlook,Yahoo Mail,Apple iCloud,AOL Mail,ProtonMail,Zoho Mail,Fastmail,GMX Mail,Mail.com,LinkedIn,Twitter,X,Facebook,Instagram,GitHub,GitLab,Bitbucket,Stack Overflow,Reddit,Discord,Slack,Microsoft Teams,Zoom,Google Drive,Dropbox,OneDrive,Box,iCloud Drive,Notion';
+
 
         WHILE @pw_site_idx < @pw_site_count DO
-            SET @pw_service_idx = MOD(v_uacc_id * 17 + @pw_site_idx * 7, 30) + 1;
-            SET @pw_service_name = TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(@pw_services, ',', @pw_service_idx), ',', -1));
-            SET @pw_service_domain = LOWER(REPLACE(REPLACE(@pw_service_name, ' ', ''), '.', ''));
-            
-            -- Map service to actual domain
+
+            -- Select service.
+            SET @pw_service_idx =
+                MOD(v_uacc_id * 17 + @pw_site_idx * 7, 30) + 1;
+
+            SET @pw_service_name = TRIM(
+                SUBSTRING_INDEX(
+                    SUBSTRING_INDEX(
+                        @pw_services,
+                        ',',
+                        @pw_service_idx
+                    ),
+                    ',',
+                    -1
+                )
+            );
+
+            SET @pw_service_domain = LOWER(
+                REPLACE(
+                    REPLACE(@pw_service_name, ' ', ''),
+                    '.',
+                    ''
+                )
+            );
+
+
+            -- Map service to actual domain.
             SET @pw_url = CASE @pw_service_name
                 WHEN 'Gmail' THEN 'https://gmail.com'
                 WHEN 'Microsoft Outlook' THEN 'https://outlook.live.com'
@@ -1991,154 +2628,500 @@ user_loop: LOOP
                 ELSE 'https://example.com'
             END;
 
-            SET @pw_record_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM passwords);
-            -- Name: just the service name (e.g., "OneDrive" instead of "OneDrive SDL-299-2")
+
+            -- Generate password record ID.
+            SET @pw_record_id = (
+                SELECT COALESCE(MAX(id), 900000) + 1
+                FROM passwords
+            );
+
+            -- Service name.
             SET @pw_name = @pw_service_name;
-            -- Username: firstname.lastname (e.g., "atlas.robinson" instead of "atlas.robinson_4_y")
-            SET @pw_username = CONCAT(LOWER(v_first), '.', LOWER(v_last));
+
+            -- Username.
+            SET @pw_username = CONCAT(
+                LOWER(v_first),
+                '.',
+                LOWER(v_last)
+            );
+
+            -- Password.
             SET @pw_password = CONCAT(
-                ELT(1 + MOD(v_uacc_id + @pw_site_idx * 3, 4), UPPER(LEFT(v_first, 1)), UPPER(LEFT(v_last, 1)), LOWER(LEFT(v_first, 1)), LOWER(LEFT(v_last, 1))),
-                ELT(1 + MOD(v_uacc_id + @pw_site_idx * 5, 4), UPPER(SUBSTRING(v_last, 2, 1)), LOWER(SUBSTRING(v_first, 2, 1)), UPPER(SUBSTRING(v_first, 2, 1)), LOWER(SUBSTRING(v_last, 2, 1))),
-                LPAD(MOD(v_uacc_id * (7919 + @pw_site_idx * 113) + @pw_site_idx * 3571, 1000000), 6, '0'),
-                ELT(1 + MOD(v_uacc_id + @pw_site_idx * 7, 10), '!', '@', '#', '$', '%', '^', '&', '*', '?', '~'),
+                ELT(
+                    1 + MOD(v_uacc_id + @pw_site_idx * 3, 4),
+                    UPPER(LEFT(v_first, 1)),
+                    UPPER(LEFT(v_last, 1)),
+                    LOWER(LEFT(v_first, 1)),
+                    LOWER(LEFT(v_last, 1))
+                ),
+
+                ELT(
+                    1 + MOD(v_uacc_id + @pw_site_idx * 5, 4),
+                    UPPER(SUBSTRING(v_last, 2, 1)),
+                    LOWER(SUBSTRING(v_first, 2, 1)),
+                    UPPER(SUBSTRING(v_first, 2, 1)),
+                    LOWER(SUBSTRING(v_last, 2, 1))
+                ),
+
+                LPAD(
+                    MOD(
+                        v_uacc_id * (7919 + @pw_site_idx * 113)
+                            + @pw_site_idx * 3571,
+                        1000000
+                    ),
+                    6,
+                    '0'
+                ),
+
+                ELT(
+                    1 + MOD(v_uacc_id + @pw_site_idx * 7, 10),
+                    '!', '@', '#', '$', '%', '^', '&', '*', '?', '~'
+                ),
+
                 CHAR(48 + MOD(v_uacc_id * 13 + @pw_site_idx * 17, 10)),
                 CHAR(97 + MOD(v_uacc_id * 19 + @pw_site_idx * 23, 26))
             );
-            SET @pw_favourite = IF(MOD(v_uacc_id + @pw_site_idx, 4) = 0, 1, 0);
-            -- Vary created times slightly per record to look realistic (minutes apart)
-            -- SET @pw_minute_offset = MOD(v_uacc_id * 7 + @pw_site_idx * 11, 45);
-            -- SET @pw_created_time = CONCAT(v_join_date, ' ', LPAD(9 + MOD(v_uacc_id + @pw_site_idx * 2, 8), 2, '0'), ':', LPAD(@pw_minute_offset, 2, '0'), ':00');
-            -- SET @pw_updated_time = CONCAT(v_join_date, ' ', LPAD(9 + MOD(v_uacc_id + @pw_site_idx * 2, 8), 2, '0'), ':', LPAD(@pw_minute_offset + 5, 2, '0'), ':00');
-            -- Generate a different timestamp for every password entry
-            SET @pw_minute_offset = MOD(
-                v_uacc_id * 7 + @pw_site_idx * 11 + @pw_record_id * 13,
-                480
+
+            SET @pw_favourite =
+                IF(MOD(v_uacc_id + @pw_site_idx, 4) = 0, 1, 0);
+
+
+            -- ----------------------------------------------------------------
+            -- CREATED / UPDATED DATE FROM GLOBAL SCHEDULE
+            -- ----------------------------------------------------------------
+
+            SET @pw_created_time = COALESCE(
+                (
+                    SELECT event_dt
+                    FROM tmp_pw_schedule
+                    WHERE CONVERT(emp_code USING utf8mb4)
+                            = CONVERT(v_emp_code USING utf8mb4)
+                    AND site_idx = @pw_site_idx
+                    LIMIT 1
+                ),
+                TIMESTAMP(v_join_date, '10:00:00')
             );
-            -- Each entry gets its own slice of the user's window, with a varied
-            -- position inside the slice so users do not move in lockstep.
-            SET @pw_candidate_date = DATE_ADD(@pw_start_date, INTERVAL FLOOR(
-                @pw_window_days * (@pw_site_idx + MOD(v_uacc_id * 37 + @pw_site_idx * 53, 100) / 100) / @pw_site_count
-            ) DAY);
-            -- 30 users spread across the batch put their latest entry in the
-            -- reserved last 30 days (one per day). The earliest joiners are
-            -- left out because 05_nims_resignation_data.sql resigns them.
-            SET @pw_recent_date = DATE_SUB(@till_date, INTERVAL (@pw_user_pos DIV 33) DAY);
-            IF @pw_site_idx = @pw_site_count - 1
-               AND MOD(@pw_user_pos, 33) = 17 AND @pw_user_pos DIV 33 < 30
-               AND v_join_date BETWEEN DATE_ADD(DATE(@base_date), INTERVAL 1 YEAR) AND @pw_recent_date THEN
-                SET @pw_candidate_date = @pw_recent_date;
-            END IF;
-            -- Generate created timestamp
-            SET @pw_created_time = DATE_ADD(
-                CONCAT(@pw_candidate_date, ' 09:00:00'),
-                INTERVAL @pw_minute_offset MINUTE
+
+            -- Updated time is 0-180 minutes after creation.
+            -- Keep it on the same calendar date.
+            SET @pw_updated_time = DATE_ADD(
+                @pw_created_time,
+                INTERVAL LEAST(
+                    MOD(
+                        CRC32(
+                            CONCAT(
+                                v_emp_code,
+                                '-',
+                                @pw_site_idx,
+                                '-snowflake-update'
+                            )
+                        ),
+                        181
+                    ),
+
+                    TIMESTAMPDIFF(
+                        MINUTE,
+                        @pw_created_time,
+                        CONCAT(DATE(@pw_created_time), ' 23:59:59')
+                    ),
+
+                    GREATEST(
+                        TIMESTAMPDIFF(
+                            MINUTE,
+                            @pw_created_time,
+                            CONCAT(DATE(@till_date), ' 23:59:59')
+                        ),
+                        0
+                    )
+                ) MINUTE
             );
-            -- Use the same timestamp for updated_date
-            SET @pw_updated_time = @pw_created_time;
+
+
+            -- ----------------------------------------------------------------
+            -- INSERT PASSWORD
+            -- ----------------------------------------------------------------
 
             INSERT INTO passwords (
-                id, name, user_name, password, url, description, uacc_id, is_group_id, is_group_permission,
-                favourite, created_by, updated_by, created_date, updated_date, is_delete
+                id, name, user_name, password, url, description,
+                uacc_id, is_group_id, is_group_permission,
+                favourite, created_by, updated_by,
+                created_date, updated_date, is_delete
             ) VALUES (
                 @pw_record_id,
                 @pw_name,
                 @pw_username,
                 @pw_password,
                 @pw_url,
-                CONCAT('Personal ', @pw_service_name, ' account for ', v_first, ' ', v_last),
-                v_uacc_id, v_pw_grp_id, NULL,
-                @pw_favourite, v_uacc_id, v_uacc_id,
-                @pw_created_time, @pw_updated_time, 0
+
+                CONCAT(
+                    'Personal ',
+                    @pw_service_name,
+                    ' account for ',
+                    v_first,
+                    ' ',
+                    v_last
+                ),
+
+                v_uacc_id,
+                v_pw_grp_id,
+                NULL,
+
+                @pw_favourite,
+                v_uacc_id,
+                v_uacc_id,
+
+                @pw_created_time,
+                @pw_updated_time,
+                0
             );
 
-            -- Add to favourites for some records
+
+            -- ----------------------------------------------------------------
+            -- ADD TO FAVOURITES
+            -- ----------------------------------------------------------------
+
             IF @pw_favourite = 1 THEN
+
                 INSERT INTO password_favourites (
-                    fav_password_creation_id, fav_password_group_id, fav_uacc_id, fav_status,
-                    created_by, updated_by, created_date, updated_date, is_delete
+                    fav_password_creation_id,
+                    fav_password_group_id,
+                    fav_uacc_id,
+                    fav_status,
+                    created_by,
+                    updated_by,
+                    created_date,
+                    updated_date,
+                    is_delete
                 ) VALUES (
-                    @pw_record_id, NULL, v_uacc_id, 1, v_uacc_id, v_uacc_id,
-                    @pw_created_time, @pw_updated_time, 0
+                    @pw_record_id,
+                    NULL,
+                    v_uacc_id,
+                    1,
+                    v_uacc_id,
+                    v_uacc_id,
+                    @pw_created_time,
+                    @pw_updated_time,
+                    0
                 );
+
             END IF;
 
-            -- Share with manager for first record
-            IF @pw_site_idx = 0 AND v_mgr_uacc_id IS NOT NULL AND v_mgr_uacc_id != v_uacc_id THEN
-                SET @pw_share_id = (SELECT COALESCE(MAX(share_id), 900000) + 1 FROM password_shares);
-                INSERT INTO password_shares (
-                    share_id, password_creation_id, password_group_id, to_uacc_id, from_uacc_id,
-                    password_permission, created_by, updated_by, created_date, updated_date, is_delete
-                ) VALUES (
-                    @pw_share_id, @pw_record_id, NULL, v_mgr_uacc_id, v_uacc_id, 2,
-                    v_uacc_id, v_uacc_id, @pw_created_time, @pw_created_time, 0
+
+            -- ----------------------------------------------------------------
+            -- SHARE FIRST PASSWORD WITH MANAGER
+            -- ----------------------------------------------------------------
+
+            IF @pw_site_idx = 0
+            AND v_mgr_uacc_id IS NOT NULL
+            AND v_mgr_uacc_id != v_uacc_id THEN
+
+                SET @pw_share_id = (
+                    SELECT COALESCE(MAX(share_id), 900000) + 1
+                    FROM password_shares
                 );
+
+                INSERT INTO password_shares (
+                    share_id,
+                    password_creation_id,
+                    password_group_id,
+                    to_uacc_id,
+                    from_uacc_id,
+                    password_permission,
+                    created_by,
+                    updated_by,
+                    created_date,
+                    updated_date,
+                    is_delete
+                ) VALUES (
+                    @pw_share_id,
+                    @pw_record_id,
+                    NULL,
+                    v_mgr_uacc_id,
+                    v_uacc_id,
+                    2,
+                    v_uacc_id,
+                    v_uacc_id,
+                    @pw_created_time,
+                    @pw_created_time,
+                    0
+                );
+
             END IF;
 
-            -- Share all passwords with admin (if admin is not the owner and not the manager)
-            IF @admin_id IS NOT NULL AND @admin_id != v_uacc_id AND @admin_id != v_mgr_uacc_id THEN
-                SET @pw_admin_share_id = (SELECT COALESCE(MAX(share_id), 900000) + 1 FROM password_shares);
-                INSERT INTO password_shares (
-                    share_id, password_creation_id, password_group_id, to_uacc_id, from_uacc_id,
-                    password_permission, created_by, updated_by, created_date, updated_date, is_delete
-                ) VALUES (
-                    @pw_admin_share_id, @pw_record_id, NULL, @admin_id, v_uacc_id, 3,
-                    v_uacc_id, v_uacc_id, @pw_created_time, @pw_created_time, 0
+
+            -- ----------------------------------------------------------------
+            -- SHARE PASSWORD WITH ADMIN
+            -- ----------------------------------------------------------------
+
+            IF @admin_id IS NOT NULL
+            AND @admin_id != v_uacc_id
+            AND @admin_id != v_mgr_uacc_id THEN
+
+                SET @pw_admin_share_id = (
+                    SELECT COALESCE(MAX(share_id), 900000) + 1
+                    FROM password_shares
                 );
+
+                INSERT INTO password_shares (
+                    share_id,
+                    password_creation_id,
+                    password_group_id,
+                    to_uacc_id,
+                    from_uacc_id,
+                    password_permission,
+                    created_by,
+                    updated_by,
+                    created_date,
+                    updated_date,
+                    is_delete
+                ) VALUES (
+                    @pw_admin_share_id,
+                    @pw_record_id,
+                    NULL,
+                    @admin_id,
+                    v_uacc_id,
+                    3,
+                    v_uacc_id,
+                    v_uacc_id,
+                    @pw_created_time,
+                    @pw_created_time,
+                    0
+                );
+
             END IF;
+
 
             SET @pw_site_idx = @pw_site_idx + 1;
+
         END WHILE;
 
-        -- Role / group: assign strictly based on designation in user_group_users (non-admin only)
+
+        -- --------------------------------------------------------------------
+        -- ROLE / GROUP ASSIGNMENT
+        -- --------------------------------------------------------------------
+
         IF v_desg_name IN ('HR Manager', 'HR Executive') THEN
-            SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'hr' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @hr_group_id);
-        ELSEIF v_desg_name IN ('General Manager', 'Operations Manager') THEN
-            SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'manager' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @mgr_group_id);
-        ELSE
-            SET v_grp_id = COALESCE((SELECT ugrp_id FROM user_groups WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'employee' AND ugrp_admin = 0 AND is_delete = 0 LIMIT 1), @emp_group_id);
-        END IF;
 
-        IF NOT EXISTS (
-            SELECT 1 FROM user_group_users ugu
-            WHERE ugu.ugrpu_uacc_fk = v_uacc_id
-              AND ugu.ugrpu_ugrp_fk = v_grp_id
-              AND ugu.is_delete = 0
-        ) THEN
-            SET v_ugrpu_id = (SELECT COALESCE(MAX(ugrpu_id), 900000) + 1 FROM user_group_users);
-            INSERT INTO user_group_users (ugrpu_id, ugrpu_uacc_fk, ugrpu_ugrp_fk, description, is_delete, created_by, updated_by, created_date)
-            VALUES (v_ugrpu_id, v_uacc_id, v_grp_id, 'Assigned during HRMS data load', 0, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'));
-        END IF;
-
-        -- Skills
-        INSERT INTO skill_user_masters (skill_id, uacc_id, experience, rating, description, status, created_by, updated_by, created_date, updated_date, is_delete)
-        SELECT sm.id, v_uacc_id, v_exp,
-               CASE MOD(v_uacc_id + sm.id, 5) WHEN 0 THEN '3.5' WHEN 1 THEN '4.0' WHEN 2 THEN '4.5' WHEN 3 THEN '5.0' ELSE '3.0' END,
-               CONCAT('Applied ', LOWER(sm.name), ' in US-based SDL sports operations with ', v_exp, ' years of hands-on experience.'),
-               1, @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
-        FROM skill_masters sm WHERE sm.dep_id = v_dept_id AND sm.is_delete = 0 LIMIT 3;
-
-        -- Resignation + Snowflake handover
-        IF v_is_resigned = 1 THEN
-            SET v_resign_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM resignation_master);
-            INSERT INTO resignation_master (
-                id, uacc_id, uacc_ext_resig_status, resign_ext_resignation_date,
-                uacc_ext_resig_sys_notice_last_date, uacc_ext_resign_approver_uacc_id,
-                uacc_ext_resig_approved_date, uacc_ext_resig_approve_notice_last_date,
-                uacc_ext_resign_reason, uacc_ext_resign_comment, uacc_ext_last_date,
-                notice_period_served, created_by, updated_by, created_date, updated_date, is_delete,
-                is_activated_exit_form, add_all_pass, remove_server_access, committed_in_git,
-                punch_card_return, all_hardware_return, document_provided, is_exit_form_submit
-            ) VALUES (
-                v_resign_id, v_uacc_id, 1, v_resign_date, v_lwd, v_mgr_uacc_id,
-                DATE_ADD(v_resign_date, INTERVAL 1 DAY), v_lwd,
-                '1', 'Pursuing higher studies / career growth opportunity.', v_lwd,
-                1, v_uacc_id, v_mgr_uacc_id, CONCAT(v_resign_date, ' 10:00:00'), CONCAT(v_lwd, ' 18:00:00'), 0,
-                1, 1, 1, 1, 1, 1, 1, 1
+            SET v_grp_id = COALESCE(
+                (
+                    SELECT ugrp_id
+                    FROM user_groups
+                    WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'hr'
+                    AND ugrp_admin = 0
+                    AND is_delete = 0
+                    LIMIT 1
+                ),
+                @hr_group_id
             );
 
-            INSERT INTO assign_snowflakes_user (assign_uacc_id, resign_uacc_id, resign_id, status, created_by, updated_by, created_date, updated_date, is_delete)
-            VALUES (v_mgr_uacc_id, v_uacc_id, v_resign_id, 1, @admin_id, @admin_id, CONCAT(v_resign_date, ' 12:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0);
+        ELSEIF v_desg_name IN ('General Manager', 'Operations Manager') THEN
+
+            SET v_grp_id = COALESCE(
+                (
+                    SELECT ugrp_id
+                    FROM user_groups
+                    WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'manager'
+                    AND ugrp_admin = 0
+                    AND is_delete = 0
+                    LIMIT 1
+                ),
+                @mgr_group_id
+            );
+
+        ELSE
+
+            SET v_grp_id = COALESCE(
+                (
+                    SELECT ugrp_id
+                    FROM user_groups
+                    WHERE CONVERT(LOWER(ugrp_name) USING utf8mb4) = 'employee'
+                    AND ugrp_admin = 0
+                    AND is_delete = 0
+                    LIMIT 1
+                ),
+                @emp_group_id
+            );
+
         END IF;
+
+
+        IF NOT EXISTS (
+            SELECT 1
+            FROM user_group_users ugu
+            WHERE ugu.ugrpu_uacc_fk = v_uacc_id
+            AND ugu.ugrpu_ugrp_fk = v_grp_id
+            AND ugu.is_delete = 0
+        ) THEN
+
+            SET v_ugrpu_id = (
+                SELECT COALESCE(MAX(ugrpu_id), 900000) + 1
+                FROM user_group_users
+            );
+
+            INSERT INTO user_group_users (
+                ugrpu_id,
+                ugrpu_uacc_fk,
+                ugrpu_ugrp_fk,
+                description,
+                is_delete,
+                created_by,
+                updated_by,
+                created_date
+            ) VALUES (
+                v_ugrpu_id,
+                v_uacc_id,
+                v_grp_id,
+                'Assigned during HRMS data load',
+                0,
+                @admin_id,
+                @admin_id,
+                CONCAT(v_join_date, ' 10:00:00')
+            );
+
+        END IF;
+
+
+        -- --------------------------------------------------------------------
+        -- SKILLS
+        -- --------------------------------------------------------------------
+
+        INSERT INTO skill_user_masters (
+            skill_id,
+            uacc_id,
+            experience,
+            rating,
+            description,
+            status,
+            created_by,
+            updated_by,
+            created_date,
+            updated_date,
+            is_delete
+        )
+        SELECT
+            sm.id,
+            v_uacc_id,
+            v_exp,
+
+            CASE MOD(v_uacc_id + sm.id, 5)
+                WHEN 0 THEN '3.5'
+                WHEN 1 THEN '4.0'
+                WHEN 2 THEN '4.5'
+                WHEN 3 THEN '5.0'
+                ELSE '3.0'
+            END,
+
+            CONCAT(
+                'Applied ',
+                LOWER(sm.name),
+                ' in US-based SDL sports operations with ',
+                v_exp,
+                ' years of hands-on experience.'
+            ),
+
+            1,
+            @admin_id,
+            @admin_id,
+            CONCAT(v_join_date, ' 10:00:00'),
+            CONCAT(v_join_date, ' 10:00:00'),
+            0
+
+        FROM skill_masters sm
+        WHERE sm.dep_id = v_dept_id
+        AND sm.is_delete = 0
+        LIMIT 3;
+
+
+        -- --------------------------------------------------------------------
+        -- RESIGNATION + SNOWFLAKE HANDOVER
+        -- --------------------------------------------------------------------
+
+        IF v_is_resigned = 1 THEN
+
+            SET v_resign_id = (
+                SELECT COALESCE(MAX(id), 900000) + 1
+                FROM resignation_master
+            );
+
+            INSERT INTO resignation_master (
+                id,
+                uacc_id,
+                uacc_ext_resig_status,
+                resign_ext_resignation_date,
+                uacc_ext_resig_sys_notice_last_date,
+                uacc_ext_resign_approver_uacc_id,
+                uacc_ext_resig_approved_date,
+                uacc_ext_resig_approve_notice_last_date,
+                uacc_ext_resign_reason,
+                uacc_ext_resig_comment,
+                uacc_ext_last_date,
+                notice_period_served,
+                created_by,
+                updated_by,
+                created_date,
+                updated_date,
+                is_delete,
+                is_activated_exit_form,
+                add_all_pass,
+                remove_server_access,
+                committed_in_git,
+                punch_card_return,
+                all_hardware_return,
+                document_provided,
+                is_exit_form_submit
+            ) VALUES (
+                v_resign_id,
+                v_uacc_id,
+                1,
+                v_resign_date,
+                v_lwd,
+                v_mgr_uacc_id,
+                DATE_ADD(v_resign_date, INTERVAL 1 DAY),
+                v_lwd,
+                '1',
+                'Pursuing higher studies / career growth opportunity.',
+                v_lwd,
+                1,
+                v_uacc_id,
+                v_mgr_uacc_id,
+                CONCAT(v_resign_date, ' 10:00:00'),
+                CONCAT(v_lwd, ' 18:00:00'),
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            );
+
+
+            INSERT INTO assign_snowflakes_user (
+                assign_uacc_id,
+                resign_uacc_id,
+                resign_id,
+                status,
+                created_by,
+                updated_by,
+                created_date,
+                updated_date,
+                is_delete
+            ) VALUES (
+                v_mgr_uacc_id,
+                v_uacc_id,
+                v_resign_id,
+                1,
+                @admin_id,
+                @admin_id,
+                CONCAT(v_resign_date, ' 12:00:00'),
+                CONCAT(DATE(@till_date), ' 10:00:00'),
+                0
+            );
+
+        END IF;
+
 
         -- --------------------------------------------------------------------
         -- C. LEAVE ENTITLEMENT, APPLICATIONS & AUDIT (Year-wise 2018-2026)
@@ -2178,6 +3161,29 @@ user_loop: LOOP
                 SET @v_is_intern_flag = 0;
             END IF;
 
+            -- Financial-year window actually available to this employee:
+            -- from max(FY start, joining date) to min(FY end, last working
+            -- date, @till_date). All leave dates below are seeded inside it.
+            SET @v_fy_start = DATE(CONCAT(v_fy, '-04-01'));
+            SET @v_fy_end = DATE(CONCAT(v_fy + 1, '-03-31'));
+            SET @v_win_start = GREATEST(@v_fy_start, v_join_date);
+            SET @v_win_end = LEAST(@v_fy_end, IFNULL(v_lwd, DATE(@till_date)), DATE(@till_date));
+            SET @v_win_days = DATEDIFF(@v_win_end, @v_win_start);
+            -- Entitlement row is created at joining (first FY) or shortly
+            -- before the FY starts (later FYs), never all on the join date.
+            SET @v_ld_seed = CONCAT(v_uacc_id, '-', v_fy, '-entitlement');
+            SET @v_ld_dt = DATE_ADD(
+                CONCAT(DATE_SUB(@v_fy_start, INTERVAL MOD(CRC32(@v_ld_seed), 30) DAY), ' 09:00:00'),
+                INTERVAL MOD(CRC32(CONCAT(@v_ld_seed, '_t')), 480) MINUTE);
+            IF @v_fy_start <= v_join_date THEN
+                SET @v_ld_dt = CONCAT(v_join_date, ' 10:00:00');
+            ELSEIF @v_ld_dt < CONCAT(v_join_date, ' 10:00:00') THEN
+                SET @v_ld_dt = CONCAT(v_join_date, ' 10:00:00');
+            END IF;
+            SET @v_ld_updated = LEAST(
+                DATE_ADD(@v_ld_dt, INTERVAL MOD(CRC32(CONCAT(@v_ld_seed, '_u')), 20) DAY),
+                CONCAT(DATE(@till_date), ' 18:00:00'));
+
             SET v_leave_dt_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_details);
             INSERT INTO leave_details (
                 id, uacc_id, start_year, end_year, total_paid_leave, total_sick_leave,
@@ -2187,19 +3193,35 @@ user_loop: LOOP
                 v_leave_dt_id, v_uacc_id, v_fy, v_fy + 1,
                 @v_total_paid, @v_total_sick, @v_total_probation, @v_is_prob,
                 @v_total_intern, @v_is_intern_flag,
-                @admin_id, @admin_id, CONCAT(v_join_date, ' 10:00:00'), CONCAT(v_join_date, ' 10:00:00'), 0
+                @admin_id, @admin_id, @v_ld_dt, @v_ld_updated, 0
             );
 
             -- Leave applications within this financial year (Apr 1 - Mar 31)
             SET @v_num_leaves = MOD(v_uacc_id + v_fy, 4);
             SET @v_leave_counter = 0;
             WHILE @v_leave_counter < @v_num_leaves DO
-                SET @v_month_offset = MOD(v_uacc_id * 7 + v_fy * 11 + @v_leave_counter * 13, 12);
-                SET @v_leave_start = DATE_ADD(CONCAT(v_fy, '-04-01'), INTERVAL @v_month_offset MONTH);
-                SET @v_leave_start = DATE_ADD(@v_leave_start, INTERVAL MOD(v_uacc_id * 5 + @v_leave_counter, 28) DAY);
+                -- Seeded start inside this leave's own slice of the FY
+                -- window (leaves for one employee never overlap and never
+                -- share the MOD(...,12)/MOD(...,28) month/day pattern),
+                -- then rolled forward to the next working day.
+                SET @v_slot_len = FLOOR(@v_win_days / GREATEST(@v_num_leaves, 1));
+                SET @v_leave_start = DATE_ADD(@v_win_start, INTERVAL (
+                    FLOOR(@v_win_days * @v_leave_counter / GREATEST(@v_num_leaves, 1))
+                    + MOD(CRC32(CONCAT(v_uacc_id, '-', v_fy, '-', @v_leave_counter, '-start')),
+                          GREATEST(@v_slot_len - 10, 1))
+                ) DAY);
+                SET @v_push_count = 0;
+                WHILE @v_push_count < 10
+                  AND (DAYOFWEEK(@v_leave_start) IN (1, 7)
+                       OR EXISTS (SELECT 1 FROM holiday_master hm
+                                  WHERE hm.hldm_date = @v_leave_start AND hm.hldm_is_active = 1)) DO
+                    SET @v_leave_start = DATE_ADD(@v_leave_start, INTERVAL 1 DAY);
+                    SET @v_push_count = @v_push_count + 1;
+                END WHILE;
 
-                IF @v_leave_start >= v_join_date AND @v_leave_start < IFNULL(v_lwd, DATE(@till_date)) AND @v_leave_start < CONCAT(v_fy + 1, '-04-01') THEN
-                    SET @v_l_days = 0.5 + MOD(v_uacc_id * 7 + v_fy + @v_leave_counter, 4);
+                IF @v_win_days >= 7 AND @v_leave_start >= @v_win_start AND @v_leave_start <= @v_win_end THEN
+                    SET @v_l_days = ELT(1 + MOD(CRC32(CONCAT(v_uacc_id, '-', v_fy, '-', @v_leave_counter, '-days')), 9),
+                        0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5);
                     SET @v_l_type = IF(MOD(v_uacc_id + v_fy + @v_leave_counter, 3) = 0, 1, 2);
                     IF @v_emp_is_probation = 1 AND MOD(v_uacc_id + v_fy, 2) = 0 THEN
                         SET @v_l_type = 3;
@@ -2208,10 +3230,91 @@ user_loop: LOOP
                         SET @v_l_type = 10;
                     END IF;
 
-                    SET @v_l_reason = ELT(1 + MOD(v_uacc_id + v_fy + @v_leave_counter, 6),
-                        'Personal time off', 'Family event', 'Medical appointment',
-                        'Annual vacation', 'Rest and recovery', 'Sports event attendance');
+                    SET @v_l_reason = CASE @v_l_type
+                        WHEN 1 THEN ELT(1 + MOD(v_uacc_id + v_fy + @v_leave_counter, 12),
+                            'I am experiencing a high fever and need rest.',
+                            'I have severe cold and flu symptoms and am unable to attend work.',
+                            'I am suffering from a severe headache and need a day to recover.',
+                            'I have a stomach infection and need medical rest.',
+                            'I am experiencing food poisoning and require time to recover.',
+                            'I am experiencing a migraine and cannot work today.',
+                            'I have a scheduled medical consultation due to health concerns.',
+                            'I am suffering from a viral infection and have been advised to rest.',
+                            'I am experiencing severe back pain and need rest.',
+                            'I have a dental issue and need to visit the dentist.',
+                            'I am recovering from an illness and need additional rest.',
+                            'I need to accompany an immediate family member for urgent medical care.')
+                        WHEN 3 THEN 'Attending a funeral or managing family arrangements following the loss of a loved one.'
+                        WHEN 10 THEN 'Supporting a spouse or partner during childbirth and caring for a newborn.'
+                        ELSE ELT(1 + MOD(v_uacc_id + v_fy + @v_leave_counter, 7),
+                            'Family vacation planned for this period.',
+                            'Personal travel and planned holiday.',
+                            'Attending to personal matters and important appointments.',
+                            'Visiting family and managing family responsibilities.',
+                            'Taking time off in recognition of additional hours worked.',
+                            'Personal commitments requiring time away from work.',
+                            'Extended travel for personal reasons.')
+                    END;
 
+                    -- End date: advance the leave duration in working days
+                    -- (Mon-Fri, excluding holidays) from the start date, so
+                    -- leav_no_of_days matches the Start-End range shown.
+                    SET @v_l_seed = CONCAT(v_uacc_id, '-', v_fy, '-', @v_leave_counter);
+                    SET @v_l_end = @v_leave_start;
+                    SET @v_l_remain = CEIL(@v_l_days) - 1;
+                    SET @v_l_step = 0;
+                    WHILE @v_l_remain > 0 AND @v_l_step < 31 DO
+                        SET @v_l_end = DATE_ADD(@v_l_end, INTERVAL 1 DAY);
+                        IF DAYOFWEEK(@v_l_end) NOT IN (1, 7)
+                           AND NOT EXISTS (SELECT 1 FROM holiday_master hm WHERE hm.hldm_date = @v_l_end AND hm.hldm_is_active = 1) THEN
+                            SET @v_l_remain = @v_l_remain - 1;
+                        END IF;
+                        SET @v_l_step = @v_l_step + 1;
+                    END WHILE;
+                    -- Apply date: sick leave applied same/next day, other
+                    -- leave applied 1-14 days ahead; never before joining
+                    -- and never after the leave start.
+                    IF @v_l_type = 1 THEN
+                        SET @v_l_lead = MOD(CRC32(CONCAT(@v_l_seed, '-lead')), 2);
+                    ELSE
+                        SET @v_l_lead = 1 + MOD(CRC32(CONCAT(@v_l_seed, '-lead')), 14);
+                    END IF;
+                    SET @v_l_apply_dt = DATE_ADD(
+                        CONCAT(DATE_SUB(@v_leave_start, INTERVAL @v_l_lead DAY), ' 08:00:00'),
+                        INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-atime')), 36000) SECOND);
+                    IF @v_l_apply_dt < CONCAT(v_join_date, ' 09:00:00') THEN
+                        SET @v_l_apply_dt = CONCAT(v_join_date, ' 09:00:00');
+                    END IF;
+                    IF @v_l_apply_dt > CONCAT(@v_leave_start, ' 18:00:00') THEN
+                        SET @v_l_apply_dt = CONCAT(@v_leave_start, ' 09:00:00');
+                    END IF;
+                    -- Approval (status update) 0-2 days after applying;
+                    -- planned leave is approved no later than its start.
+                    SET @v_l_approve_dt = DATE_ADD(@v_l_apply_dt,
+                        INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-appr')), 3) DAY);
+                    SET @v_l_approve_dt = DATE_ADD(@v_l_approve_dt,
+                        INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-apprmin')), 300) MINUTE);
+                    IF @v_l_type <> 1 AND DATE(@v_l_approve_dt) > @v_leave_start THEN
+                        SET @v_l_approve_dt = DATE_ADD(
+                            CONCAT(@v_leave_start, ' 08:00:00'),
+                            INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-apprstart')), 7200) SECOND);
+                    END IF;
+                    IF @v_l_approve_dt < @v_l_apply_dt THEN
+                        SET @v_l_approve_dt = @v_l_apply_dt;
+                    END IF;
+                    SET @v_l_start_dt = DATE_ADD(
+                        CONCAT(@v_leave_start, ' 08:30:00'),
+                        INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-stime')), 5400) SECOND);
+                    SET @v_l_end_dt = DATE_ADD(
+                        CONCAT(@v_l_end, ' 16:00:00'),
+                        INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-etime')), 7200) SECOND);
+                    IF @v_l_days < CEIL(@v_l_days) THEN
+                        SET @v_l_end_dt = DATE_ADD(
+                            CONCAT(@v_l_end, ' 12:00:00'),
+                            INTERVAL MOD(CRC32(CONCAT(@v_l_seed, '-etime')), 3600) SECOND);
+                    END IF;
+
+                    IF @v_l_end <= @v_win_end THEN
                     SET v_leav_id = (SELECT COALESCE(MAX(leav_id), 900000) + 1 FROM leave_master);
                     INSERT INTO leave_master (
                         leav_id, leav_uacc_id, leav_reason, leav_start_date, leav_end_date,
@@ -2219,11 +3322,11 @@ user_loop: LOOP
                         leav_created_by, leav_updated_by, leav_created_date, leav_updated_date, leav_is_delete, leave_certificate
                     ) VALUES (
                         v_leav_id, v_uacc_id, @v_l_reason,
-                        CONCAT(@v_leave_start, ' 09:00:00'),
-                        CONCAT(DATE_ADD(@v_leave_start, INTERVAL FLOOR(@v_l_days) DAY), ' 17:00:00'),
+                        @v_l_start_dt,
+                        @v_l_end_dt,
                         1, @v_l_type, @v_l_days, 2,
                         v_uacc_id, v_mgr_uacc_id,
-                        CONCAT(@v_leave_start, ' 09:00:00'), CONCAT(@v_leave_start, ' 09:00:00'), 0, ''
+                        @v_l_apply_dt, @v_l_approve_dt, 0, ''
                     );
 
                     SET v_audit_id = (SELECT COALESCE(MAX(id), 900000) + 1 FROM leave_balance_audit);
@@ -2244,8 +3347,9 @@ user_loop: LOOP
                            IF(@v_l_type = 2, CAST(@v_total_paid AS DECIMAL(10,2)) - @v_l_days,
                               IF(@v_l_type = 3, CAST(@v_total_probation AS DECIMAL(10,2)) - @v_l_days,
                                  CAST(@v_total_intern AS DECIMAL(10,2)) - @v_l_days))),
-                        v_mgr_uacc_id, CONCAT(@v_leave_start, ' 12:00:00')
+                        v_mgr_uacc_id, @v_l_approve_dt
                     );
+                    END IF;
                 END IF;
                 SET @v_leave_counter = @v_leave_counter + 1;
             END WHILE;
@@ -2341,7 +3445,7 @@ user_loop: LOOP
 
 
         -- --------------------------------------------------------------------
-        -- D. SALARY, APPRAISALS, PAYSLIPS & MONTHLY TDS
+        -- D. SALARY, APPRAISALS, PAYSLIPS & MONTHLY FT
         -- --------------------------------------------------------------------
 
         -- Never generate data beyond either @till_date or the actual current date.
@@ -2364,6 +3468,14 @@ user_loop: LOOP
               ) <= LEAST(v_data_end, IFNULL(v_lwd, v_data_end)) DO
 
             SET v_new_gross = ROUND(v_prev_gross * 1.10);
+
+            SET @appr_next = DATE_SUB(
+                STR_TO_DATE(CONCAT(v_appr_year + 1, '-03-31'), '%Y-%m-%d'),
+                INTERVAL MOD(CRC32(CONCAT(v_emp_code, '-nxtappr-', v_appr_year)), 28) DAY
+            );
+            IF @appr_next > v_data_end AND v_lwd IS NOT NULL AND v_lwd <= v_data_end THEN
+                SET @appr_next = v_data_end;
+            END IF;
 
             SET v_spap_id = (
                 SELECT COALESCE(MAX(spap_id), 900000) + 1
@@ -2395,15 +3507,12 @@ user_loop: LOOP
                 10,
                 CONCAT(v_appr_year, '-04-01 00:00:00'),
 
-                -- Do not insert a future next-increment date.
-                IF(
-                    STR_TO_DATE(
-                        CONCAT(v_appr_year + 1, '-03-31'),
-                        '%Y-%m-%d'
-                    ) <= v_data_end,
-                    CONCAT(v_appr_year + 1, '-03-31 00:00:00'),
-                    NULL
-                ),
+                -- Next Appraisal: 31-Mar of the following cycle minus a seeded
+                -- 0-27 days (@appr_next), so employees do not share one date.
+                -- Employees who left by @till_date never get a date past
+                -- @till_date; open cycles of current employees are the
+                -- upcoming review (future by nature).
+                CONCAT(@appr_next, ' 00:00:00'),
 
                 CONCAT(
                     'Annual Performance Appraisal - April ',
@@ -2510,7 +3619,7 @@ user_loop: LOOP
 
 
         -- --------------------------------------------------------------------
-        -- MONTHLY PAYSLIPS & TDS
+        -- MONTHLY PAYSLIPS & FT
         -- Generate only completed salary months up to the allowed end date.
         -- --------------------------------------------------------------------
 
@@ -2558,11 +3667,19 @@ user_loop: LOOP
             SET v_pf  = LEAST(ROUND(v_basic * 0.12), 1800);
             SET v_pt  = 200;
 
-            SET v_tds = IF(
-                v_cur_gross > 65000,
-                ROUND((v_cur_gross - 60000) * 0.10, 2),
-                0.00
-            );
+            -- Federal Tax: US progressive income-tax withholding (single filer,
+            -- 2024 brackets). Annualise gross, subtract the standard deduction,
+            -- apply the 10/12/22/24/32% brackets, then spread over 12 months.
+            -- (The earlier INR-style "> 65000" threshold never triggered for
+            -- US-scale monthly gross, leaving every Federal Tax amount at 0.)
+            SET @ft_taxable = GREATEST(v_cur_gross * 12 - 14600, 0);
+            SET v_tds = ROUND((
+                  0.10 * LEAST(@ft_taxable, 11600)
+                + 0.12 * GREATEST(LEAST(@ft_taxable, 47150)  - 11600, 0)
+                + 0.22 * GREATEST(LEAST(@ft_taxable, 100525) - 47150, 0)
+                + 0.24 * GREATEST(LEAST(@ft_taxable, 191950) - 100525, 0)
+                + 0.32 * GREATEST(@ft_taxable - 191950, 0)
+            ) / 12, 2);
 
             SET v_net = v_cur_gross - (v_pf + v_pt + v_tds);
 
@@ -2769,7 +3886,7 @@ user_loop: LOOP
 
 
             -- ---------------------------------------------------------------
-            -- MONTHLY TDS DEDUCTION
+            -- MONTHLY FT DEDUCTION
             -- ---------------------------------------------------------------
 
             INSERT INTO tds_deduction (
@@ -2777,6 +3894,8 @@ user_loop: LOOP
                 tds_month_id,
                 tds_year_id,
                 tds_amount,
+                created_at,
+                updated_at,
                 created_by,
                 updated_by,
                 is_delete,
@@ -2786,10 +3905,12 @@ user_loop: LOOP
                 v_month_str,
                 v_year_str,
                 v_tds,
+                CONCAT(LAST_DAY(v_loop_date), ' 11:30:00'),
+                NULL,
                 @admin_id,
-                @admin_id,
+                NULL,
                 0,
-                1
+                0
             );
 
 
@@ -2847,7 +3968,7 @@ user_loop: LOOP
         END WHILE;
 
         -- -- --------------------------------------------------------------------
-        -- -- D. SALARY, APPRAISALS, 5 YEARS OF PAYSLIP DATA & MONTHLY TDS
+        -- -- D. SALARY, APPRAISALS, 5 YEARS OF PAYSLIP DATA & MONTHLY FT
         -- -- --------------------------------------------------------------------
         -- SET v_prev_gross = v_gross;
         -- SET v_appr_year  = YEAR(v_join_date) + 1;
@@ -2897,7 +4018,7 @@ user_loop: LOOP
         -- );
         -- UPDATE user_accounts_extrainfo SET uacc_ext_salary = v_prev_gross WHERE uacc_id = v_uacc_id;
 
-        -- -- Monthly Payslips & TDS over last 5 years
+        -- -- Monthly Payslips & FT over last 5 years
         -- SET v_loop_date = DATE_FORMAT(v_join_date, '%Y-%m-01');
         -- WHILE v_loop_date < DATE_FORMAT(IFNULL(v_lwd, v_data_end), '%Y-%m-01') DO
         --     SET v_month_str   = DATE_FORMAT(v_loop_date, '%m');
@@ -3063,7 +4184,12 @@ user_loop: LOOP
     SELECT
         (@am_main_seq := @am_main_seq + 1),
         t.asset_name, t.asset_code, t.asset_desc, @admin_id, @admin_id,
-        '2021-12-01 10:00:00', '2021-12-01 10:00:00', 0
+        DATE_ADD(DATE_ADD('2021-12-01 10:00:00', INTERVAL MOD(CRC32(t.asset_name), 900) DAY),
+                 INTERVAL MOD(CRC32(CONCAT(t.asset_name, '_t')), 480) MINUTE),
+        LEAST(DATE_ADD(DATE_ADD(DATE_ADD('2021-12-01 10:00:00', INTERVAL MOD(CRC32(t.asset_name), 900) DAY),
+                 INTERVAL MOD(CRC32(CONCAT(t.asset_name, '_t')), 480) MINUTE),
+                 INTERVAL MOD(CRC32(CONCAT(t.asset_name, '_u')), 180) DAY),
+              CONCAT(DATE(@till_date), ' 18:00:00')), 0
     FROM (
         SELECT 'Laptop' AS asset_name, 'AST-LAP-001' AS asset_code, 'Standard workstation laptop' AS asset_desc UNION ALL
         SELECT 'Desktop', 'AST-DESK-002', 'Office desktop workstation' UNION ALL
@@ -3078,7 +4204,12 @@ user_loop: LOOP
     SELECT
         (@ven_seq := @ven_seq + 1),
         t.company_name, t.vtype, t.email, t.bank_name, t.branch_name, t.beneficiary_name, t.beneficiary_no, t.ifsc_code, t.contact_number, t.service, NULL, t.address, t.description, @admin_id, @admin_id,
-        '2021-12-01 10:00:00', '2021-12-01 10:00:00', 0,
+        DATE_ADD(DATE_ADD('2021-12-01 10:00:00', INTERVAL MOD(CRC32(t.company_name), 900) DAY),
+                 INTERVAL MOD(CRC32(CONCAT(t.company_name, '_t')), 480) MINUTE),
+        LEAST(DATE_ADD(DATE_ADD(DATE_ADD('2021-12-01 10:00:00', INTERVAL MOD(CRC32(t.company_name), 900) DAY),
+                 INTERVAL MOD(CRC32(CONCAT(t.company_name, '_t')), 480) MINUTE),
+                 INTERVAL MOD(CRC32(CONCAT(t.company_name, '_u')), 180) DAY),
+              CONCAT(DATE(@till_date), ' 18:00:00')), 0,
         CONCAT('VAN', @ven_seq)
     FROM (
         SELECT 'TechPro Solutions' AS company_name, 'Hardware Vendor' AS vtype, 'sales@techpro.com' AS email, 'Chase Bank' AS bank_name, 'Main Branch' AS branch_name, 'TechPro Solutions' AS beneficiary_name, '1234567890' AS beneficiary_no, 'CHASUS33' AS ifsc_code, '+1-202-555-0100' AS contact_number, 'IT hardware and accessories' AS service, '100 Tech Park Drive, Silicon Valley, CA' AS address, 'Primary hardware vendor for workstations and peripherals' AS description UNION ALL
@@ -3189,55 +4320,116 @@ user_loop: LOOP
         created_date DATETIME NOT NULL
     );
 
-    INSERT INTO tmp_kra_user_years (uacc_id, kra_sheet_id, kra_year, join_date, emp_seq, till_user_date, till_manager_date, month_year, created_date)
-    SELECT
-        ua.uacc_id,
-        km.kra_sheet_id,
-        y.kra_year,
-        t.join_date,
-        CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED),
-        LEAST(DATE_ADD(DATE(CONCAT(y.kra_year, '-12-20')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 11) DAY), DATE(@till_date)),
-        LEAST(DATE_ADD(DATE(CONCAT(y.kra_year + 1, '-01-10')), INTERVAL MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 15) DAY), DATE(@till_date)),
-        DATE(CONCAT(y.kra_year, '-12-01')),
-        LEAST(STR_TO_DATE(CONCAT(y.kra_year, '-12-', LPAD(1 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 28), 2, '0'), ' ', LPAD(9 + MOD(CAST(SUBSTRING(ua.emp_id, 6) AS UNSIGNED), 4), 2, '0'), ':00:00'), '%Y-%m-%d %H:%i:%s'), CAST(@till_date AS DATETIME))
-    FROM user_accounts ua
-    JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
-    JOIN kra_master km ON km.desg_id = uae.uacc_ext_designation AND km.is_delete = 0
-    JOIN tmp_hrms_users t ON CONVERT(t.emp_code USING utf8mb4) = CONVERT(ua.emp_id USING utf8mb4)
-    JOIN (
-        SELECT 2018 AS kra_year UNION ALL SELECT 2019 UNION ALL SELECT 2020 UNION ALL SELECT 2021
-        UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
-        UNION ALL SELECT 2026
-    ) y ON y.kra_year >= YEAR(t.join_date) AND y.kra_year <= YEAR(@till_date)
-    WHERE NOT EXISTS (
-        SELECT 1 FROM user_kra uk
-        WHERE uk.uacc_id = ua.uacc_id
-          AND uk.fk_kra_sheet_id = km.kra_sheet_id
-          AND YEAR(uk.month_year) = y.kra_year
-          AND uk.is_delete = 0
-    );
+    -- Sparse assignment allocation (same pattern as Snowflakes): within each
+    -- kra_year, assignments are placed in joining order on selected dates
+    -- carrying 1-2 assignments, separated by seeded 1-3 day gaps (empty
+    -- dates in between). month_year is the assignment month; the employee
+    -- self-rating due date is 7-20 days after assignment and the manager
+    -- due date 5-16 days after that (both capped at @till_date). Rating
+    -- years with more assignees than the year's selected-date capacity
+    -- overflow onto seeded hash dates spread over the same year, so no
+    -- year collapses onto a single December cluster.
+    SET @kra_alloc_date = NULL;
+    SET @kra_alloc_used = 0;
+    SET @kra_alloc_cap = 0;
+    SET @kra_alloc_year = 0;
+    SET v_done = 0;
+    OPEN cur_kra_alloc;
+    kra_alloc_loop: LOOP
+        SET v_done = 0;
+        FETCH cur_kra_alloc INTO v_kra_uacc, v_kra_emp, v_kra_sheet, v_kra_year, v_kra_join;
+        IF v_done = 1 THEN
+            LEAVE kra_alloc_loop;
+        END IF;
+        SET @kra_seed = CONCAT(v_kra_emp, '-', v_kra_year);
+        IF @kra_alloc_year <> v_kra_year THEN
+            SET @kra_alloc_year = v_kra_year;
+            SET @kra_alloc_date = DATE(CONCAT(v_kra_year, '-01-01'));
+            SET @kra_alloc_used = 0;
+            SET @kra_alloc_cap = 1 + IF(MOD(CRC32(CONCAT('kracap-', @kra_alloc_date)), 3) < 2, 1, 0);
+        END IF;
+        IF @kra_alloc_used >= @kra_alloc_cap THEN
+            SET @kra_gap_roll = MOD(CRC32(CONCAT('kragap-', @kra_seed, '-', @kra_alloc_used, '-', @kra_alloc_date)), 100);
+            SET @kra_alloc_date = DATE_ADD(@kra_alloc_date, INTERVAL (CASE WHEN @kra_gap_roll < 92 THEN 1 WHEN @kra_gap_roll < 97 THEN 2 ELSE 3 END) DAY);
+            SET @kra_alloc_used = 0;
+            SET @kra_alloc_cap = 1 + IF(MOD(CRC32(CONCAT('kracap-', @kra_alloc_date)), 3) < 2, 1, 0);
+        END IF;
+        SET @kra_assign = @kra_alloc_date;
+        IF @kra_assign < v_kra_join THEN
+            SET @kra_assign = DATE_ADD(v_kra_join, INTERVAL MOD(CRC32(CONCAT(@kra_seed, '-push')), 3) DAY);
+            SET @kra_alloc_date = @kra_assign;
+            SET @kra_alloc_used = 0;
+            SET @kra_alloc_cap = 1 + IF(MOD(CRC32(CONCAT('kracap-', @kra_alloc_date)), 3) < 2, 1, 0);
+        END IF;
+        -- Last assignment date for the year: Nov-30, or (for the year containing
+        -- @till_date) 40 days before it, the maximum employee (22d) + manager
+        -- (18d) offset, so due dates are never clamped onto @till_date.
+        SET @kra_year_end = LEAST(DATE(CONCAT(v_kra_year, '-11-30')), DATE_SUB(DATE(@till_date), INTERVAL 40 DAY));
+        IF @kra_assign > @kra_year_end THEN
+            -- Year capacity exhausted: seeded hash date inside the same
+            -- rating year (still on/after joining). Allocation date stays
+            -- past year-end, so following rows overflow the same way.
+            SET @kra_assign = LEAST(
+                GREATEST(
+                    DATE_ADD(DATE(CONCAT(v_kra_year, '-01-01')),
+                             INTERVAL MOD(CRC32(CONCAT(@kra_seed, '-ovf')), GREATEST(DATEDIFF(@kra_year_end, DATE(CONCAT(v_kra_year, '-01-01'))), 1)) DAY),
+                    DATE_ADD(v_kra_join, INTERVAL MOD(CRC32(CONCAT(@kra_seed, '-ovfp')), 7) DAY)),
+                GREATEST(@kra_year_end, v_kra_join));
+        ELSE
+            SET @kra_alloc_used = @kra_alloc_used + 1;
+        END IF;
+        SET @kra_till_user = LEAST(DATE_ADD(@kra_assign, INTERVAL (7 + MOD(CRC32(CONCAT(@kra_seed, '-user')), 14) + MOD(CAST(SUBSTRING(v_kra_emp, 6) AS UNSIGNED), 3)) DAY), DATE(@till_date));
+        SET @kra_till_mgr = LEAST(DATE_ADD(@kra_till_user, INTERVAL (5 + MOD(CRC32(CONCAT(@kra_seed, '-mgr')), 12) + MOD(CAST(SUBSTRING(v_kra_emp, 6) AS UNSIGNED), 3)) DAY), DATE(@till_date));
+        INSERT INTO tmp_kra_user_years (uacc_id, kra_sheet_id, kra_year, join_date, emp_seq, till_user_date, till_manager_date, month_year, created_date)
+        VALUES (
+            v_kra_uacc, v_kra_sheet, v_kra_year, v_kra_join,
+            CAST(SUBSTRING(v_kra_emp, 6) AS UNSIGNED),
+            @kra_till_user, @kra_till_mgr, DATE_FORMAT(@kra_assign, '%Y-%m-01'),
+            DATE_ADD(CONCAT(@kra_assign, ' 07:00:00'),
+                     INTERVAL MOD(CRC32(CONCAT(@kra_seed, '-min')), 720) MINUTE));
+    END LOOP kra_alloc_loop;
+    CLOSE cur_kra_alloc;
 
     INSERT INTO user_kra (uacc_id, fk_kra_sheet_id, till_user_date, till_manager_date, month_year, status, created_date, updated_date, is_delete)
-    SELECT uacc_id, kra_sheet_id, till_user_date, till_manager_date, month_year, 1, created_date, created_date, 0
+    -- updated_date = manager submitted on the manager due date (seeded time),
+    -- so it always falls after the employee due date, not on created_date.
+    SELECT uacc_id, kra_sheet_id, till_user_date, till_manager_date, month_year, 1, created_date,
+           DATE_ADD(CONCAT(till_manager_date, ' 09:00:00'),
+                    INTERVAL MOD(CRC32(CONCAT(uacc_id, '-', kra_sheet_id, '-', YEAR(month_year), '-upd')), 480) MINUTE), 0
     FROM tmp_kra_user_years;
 
-    -- User KRA Ratings: link each user_kra to all kra_contents of its sheet
+    -- User KRA Ratings: link each user_kra to all kra_contents of its sheet.
+    -- Self-rating timestamps are spread across the assignment window
+    -- (one seeded slot per content, in content order) instead of clumping
+    -- on a single day per sheet; updated_date is the manager-rating
+    -- completion stored on user_kra, so created_date <= updated_date.
     INSERT INTO user_kra_rating (fk_user_kra_id, fk_kra_content_id, your_rating, your_avg_rating, senior_rating, senior_avg_rating, created_date, updated_date, is_delete)
-    SELECT uk.user_kra_id, kc.kra_content_id,
+    SELECT x.user_kra_id, x.kra_content_id,
         ROUND(1 + RAND() * 4, 1), ROUND(1 + RAND() * 4, 1),
         ROUND(1 + RAND() * 4, 1), ROUND(1 + RAND() * 4, 1),
-        uk.created_date, uk.created_date, 0
-    FROM user_kra uk
-    JOIN tmp_kra_user_years kuy ON kuy.uacc_id = uk.uacc_id AND kuy.kra_sheet_id = uk.fk_kra_sheet_id AND YEAR(uk.month_year) = kuy.kra_year
-    JOIN kra_details kd ON kd.fk_kra_sheet_id = uk.fk_kra_sheet_id AND kd.is_delete = 0
-    JOIN kra_contents kc ON kc.fk_kra_details_id = kd.kra_details_id AND kc.is_delete = 0
-    WHERE uk.is_delete = 0
-      AND NOT EXISTS (
-          SELECT 1 FROM user_kra_rating ukr
-          WHERE ukr.fk_user_kra_id = uk.user_kra_id
-            AND ukr.fk_kra_content_id = kc.kra_content_id
-            AND ukr.is_delete = 0
-      );
+        GREATEST(x.uk_created_date, LEAST(DATE_ADD(DATE_ADD(x.kuy_created_date, INTERVAL x.rating_offset_days DAY),
+            INTERVAL MOD(CRC32(CONCAT(x.user_kra_id, '-', x.kra_content_id, '-selfm')), 480) MINUTE),
+            x.uk_updated_date)),
+        x.uk_updated_date, 0
+    FROM (
+        SELECT uk.user_kra_id, uk.created_date AS uk_created_date, uk.updated_date AS uk_updated_date,
+               kuy.created_date AS kuy_created_date, kuy.till_user_date, kc.kra_content_id,
+               FLOOR(((ROW_NUMBER() OVER (PARTITION BY uk.user_kra_id ORDER BY kc.kra_content_id) - 1)
+                      + MOD(CRC32(CONCAT(uk.user_kra_id, '-', kc.kra_content_id, '-self')), 1000) / 1000)
+                     / COUNT(*) OVER (PARTITION BY uk.user_kra_id)
+                     * GREATEST(DATEDIFF(kuy.till_user_date, DATE(kuy.created_date)), 0)) AS rating_offset_days
+        FROM user_kra uk
+        JOIN tmp_kra_user_years kuy ON kuy.uacc_id = uk.uacc_id AND kuy.kra_sheet_id = uk.fk_kra_sheet_id AND YEAR(uk.month_year) = kuy.kra_year
+        JOIN kra_details kd ON kd.fk_kra_sheet_id = uk.fk_kra_sheet_id AND kd.is_delete = 0
+        JOIN kra_contents kc ON kc.fk_kra_details_id = kd.kra_details_id AND kc.is_delete = 0
+        WHERE uk.is_delete = 0
+          AND NOT EXISTS (
+              SELECT 1 FROM user_kra_rating ukr
+              WHERE ukr.fk_user_kra_id = uk.user_kra_id
+                AND ukr.fk_kra_content_id = kc.kra_content_id
+                AND ukr.is_delete = 0
+          )
+    ) x;
 
     DROP TEMPORARY TABLE IF EXISTS tmp_kra_user_years;
 
@@ -3252,9 +4444,10 @@ user_loop: LOOP
         6500 + ((YEAR(m.dt) - 2021) * 250),
         m.dt, @admin_id, @admin_id, CONCAT(m.dt, ' 09:30:00'), CONCAT(m.dt, ' 09:30:00'), 0
     FROM (
-        SELECT DATE_ADD('2018-01-01', INTERVAL (t2.i*10 + t1.i) MONTH) AS dt
+        SELECT DATE_ADD('2018-01-01', INTERVAL (t3.i*100 + t2.i*10 + t1.i) MONTH) AS dt
         FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
-             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6) t2
+             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
+             (SELECT 0 i UNION SELECT 1) t3
     ) m
     WHERE m.dt <= @till_date
       AND NOT EXISTS (SELECT 1 FROM cost_settings cs WHERE cs.date = m.dt AND cs.is_delete = 0);
@@ -3274,7 +4467,13 @@ user_loop: LOOP
         asst_created_by, asst_updated_by, asst_created_date, asst_updated_date
     )
     SELECT t.asst_module_type, t.asst_title, 1,
-           @admin_id, @admin_id, @start_date + INTERVAL (@row_num := @row_num + 1) DAY, @start_date + INTERVAL @row_num DAY
+           @admin_id, @admin_id,
+           DATE_ADD(DATE_ADD('2021-12-01 10:00:00', INTERVAL MOD(CRC32(t.asst_title), 900) DAY),
+                    INTERVAL MOD(CRC32(CONCAT(t.asst_title, '_t')), 480) MINUTE),
+           LEAST(DATE_ADD(DATE_ADD(DATE_ADD('2021-12-01 10:00:00', INTERVAL MOD(CRC32(t.asst_title), 900) DAY),
+                    INTERVAL MOD(CRC32(CONCAT(t.asst_title, '_t')), 480) MINUTE),
+                    INTERVAL MOD(CRC32(CONCAT(t.asst_title, '_u')), 180) DAY),
+                 CONCAT(DATE(@till_date), ' 18:00:00'))
     FROM (
         /* Canonical asset types from assets_main_masters (user management) */
         SELECT 'cnt_10' AS asst_module_type, 'Laptop' AS asst_title UNION ALL
@@ -3305,22 +4504,55 @@ user_loop: LOOP
     SET @ven_id = COALESCE((SELECT id FROM vendor_managements WHERE is_delete = 0 ORDER BY id ASC LIMIT 1), 1);
 
     INSERT INTO assets_manage_masters (id, ass_main_master_id, ven_id, unique_code, cat_unique_id, purchase_date, warranty_date, description, is_occupied, status, created_by, updated_by, created_date, updated_date, is_delete)
+    -- Purchase precedes issue by a seeded 0-59 days (never the join date for
+    -- every asset), warranty runs 24-48 seeded months from purchase, and the
+    -- stock record is last updated at a seeded point after creation instead
+    -- of on @till_date for all 1000 rows.
     SELECT
         (@am_seq := @am_seq + 1), @ass_main_id, @ven_id,
-        CONCAT('LP/SDL/', t.emp_code), 1, t.join_date, DATE_ADD(t.join_date, INTERVAL 3 YEAR),
-        CONCAT('Workstation laptop issued to ', t.first_name, ' ', t.last_name),
-        IF(t.is_resigned = 1, 0, 1), 1, @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0
-    FROM tmp_hrms_users t;
+        CONCAT('LP/SDL/', x.emp_code), 1, x.pur_dt,
+        DATE_ADD(x.pur_dt, INTERVAL 24 + MOD(CRC32(CONCAT(x.emp_code, '-war')), 25) MONTH),
+        CONCAT('Workstation laptop issued to ', x.first_name, ' ', x.last_name),
+        IF(x.is_resigned = 1, 0, 1), 1, @admin_id, @admin_id, x.cr_dt,
+        DATE_ADD(DATE_ADD(x.cr_dt, INTERVAL FLOOR(
+            MOD(CRC32(CONCAT(x.emp_code, '-upd')), 1000) / 1000
+            * GREATEST(DATEDIFF(DATE(@till_date), x.join_date), 1)) DAY),
+            INTERVAL MOD(CRC32(CONCAT(x.emp_code, '-updm')), 480) MINUTE), 0
+    FROM (
+        SELECT t.*,
+               GREATEST(DATE_SUB(t.join_date, INTERVAL MOD(CRC32(CONCAT(t.emp_code, '-pur')), 60) DAY),
+                        DATE('2018-01-01')) AS pur_dt,
+               DATE_ADD(CONCAT(t.join_date, ' 09:00:00'),
+                        INTERVAL MOD(CRC32(CONCAT(t.emp_code, '-cr')), 480) MINUTE) AS cr_dt
+        FROM tmp_hrms_users t
+    ) x;
 
     SET @aum_seq = (SELECT COALESCE(MAX(id), 900000) FROM assets_user_masters);
     INSERT INTO assets_user_masters (id, ass_id, uacc_id, from_date, to_date, status, created_by, updated_by, created_date, updated_date, is_delete, is_active_resign)
+    -- Issue date is a seeded 0-7 days after joining (not the join date for
+    -- everyone); return date (when resigned) and last update are seeded too.
     SELECT
         (@aum_seq := @aum_seq + 1), am.id, ua.uacc_id,
-        t.join_date, IF(t.is_resigned = 1, DATE_ADD(t.join_date, INTERVAL 26 MONTH), NULL),
-        IF(t.is_resigned = 1, 0, 1), @admin_id, @admin_id, CONCAT(t.join_date, ' 11:00:00'), CONCAT(DATE(@till_date), ' 10:00:00'), 0, t.is_resigned
-    FROM tmp_hrms_users t
-    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = t.emp_code
-    JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) = CONCAT('LP/SDL/', t.emp_code);
+        x.frm_dt,
+        IF(x.is_resigned = 1,
+           LEAST(DATE_ADD(x.frm_dt, INTERVAL 12 + MOD(CRC32(CONCAT(x.emp_code, '-ret')), 25) MONTH),
+                 DATE(@till_date)), NULL),
+        IF(x.is_resigned = 1, 0, 1), @admin_id, @admin_id, x.cr_dt,
+        DATE_ADD(DATE_ADD(x.cr_dt, INTERVAL FLOOR(
+            MOD(CRC32(CONCAT(x.emp_code, '-uupd')), 1000) / 1000
+            * GREATEST(DATEDIFF(DATE(@till_date), x.frm_dt), 1)) DAY),
+            INTERVAL MOD(CRC32(CONCAT(x.emp_code, '-uupdm')), 480) MINUTE), 0, x.is_resigned
+    FROM (
+        SELECT t.*,
+               LEAST(DATE_ADD(t.join_date, INTERVAL MOD(CRC32(CONCAT(t.emp_code, '-iss')), 8) DAY),
+                     DATE(@till_date)) AS frm_dt,
+               DATE_ADD(DATE_ADD(CONCAT(t.join_date, ' 09:00:00'),
+                        INTERVAL MOD(CRC32(CONCAT(t.emp_code, '-iss')), 8) DAY),
+                        INTERVAL MOD(CRC32(CONCAT(t.emp_code, '-issm')), 480) MINUTE) AS cr_dt
+        FROM tmp_hrms_users t
+    ) x
+    JOIN user_accounts ua ON CONVERT(ua.emp_id USING utf8mb4) = x.emp_code
+    JOIN assets_manage_masters am ON CONVERT(am.unique_code USING utf8mb4) = CONCAT('LP/SDL/', x.emp_code);
 
     -- ------------------------------------------------------------------------
     -- J. EXTRA APPLICANTS (ALL ROUND CLEAR TAB + WEB APPLICANT PIPELINE)
@@ -4108,6 +5340,276 @@ WHERE p.is_delete = 0
       SELECT 1 FROM password_archives pa WHERE pa.password_id = p.id AND pa.status = 3
   );
 
+
+-- ============================================================================
+-- SECTION 4: PAYROLL -> FEDERAL TAX COMPLETION (tds_deduction / tds_locked)
+-- ============================================================================
+-- The employee loop above inserts one tds_deduction row per generated
+-- payslip month (amount = v_tds, synced with salary_master by construction).
+-- Federal Tax (Generate_tds_m) lists an employee for a financial year
+-- (April-March) only when a tds_deduction row exists in that FY, so months
+-- without a payslip (joining month, current incomplete month) would hide
+-- the employee from that FY. Backfill those gaps the same way
+-- GenerateTDSYear() does for a new joiner: amount 0.00, is_updated = 0.
+-- Payslip-linked rows are never modified here.
+INSERT INTO tds_deduction (
+    uacc_id, tds_month_id, tds_year_id, tds_amount,
+    created_at, updated_at, deleted_at,
+    created_by, updated_by, deleted_by, is_delete, is_updated
+)
+SELECT
+    ua.uacc_id, LPAD(MONTH(m.dt), 2, '0'), YEAR(m.dt), 0.00,
+    CONCAT(LEAST(LAST_DAY(m.dt), DATE(@till_date)), ' 11:30:00'),
+    NULL, NULL, @admin_id, NULL, NULL, 0, 0
+FROM user_accounts ua
+JOIN (
+    SELECT uacc_id,
+           MIN(uacc_ext_join_date) AS join_date,
+           MIN(uacc_ext_resignation_date) AS resignation_date
+    FROM user_accounts_extrainfo
+    GROUP BY uacc_id
+) uae ON uae.uacc_id = ua.uacc_id
+JOIN (
+    SELECT DATE_ADD('2018-01-01', INTERVAL (t3.i*100 + t2.i*10 + t1.i) MONTH) AS dt
+    FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
+         (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
+         (SELECT 0 i UNION SELECT 1) t3
+) m ON m.dt >= DATE_FORMAT(uae.join_date, '%Y-%m-01')
+   AND m.dt <= DATE_FORMAT(LEAST(DATE(@till_date), IFNULL(uae.resignation_date, DATE(@till_date))), '%Y-%m-01')
+WHERE ua.emp_id LIKE 'SDL-%'
+  AND ua.is_admin = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM tds_deduction td
+      WHERE td.uacc_id = ua.uacc_id
+        AND td.tds_month_id = LPAD(MONTH(m.dt), 2, '0')
+        AND td.tds_year_id = YEAR(m.dt)
+        AND td.is_delete = 0
+        AND td.deleted_by IS NULL
+  );
+
+-- Lock Federal Tax for every salary-credited month, mirroring
+-- salary_credited.credited_applicable_date (month-end + 5 days, capped).
+INSERT INTO tds_locked (tds_month, tds_year, locked_date)
+SELECT
+    LPAD(CAST(sc.month AS UNSIGNED), 2, '0'),
+    CAST(sc.year AS UNSIGNED),
+    CONCAT(
+        LEAST(
+            DATE_ADD(
+                LAST_DAY(STR_TO_DATE(CONCAT(CAST(sc.year AS UNSIGNED), '-', LPAD(CAST(sc.month AS UNSIGNED), 2, '0'), '-01'), '%Y-%m-%d')),
+                INTERVAL 5 DAY
+            ),
+            DATE(@till_date)
+        ),
+        ' 11:00:00'
+    )
+FROM salary_credited sc
+WHERE sc.is_credited = 1
+  AND CAST(sc.year AS UNSIGNED) BETWEEN 2018 AND YEAR(@till_date)
+  AND STR_TO_DATE(CONCAT(CAST(sc.year AS UNSIGNED), '-', LPAD(CAST(sc.month AS UNSIGNED), 2, '0'), '-01'), '%Y-%m-%d')
+      <= DATE_FORMAT(@till_date, '%Y-%m-01')
+  AND NOT EXISTS (
+      SELECT 1 FROM tds_locked tl
+      WHERE tl.tds_year = CAST(sc.year AS UNSIGNED)
+        AND CAST(tl.tds_month AS UNSIGNED) = CAST(sc.month AS UNSIGNED)
+  );
+
+-- ============================================================================
+-- SECTION 5: LEAVE TRACKER -> WORKING DAYS
+-- ============================================================================
+-- working_day_master holds org-level exceptions: Sundays and non-last
+-- Saturdays declared as working days (see get_working_days() in
+-- helper1_helper.php). A date is therefore seeded only when it is a Sunday,
+-- or a Saturday that is not the last Saturday of its month (1st/2nd/3rd
+-- Saturday, plus the 4th Saturday in a 5-Saturday month). Following
+-- Working_day::check_date_exists(), active holidays and dates inside any
+-- approved leave (leav_status = 2, LEAVE_STATUS_APPROVE) are excluded.
+-- CRC32 selection is deterministic (~1 in 3 eligible days).
+INSERT INTO working_day_master (wd_date, is_same_last_saturday, wd_created_date, wd_updated_date)
+SELECT
+    d.dt,
+    IF(DAYOFWEEK(d.dt) = 7, 1, 0),
+    CONCAT(d.dt, ' 10:00:00'),
+    CONCAT(d.dt, ' 10:00:00')
+FROM (
+    SELECT DATE_ADD('2018-01-01', INTERVAL (t1.i + t2.i*10 + t3.i*100 + t4.i*1000) DAY) AS dt
+    FROM (SELECT 0 i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) t1,
+         (SELECT 0 i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) t2,
+         (SELECT 0 i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) t3,
+         (SELECT 0 i UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) t4
+) d
+WHERE d.dt BETWEEN DATE('2018-01-01') AND DATE(@till_date)
+  AND (
+      DAYOFWEEK(d.dt) = 1
+      OR (
+          DAYOFWEEK(d.dt) = 7
+          AND (
+              ((DAY(d.dt) - 1) DIV 7 + 1) <= 3
+              OR (((DAY(d.dt) - 1) DIV 7 + 1) = 4 AND DAY(d.dt) + 7 <= DAY(LAST_DAY(d.dt)))
+          )
+      )
+  )
+  AND MOD(CRC32(DATE_FORMAT(d.dt, '%Y-%m-%d')), 3) = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM holiday_master hm
+      WHERE hm.hldm_date = d.dt AND hm.hldm_is_active = 1
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM leave_master lm
+      WHERE lm.leav_status = 2
+        AND lm.leav_is_delete = 0
+        AND DATE(lm.leav_start_date) <= d.dt
+        AND DATE(lm.leav_end_date) >= d.dt
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM working_day_master wd WHERE wd.wd_date = d.dt
+  );
+
+-- monthly_working_days: actual working days per month using the app rule
+-- (Mon-Fri, plus last Saturday, plus any working_day_master exception),
+-- minus active holidays. Not a flat 22.
+INSERT INTO monthly_working_days (month_id, year_id, total_working_days, created_by, created_date, updated_date, is_delete)
+SELECT
+    MONTH(wd.day_dt),
+    YEAR(wd.day_dt),
+    COUNT(*),
+    @admin_id,
+    DATE_FORMAT(wd.day_dt, '%Y-%m-01'),
+    DATE_FORMAT(wd.day_dt, '%Y-%m-01'),
+    0
+FROM (
+    SELECT DATE_ADD(m.dt, INTERVAL d.n DAY) AS day_dt
+    FROM (
+        SELECT DATE_ADD('2018-01-01', INTERVAL (t3.i*100 + t2.i*10 + t1.i) MONTH) AS dt
+        FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
+             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
+             (SELECT 0 i UNION SELECT 1) t3
+    ) m
+    JOIN (
+        SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+        UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+        UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14
+        UNION ALL SELECT 15 UNION ALL SELECT 16 UNION ALL SELECT 17 UNION ALL SELECT 18 UNION ALL SELECT 19
+        UNION ALL SELECT 20 UNION ALL SELECT 21 UNION ALL SELECT 22 UNION ALL SELECT 23 UNION ALL SELECT 24
+        UNION ALL SELECT 25 UNION ALL SELECT 26 UNION ALL SELECT 27 UNION ALL SELECT 28 UNION ALL SELECT 29
+        UNION ALL SELECT 30
+    ) d ON DATE_ADD(m.dt, INTERVAL d.n DAY) <= LAST_DAY(m.dt)
+    WHERE m.dt <= DATE(@till_date)
+) wd
+WHERE NOT EXISTS (
+        SELECT 1 FROM holiday_master hm
+        WHERE hm.hldm_date = wd.day_dt AND hm.hldm_is_active = 1
+    )
+  AND (
+      (DAYOFWEEK(wd.day_dt) BETWEEN 2 AND 6)
+      OR (DAYOFWEEK(wd.day_dt) = 7 AND DAY(wd.day_dt) + 7 > DAY(LAST_DAY(wd.day_dt)))
+      OR EXISTS (SELECT 1 FROM working_day_master wdm WHERE wdm.wd_date = wd.day_dt)
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM monthly_working_days mwd
+      WHERE mwd.month_id = MONTH(wd.day_dt) AND mwd.year_id = YEAR(wd.day_dt) AND mwd.is_delete = 0
+  )
+GROUP BY YEAR(wd.day_dt), MONTH(wd.day_dt);
+
+-- user_vise_working_days: same monthly count per employee, from the joining
+-- month to @till_date (capped at the resignation month).
+INSERT INTO user_vise_working_days (uacc_id, uuid, month, year, total_working_days, created_at, updated_at)
+SELECT
+    ua.uacc_id, ua.uuid, mwd.month_id, mwd.year_id, mwd.total_working_days,
+    mwd.created_date, mwd.updated_date
+FROM user_accounts ua
+JOIN (
+    SELECT uacc_id,
+           MIN(uacc_ext_join_date) AS join_date,
+           MIN(uacc_ext_resignation_date) AS resignation_date
+    FROM user_accounts_extrainfo
+    GROUP BY uacc_id
+) uae ON uae.uacc_id = ua.uacc_id
+JOIN monthly_working_days mwd
+  ON mwd.is_delete = 0
+ AND STR_TO_DATE(CONCAT(mwd.year_id, '-', LPAD(mwd.month_id, 2, '0'), '-01'), '%Y-%m-%d') >= DATE_FORMAT(uae.join_date, '%Y-%m-01')
+ AND STR_TO_DATE(CONCAT(mwd.year_id, '-', LPAD(mwd.month_id, 2, '0'), '-01'), '%Y-%m-%d') <= DATE_FORMAT(LEAST(DATE(@till_date), IFNULL(uae.resignation_date, DATE(@till_date))), '%Y-%m-01')
+WHERE ua.emp_id LIKE 'SDL-%'
+  AND NOT EXISTS (
+      SELECT 1 FROM user_vise_working_days uv
+      WHERE uv.uacc_id = ua.uacc_id AND uv.month = mwd.month_id AND uv.year = mwd.year_id
+  );
+
+
+-- ============================================================================
+-- SECTION 6: PAYROLL -> PERFORMANCE BONUS (salary_performance_allowance)
+-- ============================================================================
+-- Application rules (Performance_allowance / Performance_allowance_m):
+--   * one active bonus per employee per month (spal_applicable_date is the
+--     1st of the month), never before the employee's joining date;
+--   * spal_old_salary is the employee's current CTC shown in the listing,
+--     spal_increment_amount the bonus amount, spal_reason is required;
+--   * Create_m adds the bonus of the payslip month to that month's earnings.
+-- Quarter-end months (Mar/Jun/Sep/Dec) from the joining month to the last
+-- completed month before @till_date are candidates; a seeded CRC32 hash
+-- picks ~30% of employee-quarters, so employees, months and amounts vary.
+-- Amount = 5-20% of that month's gross (payslip gross when present),
+-- rounded to $50. Created 1-10 days before the applicable month, by admin.
+-- Re-runnable: an employee-month that already has an active bonus is skipped.
+INSERT INTO salary_performance_allowance (
+    spal_uacc_id, spal_applicable_date, spal_old_salary, spal_increment_amount,
+    spal_reason, spal_created_by, spal_updated_by, spal_created_date,
+    spal_updated_date, spal_is_active
+)
+SELECT
+    x.uacc_id, x.applicable_date, x.gross,
+    GREATEST(50, ROUND(x.gross * (0.05 + MOD(CRC32(CONCAT(x.emp_id, '-bamt-', x.applicable_date)), 16) / 100) / 50) * 50),
+    ELT(1 + MOD(CRC32(CONCAT(x.emp_id, '-brsn-', x.applicable_date)), 8),
+        CONCAT('Quarterly performance bonus - ', DATE_FORMAT(x.applicable_date, '%b %Y')),
+        'Exceeded KPI targets for the quarter',
+        'Outstanding athlete and event delivery results',
+        'Successful completion of a high-priority project',
+        'Consistent high performance rating',
+        'Recognition for process improvement and cost savings',
+        'Excellent sponsor and stakeholder feedback',
+        'Peak-season contribution and extra effort'),
+    @admin_id, @admin_id,
+    GREATEST(DATE_SUB(x.applicable_date, INTERVAL 1 + MOD(CRC32(CONCAT(x.emp_id, '-bcr-', x.applicable_date)), 10) DAY), x.join_date),
+    GREATEST(DATE_SUB(x.applicable_date, INTERVAL 1 + MOD(CRC32(CONCAT(x.emp_id, '-bcr-', x.applicable_date)), 10) DAY), x.join_date),
+    1
+FROM (
+    SELECT ua.uacc_id, CONVERT(ua.emp_id USING utf8mb4) AS emp_id, m.dt AS applicable_date, uae.join_date,
+           COALESCE(
+               (SELECT MAX(sm.salm_gross_earning) FROM salary_master sm
+                 WHERE sm.uacc_id = ua.uacc_id
+                   AND CAST(sm.salm_month_id AS UNSIGNED) = MONTH(m.dt)
+                   AND CAST(sm.salm_year_id AS UNSIGNED) = YEAR(m.dt)),
+               (SELECT MAX(e2.uacc_ext_salary) FROM user_accounts_extrainfo e2 WHERE e2.uacc_id = ua.uacc_id)
+           ) AS gross
+    FROM user_accounts ua
+    JOIN (
+        SELECT uacc_id,
+               MIN(uacc_ext_join_date) AS join_date,
+               MIN(uacc_ext_resignation_date) AS resignation_date
+        FROM user_accounts_extrainfo
+        GROUP BY uacc_id
+    ) uae ON uae.uacc_id = ua.uacc_id
+    JOIN (
+        SELECT DATE_ADD('2018-01-01', INTERVAL (t3.i*100 + t2.i*10 + t1.i) MONTH) AS dt
+        FROM (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t1,
+             (SELECT 0 i UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) t2,
+             (SELECT 0 i UNION SELECT 1) t3
+    ) m ON MONTH(m.dt) IN (3, 6, 9, 12)
+       AND m.dt >= uae.join_date
+       AND m.dt < DATE_FORMAT(@till_date, '%Y-%m-01')
+       AND m.dt < IFNULL(uae.resignation_date, DATE(@till_date))
+    WHERE ua.emp_id LIKE 'SDL-%'
+      AND ua.is_admin = 0
+      AND MOD(CRC32(CONCAT(CONVERT(ua.emp_id USING utf8mb4), '-bonus-', m.dt)), 100) < 30
+) x
+WHERE x.gross IS NOT NULL AND x.gross > 0
+  AND NOT EXISTS (
+      SELECT 1 FROM salary_performance_allowance sp
+      WHERE sp.spal_uacc_id = x.uacc_id
+        AND sp.spal_is_active = 1
+        AND MONTH(sp.spal_applicable_date) = MONTH(x.applicable_date)
+        AND YEAR(sp.spal_applicable_date) = YEAR(x.applicable_date)
+  );
 
 COMMIT;
 
