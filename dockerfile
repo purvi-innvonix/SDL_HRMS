@@ -24,6 +24,7 @@ RUN chown -R www-data:www-data \
     /var/www/html/invx_code_application/logs \
     /var/www/html/files \
     /var/www/html/logs.txt
+RUN chown -R www-data:www-data /var/www/html/files && chmod -R 775 /var/www/html/files
 
 # 7. Document the port used by Apache
 EXPOSE 80
