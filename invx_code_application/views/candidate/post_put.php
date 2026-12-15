@@ -438,7 +438,7 @@ if (isset($update_data['cand_last_name']) && !empty($update_data['cand_last_name
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="cand_contact_no_1">Contact Number:<span class="required">*</span></label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <div class="input-group">
-                                        <span class="input-group-addon">+91</span>
+                                        <span class="input-group-addon">+1</span>
                                         <input value="<?php echo $field_value; ?>"  id="cand_contact_no_1" name="cand_contact_no_1"  type="text"  class="form-control"  required="required" data-parsley-required-message="Please enter contact number"  data-parsley-maxlength="10" data-parsley-maxlength-message="Maximum 10 digits allowed" data-parsley-errors-container="#contact-error" onkeypress="return isNumber(event)">
                                     </div>
                                     <?php echo form_error('cand_contact_no_1'); ?>
@@ -458,7 +458,7 @@ if (isset($update_data['cand_last_name']) && !empty($update_data['cand_last_name
                                 <label class="control-label col-md-3 col-sm-3 col-xs-12" for="cand_contact_no_2">Alternate Number:</label>
                                 <div class="col-md-9 col-sm-9 col-xs-12">
                                     <div class="input-group">
-                                        <span class="input-group-addon">+91</span>
+                                        <span class="input-group-addon">+1</span>
                                         <input value="<?php echo $field_value; ?>"  id="cand_contact_no_2" name="cand_contact_no_2"  type="text"  class="form-control" data-parsley-maxlength="10" data-parsley-maxlength-message="Maximum 10 digits allowed" data-parsley-errors-container="#contact1-error" onkeypress="return isNumber(event)"/>
                                     </div>
                                     <?php echo form_error('cand_contact_no_2'); ?>
@@ -658,7 +658,7 @@ if (isset($update_data['cand_last_name']) && !empty($update_data['cand_last_name
 <tbody id="Experience">
 <?php
     foreach ($output_data['work_experience'] as $value) {
-        echo '<tr><td><textarea name="comapny[]" class="form-control" placeholder="Comapny" id="fcompany" readonly="true">' . $value['company'] . '</textarea></td><td><textarea name="designation[]" class="form-control " placeholder="Designation"  id="fdesignation" readonly="true">' . $value['designation'] . '</textarea></td><td><textarea type="text" name="fromto[]" class="form-control " placeholder="Ex: March 2010 To July 2015"  id="fformto" readonly="true">' . $value['exp_period'] . '</textarea></td><td><textarea type="text" name="salary[]" class="form-control " placeholder="Ex: 25000"  id="fsalary" onkeypress="return isNumber(event)" readonly="true">&#8377; ' . money_format('%!i', $value['salary']) . '</textarea></td><td><textarea type="text" name="in_hand_pm[]" class="form-control " placeholder="Ex: 25000"  id="fsalary" onkeypress="return isNumber(event)" readonly="true">&#8377; ' . money_format('%!i', $value['in_hand_pm']) . '</textarea></td><td><textarea type="text" name="last_increase_month_year[]" class="form-control " placeholder="Ex: 20000" readonly="true">' . $value['last_increase_month_year'] . '</textarea></td><td><textarea type="text" name="reason[]" class="form-control " placeholder="Reason For Leave"  id="freason" readonly="true">' . $value['reason_for_leave'] . '</textarea></td></tr>';
+        echo '<tr><td><textarea name="comapny[]" class="form-control" placeholder="Comapny" id="fcompany" readonly="true">' . $value['company'] . '</textarea></td><td><textarea name="designation[]" class="form-control " placeholder="Designation"  id="fdesignation" readonly="true">' . $value['designation'] . '</textarea></td><td><textarea type="text" name="fromto[]" class="form-control " placeholder="Ex: March 2010 To July 2015"  id="fformto" readonly="true">' . $value['exp_period'] . '</textarea></td><td><textarea type="text" name="salary[]" class="form-control " placeholder="Ex: 25000"  id="fsalary" onkeypress="return isNumber(event)" readonly="true">' . formatCurrency($value['salary']) . '</textarea></td><td><textarea type="text" name="in_hand_pm[]" class="form-control " placeholder="Ex: 25000"  id="fsalary" onkeypress="return isNumber(event)" readonly="true">' . formatCurrency($value['in_hand_pm']) . '</textarea></td><td><textarea type="text" name="last_increase_month_year[]" class="form-control " placeholder="Ex: 20000" readonly="true">' . $value['last_increase_month_year'] . '</textarea></td><td><textarea type="text" name="reason[]" class="form-control " placeholder="Reason For Leave"  id="freason" readonly="true">' . $value['reason_for_leave'] . '</textarea></td></tr>';
     }
 ?>
 </tbody>
@@ -2165,9 +2165,9 @@ $p++;
               $temp_add_link = $add_link . $get_result_id . '/add';
 
               if (!$is_exists_as_emp) {
-                 $add_str = "All round clear for <b>" .$cand_fir_name." ".$cand_las_name. ",</b> click on <a title='Add' data-popup='tooltip' class='btn btn-primary btn-sm' href='" . $temp_add_link . "'>Add to NIMS</a> to add into NIMS";
+                 $add_str = "All round clear for <b>" .$cand_fir_name." ".$cand_las_name. ",</b> click on <a title='Add' data-popup='tooltip' class='btn btn-primary btn-sm' href='" . $temp_add_link . "'>Add to SDL</a> to add into SDL";
               } else {
-                $add_str = "All round clear for <b>" .$cand_fir_name." ".$cand_mid_name." ".$cand_las_name. ", Added into NIMS</b>";
+                $add_str = "All round clear for <b>" .$cand_fir_name." ".$cand_mid_name." ".$cand_las_name. ", Added into SDL</b>";
               }  
               ?>
                  <?php echo $add_str; ?>

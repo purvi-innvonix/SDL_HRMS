@@ -32,7 +32,7 @@ if ($is_login_error) {
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>Exam Login | Innvonix Tech Solutions</title>
+        <title>Exam Login | SDL</title>
 
         <!-- Bootstrap -->
         <link href="<?php echo base_url() . "assets/vendors/"; ?>bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -87,7 +87,7 @@ $is_filed_error = form_error('log_password');
                             <div class="separator">
                                 <div class="clearfix"></div>
                                 <br />
-                                <div><p>©2016 All Rights Reserved. Innvonix Tech. Solutions</p>
+                                <div><p>©2016 All Rights Reserved. SDL</p>
                                 </div>
                             </div>
                         </form>

@@ -1,6 +1,6 @@
   <!-- Created By: Purvi Patel 
       Date: 09/05/2025 -->
-  <!-- New TDS Module Design -->
+  <!-- New FT Module Design -->
   <?php
   $cnt_settings = array();
   $is_cnt_settings = FALSE;
@@ -350,6 +350,9 @@
       color:black;
       cursor:not-allowed;
     }
+    #tds_list .listing-pager{
+      margin-bottom: 60px;
+    }
     .no-record{
       padding: 20px; 
       font-weight: bold;
@@ -487,7 +490,7 @@
                     <b><i class="icon-file-excel"></i></b> Export
                   </button>
                   <label class="btn label-success btn-labeled text-white lock-btn-tds" data-toggle="modal" data-target="#lock_tds_modal">
-                    <b><i class="icon-file-locked2"></i></b> Lock TDS
+                    <b><i class="icon-file-locked2"></i></b> Lock FT
                   </label>
                 <?php } ?>
               </div>
@@ -553,91 +556,9 @@
     </div>
 </div>
 </div>
-<?php if (isset($output_data, $output_data["view_data"]) && !empty($output_data["view_data"])): 
- 
-  ?>
-  <div class="tdsreport tdsreport_scrollbar">
-    <div class="tdsreport_data inner">
-     <table id="tdsreport_table">
-      <?php foreach ($output_data["view_data"] as $value): ?>
-        
-        <tr class="tds-tr" data-id="<?php echo htmlspecialchars($value['uacc_id']); ?>">
-          <td class="col1">
-            <div class="employee_name">
-              <?php echo htmlspecialchars($value['first_name'] . ' ' . $value['last_name']); ?>
-            </div>
-   
-            <div class="employee_name_div">
-              <?php if($is_add_tds || $is_editable_tds){ ?>
-              <label for="tds_employee" class="tds_employee_label">TDS for all months</label>
-             
-              <div id="tds_employee" class="tds_employee" name="tds_employee" data-id="<?php echo $value['uacc_id']; ?>"
-                data-container="body" data-toggle="popover" data-placement="bottom"
-                data-content='
-                  <div class="tds_popup">
-                    <div class="allmonths_div">
-                      TDS Amount
-                      <button type="button" class="close close-popover" aria-label="Close"><i class="icon-cross3"></i></button>
-                    </div>
-                    <hr>
-                    <div class="add-allmonths-data">
-                      <label>Enter TDS for all months:</label>
-                      <input type="text" id="allmonths-data" class="form-control form-control-sm allmonths-data" placeholder="Enter TDS amount" value="">
-                      <div class="allmonths-notes">Enter TDS amount would be applied for all remaining months in FY</div>
-                      <button class="btn btn-success" id="allmonths-save">Save</button>
-                    </div>
-                  </div>'>
-                <img src="<?php echo base_url() . "assets/images/CopyForAll.svg"; ?>" />
-              </div>
-              <?php } ?>
-            </div>
-          </td>
-          <?php
-          foreach ($value['monthly_data'] as $data) {
-            foreach ($data as $user) {
-          
-              $locked   = $user['is_locked'] ? 'true' : 'false';
-              $editable = $user['is_editable'] ? 'true' : 'false';
-
-              if ($is_admin) {
-                  // Admin ignores lock
-                  $class    = $user['is_editable'] ? 'tds_edit' : 'tds_edit disabled';
-                  $editable = $user['is_editable'] ? 'true' : 'false';
-              } else {
-                  // Non-admin must be editable when TDS not locked
-                  if ($user['is_editable'] && !$user['is_locked']) {
-                      $class    = 'tds_edit';
-                  } else {
-                      $class   = 'tds_edit disabled';
-                  }
-              }
-
-              $is_updated = isset($user['is_updated']) ? $user['is_updated'] : 0;
-
-
-              echo '<td class="' . $class . '" data-id="' . $user['id'] . '" data-editable="' . $editable . '" data-isupdated="' . $is_updated . '" data-locked="' . $locked . '">'
-                  . sprintf('%.2f', $user['tds_amount']) .
-                  '</td>';
-
-            }
-          }
-          ?>
-          <td class="year_total">
-          </td>
-        </tr>
-      <?php endforeach; ?>
-     </table>
-    </div>
-  </div>
-  <?php else: ?>
-  <div class="tdsreport tdsreport_scrollbar">
-    <div class="tdsreport_data inner">
-      <div class="no-record text-center" >
-        No record found
-      </div>
-    </div>
-  </div>
-<?php endif; ?>
+<div id="tds_list">
+<?php $this->load->view('administrative/generate_tds_management/list', array('output_data' => $output_data)); ?>
+</div>
 
 <div class="static-footer-btn sticky">
     <div class="tdsreport tds_monthly_scrollbar">
@@ -661,20 +582,20 @@
     </div>
 </div>
 
-<!-- Lock TDS modal -->
+<!-- Lock FT modal -->
 <div class="modal fade" tabindex="-1" role="dialog" id="lock_tds_modal">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title">Lock TDS</h4>
+                <h4 class="modal-title">Lock FT</h4>
             </div>
             <div class="modal-body">
                 <form  action="<?php echo $lock_tds_link; ?>" class="form-horizontal" id="lock_tds_form" method="post" accept-charset="utf-8">
                     
                     <div class="col-md-12">
                             <div class="form-group">
-                                <label for="month">Select Month to Lock TDS : <span class="required">*</span></label>
+                                <label for="month">Select Month to Lock FT : <span class="required">*</span></label>
                                 <?php if($get_salary_credit_data){ ?>       
                                     <select class="select2_group select form-control month has-required" name="month" id="month" > 
                                     <option value="">---Select month---</option>    
@@ -727,7 +648,7 @@
 
     $(document).ready(function () {
       var is_admin = '<?= $is_admin; ?>';
-      yearlyTotal();
+      initTdsPage();
       updateTdsStickyOffset();
 
       $(window).on('resize', updateTdsStickyOffset);
@@ -761,9 +682,16 @@
       $('body').addClass('sidebar-xs');
 
       // horizontal scrollbar
-      $(".inner,.inner2,.inner3").scroll(function(){
-                $(".inner2,.inner,.inner3")
-                    .scrollLeft($(this).scrollLeft());
+      bindTdsScroll();
+
+      // Change page without reloading
+      $(document).on('click', '#tds_list .listing-pager a.paginate_button', function (e) {
+        e.preventDefault();
+        var url = $(this).attr('href');
+        if (!url || $(this).hasClass('current') || $(this).hasClass('disabled')) {
+          return;
+        }
+        loadTdsPage(url);
       });
 
       // tooltip popover for checkbox
@@ -883,7 +811,7 @@
                 }}
                 // Check if the value is not empty and not equal to 0 or 0.00
                 if (cellData.value !== '' && parseFloat(cellData.value) !== 0 && is_editable_tds == false) {
-                  show_stack('error','You can add  only TDS amounts for all months , existing amounts cannot be edited.');     
+                  show_stack('error','You can add  only FT amounts for all months , existing amounts cannot be edited.');     
                   setTimeout(function(){
                     $('.bg-danger').hide();
                   }, 2000);     
@@ -977,7 +905,7 @@
 
       if(is_add_tds==true || is_editable_tds==true){
         // Prevent from entering alphabets
-        $(".tds_edit").bind("keypress", function (e) {   
+        $(document).on("keypress", ".tds_edit", function (e) {
               var regex = new RegExp("^[0-9.]+$");
               var key = String.fromCharCode(!event.charCode ? event.which : event.charCode);
               if (!regex.test(key) ) {
@@ -986,8 +914,8 @@
               }
         });
 
-        // Edit specific month TDS 
-        $('.tds_edit').on('click', function() {
+        // Edit specific month FT 
+        $(document).on('click', '.tds_edit', function() {
           var isUpdated = parseInt($(this).data('isupdated')) || 0;
 
           
@@ -1002,7 +930,7 @@
               return; 
           }
           if($(this).data('locked')===true && $(this).hasClass('disabled')) {
-            show_stack('error','You can not edit the amount of this month as the TDS has been locked.');
+            show_stack('error','You can not edit the amount of this month as the FT has been locked.');
             setTimeout(function(){
                 $('.bg-danger').hide();
             }, 2000);     
@@ -1019,8 +947,8 @@
           var currentText = cell.text().trim();
 
           if(is_add_tds==true && is_editable_tds==false && currentText > 0){
-            // If only add TDS is allowed, do not allow editing existing amounts
-            show_stack('error','You can only add TDS for this month, not edit existing amounts.');
+            // If only add FT is allowed, do not allow editing existing amounts
+            show_stack('error','You can only add FT for this month, not edit existing amounts.');
             setTimeout(function(){
               $('.bg-danger').hide();
             }, 2000);
@@ -1049,7 +977,7 @@
               }else{
                   if (isUpdated >= 1 && roundedText >= 0) {
                     swal({
-                        title: "This month's TDS amount has been already updated.\nAre you sure want to update it again?",
+                        title: "This month's FT amount has been already updated.\nAre you sure want to update it again?",
                         type: "warning",
                         showCancelButton: true,
                         confirmButtonColor: "#28a745",
@@ -1213,6 +1141,67 @@
       
     });
       
+    // Part of each column total that belongs to employees on other pages.
+    var tdsOtherPages = [];
+
+    function tdsPageColumnTotals() {
+        var totals = [];
+        $('#tdsreport_table tr').each(function () {
+          $(this).find('td').not('.col1').each(function (index) {
+            totals[index] = (totals[index] || 0) + (parseFloat($(this).text()) || 0);
+          });
+        });
+        return totals;
+    }
+
+    function initTdsPage() {
+        var all = $('#tds_list .tds-list-data').data('totals') || [];
+        tdsOtherPages = [];
+        yearlyTotal();
+        var page = tdsPageColumnTotals();
+        tdsOtherPages = $.map(all, function (total, index) {
+          return total - (page[index] || 0);
+        });
+        yearlyTotal();
+    }
+
+    function bindTdsScroll() {
+        $(".inner,.inner2,.inner3").off('scroll.tds').on('scroll.tds', function(){
+            $(".inner2,.inner,.inner3").scrollLeft($(this).scrollLeft());
+        });
+    }
+
+    function loadTdsPage(url) {
+        waitingDialog.show('Please Wait...');
+        $.ajax({
+            url: url,
+            type: 'GET',
+            dataType: 'html',
+            success: function (html) {
+                // A redirect (e.g. expired session) returns a full page instead of the list.
+                if (html.indexOf('tds-list-data') === -1) {
+                    window.location.href = url;
+                    return;
+                }
+                $('.popover').remove();
+                $('#tds_list').html(html);
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', url);
+                }
+                initTdsPage();
+                bindTdsScroll();
+                $('#tds_list .inner').scrollLeft($('.inner2').scrollLeft());
+                $(window).scrollTop(0);
+            },
+            error: function () {
+                show_stack('error', 'Server encounter an error');
+            },
+            complete: function () {
+                waitingDialog.hide();
+            }
+        });
+    }
+
     function yearlyTotal() {
         // --- ROW TOTALS ---
         $('#tdsreport_table tr').each(function () {
@@ -1235,34 +1224,15 @@
 
         });
 
-        // --- COLUMN TOTALS ---
-        let numCols = $('#tdsreport_table tr:first td').length;
-        let totals = new Array(numCols).fill(0);
-
-        // Sum all columns in main table
-        $('#tdsreport_table tr:not(.col1)').each(function () {
-          $(this).find('td').each(function (index) {
-            if(index>=1){
-                  let value = parseFloat($(this).text()) || 0;
-                  totals[index-1] += value;
-                
-            }
-          });
-        });
-
-        // Set column totals into another table (tds_total_table)
+        // --- COLUMN TOTALS (this page + the other pages) ---
+        var page = tdsPageColumnTotals();
         $('#overall_tdsreport_table tr td.overall-month-total').each(function (index) {
-          const total = totals[index];
-          if (typeof total !== 'undefined' && total > 0) {
-            $(this).text(total.toFixed(2));
-          } else {
-            
-            $(this).text('0.00'); // leave cell empty
-          }
+          var total = (page[index] || 0) + (tdsOtherPages[index] || 0);
+          $(this).text(total > 0 ? total.toFixed(2) : '0.00');
         });
     }
 
-    // Lock TDS
+    // Lock FT
     $(document).on('click','#lock_tds_modal .confirm',function(){
       var selected_month = $('#month').find(':selected').val();
       var month_only = selected_month.split(" ")[0]; 
@@ -1278,7 +1248,7 @@
       }
       if(currentIndex_valid){
        swal({
-            title: "<span style='font-size:17px;'>Once the TDS for " + month_only + "-"  + year_only + " is locked, no further modifications or deletions will be allowed.</span>",
+            title: "<span style='font-size:17px;'>Once the FT for " + month_only + "-"  + year_only + " is locked, no further modifications or deletions will be allowed.</span>",
             text: "<span style='font-size:18px;'>Are you sure you want to proceed?</span>",
             html: true,
             type: "warning",
@@ -1356,7 +1326,7 @@ function getMonthDigit(monthName) {
 }
 
 
-    //Reset Values When Close the Lock TDS Modal
+    //Reset Values When Close the Lock FT Modal
     $('#lock_tds_modal').on('hidden.bs.modal', function () {
          
             $('#lock_tds_modal #err_conta_month').empty().html('');

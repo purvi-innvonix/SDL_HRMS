@@ -189,7 +189,7 @@ $(document).on('click', "#redirect-link", function(e) {
 <div class="navbar navbar-inverse ">
     <div class="navbar-header">
         <a class="navbar-brand" id="header-logo-a" href="<?php echo base_url_cnt(); ?>">
-            <img id="header-logo-i" src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo">
+            <img id="header-logo-i" src="<?php echo $orgLogoPath; ?>" alt="SDL Logo">
             <?php /*<img src="<?php echo base_url() . 'assets/images/invx_logo1.png'; ?>" alt="Logo">*/ ?>
         </a>
         <ul class="nav navbar-nav pull-right visible-xs-block">
@@ -207,7 +207,7 @@ $(document).on('click', "#redirect-link", function(e) {
 				<!-- <li> 
                     <div class="btn p-0 flex items-center justify-center">
                     <a id="redirect-link" href="#">
-                        <img src="<?php echo base_url() . 'assets/images/go_to_pms.gif'; ?>" alt="PMS" style="height: 30px; width: auto;">
+                        <img src="<?php echo base_url() . 'assets/images/go_to_pms.gif'; ?>" alt="SDL" style="height: 30px; width: auto;">
                     </a>
                     </div>
                 </li> -->

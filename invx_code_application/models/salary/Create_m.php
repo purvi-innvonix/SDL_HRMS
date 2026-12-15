@@ -199,7 +199,7 @@ class Create_m extends CI_Model {
 		}
 		$tds_locked_status = $this->lock_tds($this->input->post("req_year"), $this->input->post("req_month"));
 		if(!$tds_locked_status) {
-			$this->auth->set_error_message("Please lock TDS for the " . $this->input->post("req_month") . "  month before generating the salary.");
+			$this->auth->set_error_message("Please lock FT for the " . $this->input->post("req_month") . "  month before generating the salary.");
 			return FALSE;
 		}
 		$return_value = true;
@@ -1605,8 +1605,8 @@ class Create_m extends CI_Model {
 									}
 								}
 
-								/**Leave deduction on the basis of deviation in the total punched hours and PMS timesheet hours  */
-								$get_admin_setting = get_admin_settings();//Check wheather pms leave deduciton is on or
+								/**Leave deduction on the basis of deviation in the total punched hours and SDL timesheet hours  */
+								$get_admin_setting = get_admin_settings();//Check wheather SDL leave deduciton is on or
 								if($get_admin_setting->allow_pms_leave_deduction && $get_admin_setting->allow_pms_leave_deduction == 1){
 									$pms_leave_deduction = pms_leave_deduction($employee_code, $startFinancialYear,$endFinancialYear, $generate_m ,$get_time_by_month_dt, $generate_end_date , $employee_date_of_probation_m);
 								}elseif($user_active_value["allow_pms_leave_deduction"] == 1){   // check for the particular user allow_pms_leave_deduction
@@ -1737,7 +1737,7 @@ class Create_m extends CI_Model {
 										}
 									}
 
-									// PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to ₹15,000; for Basic Wage above ₹15,000 and up to ₹25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above ₹25,000, the total PF contribution is capped at ₹6,000.
+									// PF calculation condition changed as per the discussion with the HR Department on 29-09-2026. As per the newly discussed requirements, there is no change in the existing PF contribution for Basic Wage up to $15,000; for Basic Wage above $15,000 and up to $25,000, PF contribution is calculated at 24% of the Basic Wage in total; and for Basic Wage above $25,000, the total PF contribution is capped at $6,000.
 									$temp_cal_basic = $cal_basic;
 									
 									if ($cal_basic > 25000) {
@@ -1869,14 +1869,14 @@ class Create_m extends CI_Model {
 								}
 								/** End professional tax count */
 
-								/** START TDS DEDUCTION */
+								/** START FT DEDUCTION */
 
 								// Get the user tds amount to deduct
 
 								$getTdsDeduction = getTDSDeduction($employee_code, $generate_y , $generate_m);
 								$calc_tds_deduction = isset($getTdsDeduction['month_tds_amount']) ? $getTdsDeduction['month_tds_amount'] : 0;
 								$calc_total_tds_deduction = isset($getTdsDeduction['total_tds_amount']) ? $getTdsDeduction['total_tds_amount'] : 0;
-								/** END TDS DEDUCTION */
+								/** END FT DEDUCTION */
 
 								// $cal_professional_tax = $salary_classes_data["scls_professional_tax_value"];
 								// $salary_classes_data["scls_esic_employee_type"]
@@ -2355,12 +2355,12 @@ class Create_m extends CI_Model {
 					$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 					$pdf->SetPrintHeader(false);
 					$pdf->SetPrintFooter(false);
-					$pdf->SetTitle('Innvonix Techonology');
+					$pdf->SetTitle('SDL');
 					//$pdf->SetHeaderMargin(30);
 					$pdf->SetTopMargin(10);
 					$pdf->setFooterMargin(20);
 					$pdf->SetAutoPageBreak(true);
-					$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+					$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 					$pdf->SetDisplayMode('real', 'default');
 					$pdf->SetFont('helvetica', '', 10);
 					$pdf->AddPage();
@@ -2488,12 +2488,12 @@ class Create_m extends CI_Model {
 						$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 						$pdf->SetPrintHeader(false);
 						$pdf->SetPrintFooter(false);
-						$pdf->SetTitle('Innvonix Techonology');
+						$pdf->SetTitle('SDL');
 						//$pdf->SetHeaderMargin(30);
 						$pdf->SetTopMargin(10);
 						$pdf->setFooterMargin(20);
 						$pdf->SetAutoPageBreak(true);
-						$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+						$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 						$pdf->SetDisplayMode('real', 'default');
 						$pdf->SetFont('helvetica', '', 10);
 						$pdf->AddPage();
@@ -2574,65 +2574,166 @@ class Create_m extends CI_Model {
 		return $return_data;
 	}
 
+	/* ---- Salary Creation listing: one page of rows, totals over the month ---- */
+
+	/* Reads ("November", "2026") as a date, or returns NULL. */
+	private function salary_period($month, $year) {
+		$date = DateTime::createFromFormat('!d/F/Y', "01/" . $month . "/" . $year);
+		return $date ? $date : NULL;
+	}
+
+	/* Active, non-admin employees that have salary in the month. Non-admins see only their own. */
+	private function _salary_listing_query($m, $y, $search = '') {
+		$this->db->from('salary_master s');
+		$this->db->join('user_accounts t1', 't1.uacc_id = s.uacc_id', 'inner');
+		$this->db->join('user_accounts_extrainfo t2', 't1.uacc_id = t2.uacc_id', 'inner');
+		$this->db->join('user_desg t4', 't2.uacc_ext_designation = t4.desg_id', 'left');
+		$this->db->where('s.salm_month_id', $m);
+		$this->db->where('s.salm_year_id', $y);
+		$this->db->where('s.id IN (SELECT MIN(id) FROM salary_master WHERE salm_month_id = ' . $this->db->escape($m) . ' AND salm_year_id = ' . $this->db->escape($y) . ' GROUP BY uacc_id)', NULL, FALSE);
+		$this->db->where('t1.uacc_active', 1);
+		$this->db->where('t1.is_admin', 0);
+		if (!$this->auth->is_admin()) {
+			$this->db->where('s.uacc_id', $this->current_user["uacc_id"]);
+			$this->db->where('s.salm_slip_status', 1);
+		}
+		if ($search !== '') {
+			$this->db->group_start();
+			$this->db->like('t1.first_name', $search);
+			$this->db->or_like('t1.last_name', $search);
+			$this->db->or_like("CONCAT(t1.first_name, ' ', t1.last_name)", $search);
+			$this->db->or_like('t1.emp_id', $search);
+			$this->db->or_like('t4.desg_name', $search);
+			$this->db->or_like('s.salm_net_amount', $search);
+			$this->db->group_end();
+		}
+	}
+
 	public function get_generated_salary_list() {
 		$return_data = array();
 		$message = NULL;
 		$is_success = FALSE;
 		$is_admin = $this->auth->is_admin();
 
-		$temp_generate_start_date = DateTime::createFromFormat('d/F/Y', "01/" . $this->input->get("month") . "/" . $this->input->get("year"));
-		$generate_start_date = new DateTime($temp_generate_start_date->format("Y-m-d") . "00:00:00");
-		$generate_end_date = new Datetime($generate_start_date->format("Y-m-t") . " 23:59:59");
-		$generate_m = $generate_start_date->format("m");
-		$generate_y = $generate_start_date->format("Y");
+		$start = $this->salary_period($this->input->get("month"), $this->input->get("year"));
+		if (!$start) {
+			return compact("return_data", "message", "is_success");
+		}
+		$m = $start->format("m");
+		$y = $start->format("Y");
 
 		if ($is_admin) {
-			$data = array(
-				'salm_slip_status' => 1,
-			);
-			$this->db->where("salm_year_id", $generate_y);
-			$this->db->where("salm_month_id", $generate_m);
-			$this->db->update("salary_master", $data);
+			$this->db->where("salm_year_id", $y);
+			$this->db->where("salm_month_id", $m);
+			$this->db->update("salary_master", array('salm_slip_status' => 1));
 		}
 
-		$this->db->select('*');
 		$this->db->from('salary_master');
-		$this->db->where("salm_year_id", $generate_y);
-		$this->db->where("salm_month_id", $generate_m);
+		$this->db->where("salm_year_id", $y);
+		$this->db->where("salm_month_id", $m);
 		if (!$is_admin) {
-			$this->db->where('uacc_id', $this->current_user["uacc_id"]); // 10-01-18
-			$this->db->where('salm_slip_status', 1); // 27-04-18 - dhrumi
+			$this->db->where('uacc_id', $this->current_user["uacc_id"]);
+			$this->db->where('salm_slip_status', 1);
 		}
-		$temp_salary_master_data = $this->db->get();
-		if ($temp_salary_master_data->num_rows() > 0) {
-			$salary_master_data = $temp_salary_master_data->result_array();
-			if (!$is_admin) {
-				$get_user_active_list = get_user_active_list($this->current_user["uacc_id"]); // 10-01-18
-			} else {
-				$get_user_active_list = get_user_active_list();
-			}
-			if (isset($get_user_active_list) && !empty($get_user_active_list) && count($get_user_active_list) > 0) {
-				foreach ($get_user_active_list as $user_active_key => $user_active_value) {
-					$get_user_active_list[$user_active_key]["salary_data"] = array();
-					foreach ($salary_master_data as $salm_key => $salm_value) {
-						if (intval($user_active_value["uacc_id"]) == intval($salm_value["uacc_id"])) {
-							$get_user_active_list[$user_active_key]["salary_data"] += $salm_value;
-							break;
-						}
-					}
-				}
-				$return_data["get_user_active_list"] = $get_user_active_list;
-				$return_data["generate_start_date"] = $generate_start_date;
-
-				$is_success = true;
-			} else {
-				$message = "Salary has been not generated of selected month year";
-			}
-		} else {
-			//$message = "Salary has been not generated of selected month year";
+		if ($this->db->count_all_results() > 0) {
+			$return_data["totals"] = $this->get_salary_listing_totals($start->format('F'), $y);
+			$return_data["generate_start_date"] = $start;
+			$is_success = TRUE;
 		}
 
 		return compact("return_data", "message", "is_success");
+	}
+
+	public function get_salary_listing_totals($month, $year) {
+		$start = $this->salary_period($month, $year);
+		if (!$start) {
+			return array();
+		}
+		$sums = array(
+			'net_amount' => 's.salm_net_amount',
+			'unheld_net_amount' => 'CASE WHEN s.hold_id IS NULL THEN s.salm_net_amount ELSE 0 END',
+			'current_ctc' => 's.salm_current_ctc',
+			'tds_ded' => 's.salm_tds_ded',
+			'professional_tax' => 's.salm_ded_professional_tax',
+			'employer_esic' => 's.salm_ded_employer_esic',
+			'employee_esic' => 's.salm_ded_employee_esic',
+			'provident_fund' => 's.salm_ded_provident_fund',
+			'employer_provident_fund' => 's.salm_ded_employer_provident_fund',
+			'leave_ded' => 's.salm_ded_leave_ded',
+			'perform_bonus' => 's.salm_ear_perform_bonus',
+			'total_ded' => 's.salm_ded_total_ded',
+			'deduction_policy' => 'COALESCE(s.salm_ded_deduction_policy_amount, 0) + COALESCE(s.salm_late_join_deduction, 0)',
+		);
+		$select = array('MAX(s.salm_credited) AS credited_date');
+		foreach ($sums as $alias => $expression) {
+			$select[] = 'COALESCE(SUM(' . $expression . '), 0) AS ' . $alias;
+		}
+		$this->db->select(implode(', ', $select), FALSE);
+		$this->_salary_listing_query($start->format('m'), $start->format('Y'));
+		return $this->db->get()->row_array();
+	}
+
+	public function count_salary_listing($month, $year, $search) {
+		$start = $this->salary_period($month, $year);
+		if (!$start) {
+			return 0;
+		}
+		$this->_salary_listing_query($start->format('m'), $start->format('Y'), $search);
+		return $this->db->count_all_results();
+	}
+
+	/* One page of employees, each with its salary row under 'salary_data'. */
+	public function get_salary_listing_page($month, $year, $search, $order_column, $order_dir, $start_row, $length) {
+		$start = $this->salary_period($month, $year);
+		if (!$start) {
+			return array();
+		}
+		$order = array(
+			1 => 't2.uacc_ext_salary + 0',
+			2 => 's.salm_ded_provident_fund + s.salm_ded_employer_provident_fund',
+			3 => 's.salm_ded_professional_tax + 0',
+			4 => 's.salm_ded_employee_esic + s.salm_ded_employer_esic',
+			5 => 's.salm_ded_leave_ded + 0',
+			6 => 's.salm_tds_ded + 0',
+			7 => 'COALESCE(s.salm_ded_deduction_policy_amount, 0) + COALESCE(s.salm_late_join_deduction, 0)',
+			8 => 's.salm_net_amount + 0',
+			9 => 's.salm_ded_total_ded + 0',
+		);
+
+		$this->db->select('s.id');
+		$this->_salary_listing_query($start->format('m'), $start->format('Y'), $search);
+		if (isset($order[$order_column])) {
+			$this->db->order_by($order[$order_column], $order_dir, FALSE);
+		} else {
+			$this->db->order_by('t1.first_name', $order_dir);
+			$this->db->order_by('t1.last_name', $order_dir);
+		}
+		$this->db->order_by('t1.uacc_id', 'asc');
+		if ($length > 0) {
+			$this->db->limit($length, $start_row);
+		}
+		$ids = array_column($this->db->get()->result_array(), 'id');
+		if (!$ids) {
+			return array();
+		}
+
+		// Full columns only for the rows of this page.
+		$this->db->where_in('id', $ids);
+		$salaries = array_column($this->db->get('salary_master')->result_array(), NULL, 'id');
+
+		$this->db->select('t1.uacc_id, t1.first_name, t1.last_name, t2.uacc_ext_join_date, t2.uacc_ext_salary, t4.desg_name, s.id AS salary_id');
+		$this->db->from('salary_master s');
+		$this->db->join('user_accounts t1', 't1.uacc_id = s.uacc_id', 'inner');
+		$this->db->join('user_accounts_extrainfo t2', 't1.uacc_id = t2.uacc_id', 'inner');
+		$this->db->join('user_desg t4', 't2.uacc_ext_designation = t4.desg_id', 'left');
+		$this->db->where_in('s.id', $ids);
+		$users = array_column($this->db->get()->result_array(), NULL, 'salary_id');
+
+		$return_data = array();
+		foreach ($ids as $id) {
+			$return_data[] = $users[$id] + array('salary_data' => $salaries[$id]);
+		}
+		return $return_data;
 	}
 
 	public function get_generated_salary_detail($id = NULL) {
@@ -2759,7 +2860,7 @@ class Create_m extends CI_Model {
 
 						$email_data = array();
 						$email_data["to"] = array($get_user_profile["uacc_email"]);
-						//$email_data["cc"] = array('dhrumi.suthar@innvonix.com');
+						//$email_data["cc"] = array('dhrumi.suthar@gmail.com');
 						$email_data["subject"] = "Salary Slip " . $generate_m . "/" . $generate_y;
 						$email_data["message"] = 'PFA';
 						$email_data["attach"] = $desination_path;
@@ -2986,12 +3087,12 @@ class Create_m extends CI_Model {
 				$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 				$pdf->SetPrintHeader(false);
 				$pdf->SetPrintFooter(false);
-				$pdf->SetTitle('Innvonix Techonology');
+				$pdf->SetTitle('SDL');
 				//$pdf->SetHeaderMargin(30);
 				$pdf->SetTopMargin(10);
 				$pdf->setFooterMargin(20);
 				$pdf->SetAutoPageBreak(true);
-				$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+				$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 				$pdf->SetDisplayMode('real', 'default');
 				$pdf->SetFont('helvetica', '', 10);
 				$pdf->AddPage();
@@ -3842,7 +3943,7 @@ class Create_m extends CI_Model {
 				$delimiter = '|';
 
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$title_data[] = array('', '', '', 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP', '', '', '', '', $Working_days);
+				$title_data[] = array('', '', '', 'COMPANY NAME : SDL', '', '', '', '', $Working_days);
 
 				foreach ($title_data as $data_title) {
 					fputcsv($handle, $data_title);
@@ -3947,7 +4048,7 @@ class Create_m extends CI_Model {
 				$generate_m = $generate_start_date->format("F");
 				$salary_master_data["salm_month_year_title"] = strtoupper($generate_m) . "-" . $generate_y;
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$company_name = 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP';
+				$company_name = 'COMPANY NAME : SDL';
 				$count = 1;
 
 				/*start code for get salary month and year*/
@@ -4659,8 +4760,8 @@ class Create_m extends CI_Model {
 					$salary_data[$key]['space_five'] = "";
 					$salary_data[$key]['space_six'] = "";
 					$salary_data[$key]['space_seven'] = "";
-					//$salary_data[$key]['static_one'] = "Innvonix Salary"." ".$generated_month;
-					//$salary_data[$key]['static_two'] = "Innvonix Salary"." ".$generated_month;
+					//$salary_data[$key]['static_one'] = "SDL Salary"." ".$generated_month;
+					//$salary_data[$key]['static_two'] = "SDL Salary"." ".$generated_month;
 					$salary_data[$key]['static_one'] = $display_first_static_field;
 					$salary_data[$key]['static_two'] = $display_first_static_field;
 					$salary_data[$key]['space_eight'] = "";
@@ -5179,7 +5280,7 @@ class Create_m extends CI_Model {
 		$query1 = $this->db->get();
 		$row1   = $query1->row();
 
-		// 2nd query: TDS total
+		// 2nd query: FT total
 
 		$this->db->select_sum('t1.tds_amount', 'tds_total');
 		$this->db->from('tds_deduction t1');

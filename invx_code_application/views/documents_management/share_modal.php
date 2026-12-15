@@ -344,13 +344,13 @@ $current_user_email = $current_user_data['uacc_email'];
                     if (action === 'renamed') {
                         activityText = event.user_name + ' renamed this ' + (returnData.document_type || 'item') + ' from ' + (event.old_item_name || 'Unknown') + ' to ' + (event.new_item_name || event.item_name);
                     } else if (action === 'deleted') {
-                        // Friendly message: "Innvonix Admin deleted the test.jpg from Test Folder".
+                        // Friendly message: "SDL Admin deleted the test.jpg from Test Folder".
                         // new_item_name holds the clean name (without the "(file)" suffix).
                         var deletedName = event.new_item_name || (event.item_name || '').replace(/\s*\((file|folder)\)\s*$/i, '');
                         activityText = event.user_name + ' deleted the ' + (deletedName || 'item') + ' from ' + (event.parent_name || 'this folder');
                     } else if (action === 'created' && event.parent_name) {
                         // Child item created inside this folder (from document_activity_logs).
-                        // Friendly message: "Innvonix Admin created Report.pdf in Test Folder".
+                        // Friendly message: "SDL Admin created Report.pdf in Test Folder".
                         var createdName = event.new_item_name || (event.item_name || '').replace(/\s*\((file|folder)\)\s*$/i, '');
                         activityText = event.user_name + ' created ' + (createdName || 'an item') + ' in ' + event.parent_name;
                     } else {

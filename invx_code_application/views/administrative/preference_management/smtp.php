@@ -78,7 +78,7 @@ if (isset($temp_value) && !empty($temp_value)) {
 	$field_value = ($is_update ? $update_data['preferences'][0]['SMTP_from_name'] : NULL);
 }
 ?>
-                        <input type="text" name="SMTP_from_name" placeholder="Ex: Innvonix Technologies" id="SMTP_from_name" class="form-control" value = "<?php echo $field_value; ?>" required data-parsley-required-message="Please enter from name">
+                        <input type="text" name="SMTP_from_name" placeholder="Ex: SDL" id="SMTP_from_name" class="form-control" value = "<?php echo $field_value; ?>" required data-parsley-required-message="Please enter from name">
                         <?php echo form_error('SMTP_from_name'); ?>
                     </div>
                 </div>

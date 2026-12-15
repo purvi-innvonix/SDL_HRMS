@@ -40,71 +40,85 @@ class In_out_time_m extends CI_Model {
 		return $return_data;
 	}
 
-	public function daily_report($user_account = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL) {
-		$return_data = array();
-		$sql_select = array('t1.uacc_id', "CONCAT_WS(' ',first_name,last_name)  AS user_name", "t2.*");
-		$this->db->select($sql_select);
-		$this->db->where('t1.uacc_active', TRUE);
-		$this->db->where('t1.uacc_id !=', null);
+public function daily_report($user_account = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $limit = 50, $offset = 0) {
+    $return_data = array();
+    $sql_select = array('t1.uacc_id', "CONCAT_WS(' ',first_name,last_name)  AS user_name", "t2.*");
+    $this->db->select($sql_select);
+    $this->db->where('t1.uacc_active', TRUE);
+    $this->db->where('t1.uacc_id !=', null);
 
-		if (isset($req_view_from_date) && !is_null($req_view_from_date)) {
-			$this->db->where('t2.date >=', $req_view_from_date);
-		}
-		if (isset($req_view_to_date) && !is_null($req_view_to_date)) {
-			$this->db->where('t2.date <=', $req_view_to_date);
-		}
-		if (isset($user_account) && !is_null($user_account)) {
-			$this->db->where('t1.uacc_id', $user_account);
-		}
-		if (isset($department) && !is_null($department)) {
-			$this->db->where('t3.uacc_ext_dept_id', $department);
-		}
+    if (isset($req_view_from_date) && !is_null($req_view_from_date)) {
+        $this->db->where('t2.date >=', $req_view_from_date);
+    }
+    if (isset($req_view_to_date) && !is_null($req_view_to_date)) {
+        $this->db->where('t2.date <=', $req_view_to_date);
+    }
+    if (isset($user_account) && !is_null($user_account)) {
+        $this->db->where('t1.uacc_id', $user_account);
+    }
+    if (isset($department) && !is_null($department)) {
+        $this->db->where('t3.uacc_ext_dept_id', $department);
+    }
 
-		$this->db->order_by('t2.date', 'desc');
-		$this->db->order_by('t2.in_time', 'asc');
-		$this->db->from('user_accounts t1');
-		$this->db->join('in_out_time t2', 't1.uacc_id = t2.uacc_id', "left join");
-		$this->db->join('user_accounts_extrainfo t3', 't1.uacc_id = t3.uacc_id', "inner join");
+    $this->db->order_by('t2.date', 'desc');
+    $this->db->order_by('t2.in_time', 'asc');
+    $this->db->from('user_accounts t1');
+    $this->db->join('in_out_time t2', 't1.uacc_id = t2.uacc_id', "left join");
+    $this->db->join('user_accounts_extrainfo t3', 't1.uacc_id = t3.uacc_id', "inner join");
 
-		$sql_query = $this->db->get();
-		if ($sql_query->num_rows() > 0) {
-			$return_data = $sql_query->result_array();
-		}
-		return $return_data;
-	}
+    $this->db->limit($limit, $offset);
 
-	public function monthly_report($user_account = NULL, $department = NULL, $req_view_month = NULL) {
-		$return_data = array();
-		$sql_select = array('t1.uacc_id', "CONCAT_WS(' ',first_name,last_name)  AS user_name", "t2.*");
-		$this->db->select($sql_select);
-		$this->db->where('t1.uacc_active', TRUE);
-		$this->db->where('t1.uacc_id !=', null);
+    $sql_query = $this->db->get();
+    if ($sql_query->num_rows() > 0) {
+        $return_data = $sql_query->result_array();
+    }
 
-		if (isset($req_view_month) && !is_null($req_view_month)) {
-			$start_date = date('Y-m-d', strtotime($req_view_month));
-			$end_date = date('Y-m-t', strtotime($req_view_month));
-			$this->db->where('t2.date >=', $start_date);
-			$this->db->where('t2.date <=', $end_date);
-		}
-		if (isset($user_account) && !is_null($user_account)) {
-			$this->db->where('t1.uacc_id', $user_account);
-		}
-		if (isset($department) && !is_null($department)) {
-			$this->db->where('t3.uacc_ext_dept_id', $department);
-		}
+    return array(
+        'data' => $return_data,
+        'limit' => $limit,
+        'offset' => $offset
+    );
+}
 
-		$this->db->order_by('t2.date', 'desc');
-		$this->db->order_by('t2.in_time', 'asc');
-		$this->db->from('user_accounts t1');
-		$this->db->join('in_out_time t2', 't1.uacc_id = t2.uacc_id', "left join");
-		$this->db->join('user_accounts_extrainfo t3', 't1.uacc_id = t3.uacc_id', "inner join");
+public function monthly_report($user_account = NULL, $department = NULL, $req_view_month = NULL, $limit = 50, $offset = 0) {
+    $return_data = array();
+    $sql_select = array('t1.uacc_id', "CONCAT_WS(' ',first_name,last_name)  AS user_name", "t2.*");
+    $this->db->select($sql_select);
+    $this->db->where('t1.uacc_active', TRUE);
+    $this->db->where('t1.uacc_id !=', null);
 
-		$sql_query = $this->db->get();
-		if ($sql_query->num_rows() > 0) {
-			$return_data = $sql_query->result_array();
-		}
-		return $return_data;
-	}
+    if (isset($req_view_month) && !is_null($req_view_month)) {
+        $start_date = date('Y-m-d', strtotime($req_view_month));
+        $end_date = date('Y-m-t', strtotime($req_view_month));
+        $this->db->where('t2.date >=', $start_date);
+        $this->db->where('t2.date <=', $end_date);
+    }
+    if (isset($user_account) && !is_null($user_account)) {
+        $this->db->where('t1.uacc_id', $user_account);
+    }
+    if (isset($department) && !is_null($department)) {
+        $this->db->where('t3.uacc_ext_dept_id', $department);
+    }
+
+    $this->db->order_by('t2.date', 'desc');
+    $this->db->order_by('t2.in_time', 'asc');
+    $this->db->from('user_accounts t1');
+    $this->db->join('in_out_time t2', 't1.uacc_id = t2.uacc_id', "left join");
+    $this->db->join('user_accounts_extrainfo t3', 't1.uacc_id = t3.uacc_id', "inner join");
+
+    $this->db->limit($limit, $offset);
+
+    $sql_query = $this->db->get();
+    if ($sql_query->num_rows() > 0) {
+        $return_data = $sql_query->result_array();
+    }
+
+    return array(
+        'data' => $return_data,
+        'limit' => $limit,
+        'offset' => $offset
+    );
+}
 
 	public function forgot_card() {
 		$this->db->trans_begin();

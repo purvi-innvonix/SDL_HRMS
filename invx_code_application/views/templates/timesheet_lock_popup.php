@@ -12,7 +12,7 @@ $pms_app_domain = getenv('PMS_APP_DOMAIN');
 	var PMS_APP_DOMAIN = "<?= htmlspecialchars($pms_app_domain ?: '', ENT_QUOTES); ?>";
 	var dayTotals = null;
 	var activeDialog = null; // 'ack' | 'fill' | null
-	// Persist Cancel across module navigations; clear on hard refresh (like PMS SPA).
+	// Persist Cancel across module navigations; clear on hard refresh (like SDL SPA).
 	var FILL_REMINDER_DISMISS_KEY = 'timesheet_fill_reminder_dismissed';
 
 	function getCookie(name) {
@@ -379,7 +379,7 @@ $pms_app_domain = getenv('PMS_APP_DOMAIN');
 	$(function () {
 		checkTimesheetLockStatus();
 
-		// When user returns from PMS, re-check so popup can close if unlocked.
+		// When user returns from SDL, re-check so popup can close if unlocked.
 		$(window).on('focus', function () {
 			checkTimesheetLockStatus();
 		});

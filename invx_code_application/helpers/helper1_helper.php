@@ -2094,7 +2094,7 @@ function get_site_menu()
 				// 	"url" => base_url() . "administrative/tds/",
 				// 	"privilege_key" => "_administrative_tds_management_",
 				// 	"privilege_require" => $CI->load->get_var("can_view"),
-				// 	"full_title" => "TDS Financial Year",
+				// 	"full_title" => "FT Financial Year",
 				// 	"short_title" => "tds information",
 				// 	"icon" => "",
 				// 	//"icon" => "fa fa-bar-chart-o",
@@ -2105,7 +2105,7 @@ function get_site_menu()
 				// 			"url" => base_url() . "administrative/tds/",
 				// 			"privilege_key" => "_administrative_tds_management_",
 				// 			"privilege_require" => $CI->load->get_var("can_view"),
-				// 			"full_title" => "View TDS Financial Year",
+				// 			"full_title" => "View FT Financial Year",
 				// 			"short_title" => "tds information",
 				// 			"active_menu" => array("cnt_16_6_1"),
 				// 			"child" => array(),
@@ -2115,7 +2115,7 @@ function get_site_menu()
 				// 			"url" => base_url() . "administrative/tds/post/",
 				// 			"privilege_key" => "_administrative_tds_management_",
 				// 			"privilege_require" => $CI->load->get_var("can_add"),
-				// 			"full_title" => "Add TDS Financial Year",
+				// 			"full_title" => "Add FT Financial Year",
 				// 			"short_title" => "tds information",
 				// 			"active_menu" => array("cnt_16_6_2"),
 				// 			"child" => array(),
@@ -2126,7 +2126,7 @@ function get_site_menu()
 				// 			"url" => base_url() . "administrative/tds/put/",
 				// 			"privilege_key" => "_administrative_tds_management_",
 				// 			"privilege_require" => $CI->load->get_var("can_update"),
-				// 			"full_title" => "Update TDS Financial Year",
+				// 			"full_title" => "Update FT Financial Year",
 				// 			"short_title" => "tds information",
 				// 			"active_menu" => array("cnt_16_6_3"),
 				// 			"child" => array(),
@@ -2137,7 +2137,7 @@ function get_site_menu()
 				// 			"url" => base_url() . "administrative/tds/delete/",
 				// 			"privilege_key" => "_administrative_tds_management_",
 				// 			"privilege_require" => $CI->load->get_var("can_delete"),
-				// 			"full_title" => "Update TDS Financial Year",
+				// 			"full_title" => "Update FT Financial Year",
 				// 			"short_title" => "tds information",
 				// 			"active_menu" => array("cnt_16_6_4"),
 				// 			"child" => array(),
@@ -2224,7 +2224,7 @@ function get_site_menu()
 							"url" => base_url() . "administrative/Generate_tds/post/",
 							"privilege_key" => "_generate_tds_management_",
 							"privilege_require" => $CI->load->get_var("can_add"),
-							"full_title" => "Add TDS",
+							"full_title" => "Add FT",
 							"short_title" => "Federal Tax",
 							"active_menu" => array("cnt_16_10_2"),
 							"child" => array(),
@@ -2235,7 +2235,7 @@ function get_site_menu()
 							"url" => base_url() . "administrative/Generate_tds/put/",
 							"privilege_key" => "_generate_tds_management_",
 							"privilege_require" => $CI->load->get_var("can_update"),
-							"full_title" => "Update TDS",
+							"full_title" => "Update FT",
 							"short_title" => "Federal Tax",
 							"active_menu" => array("cnt_16_10_3"),
 							"child" => array(),
@@ -2246,7 +2246,7 @@ function get_site_menu()
 							"url" => base_url() . "administrative/Generate_tds/delete/",
 							"privilege_key" => "_generate_tds_management_",
 							"privilege_require" => $CI->load->get_var("can_delete"),
-							"full_title" => "Delete TDS",
+							"full_title" => "Delete FT",
 							"short_title" => "Federal Tax",
 							"active_menu" => array("cnt_16_10_4"),
 							"child" => array(),
@@ -2322,63 +2322,63 @@ function get_site_menu()
 						),
 					),
 				),
-				"cnt_12_2" => array(
-					"is_menu" => TRUE,
-					"url" => base_url() . "administrative/assets/",
-					"privilege_key" => "_administrative_assets_management_",
-					"privilege_require" => $CI->load->get_var("can_view"),
-					"full_title" => "assets",
-					"short_title" => "assets",
-					"icon" => "",
-					//"icon" => "fa fa-plug",
-					"active_menu" => array("cnt_12_2", "cnt_12_2_1", "cnt_12_2_2", "cnt_12_2_3", "cnt_12_2_4"),
-					"childs" => array(
-						"cnt_12_2_1" => array(
-							"is_menu" => TRUE,
-							"url" => base_url() . "administrative/assets/",
-							"privilege_key" => "_administrative_assets_management_",
-							"privilege_require" => $CI->load->get_var("can_view"),
-							"full_title" => "view assets",
-							"short_title" => "assets information",
-							"icon" => NULL,
-							"active_menu" => array("cnt_12_2_1"),
-							"child" => array(),
-						),
-						"cnt_12_2_2" => array(
-							"is_menu" => TRUE,
-							"url" => base_url() . "administrative/assets/post/",
-							"privilege_key" => "_administrative_assets_management_",
-							"privilege_require" => $CI->load->get_var("can_add"),
-							"full_title" => "add asset",
-							"short_title" => "assets",
-							"icon" => NULL,
-							"active_menu" => array("cnt_12_2_2"),
-							"child" => array(),
-						),
-						"cnt_12_2_3" => array(
-							"is_menu" => FALSE,
-							"url" => base_url() . "administrative/assets/attribute/",
-							"privilege_key" => "_administrative_assets_management_",
-							"privilege_require" => $CI->load->get_var("can_view"),
-							"full_title" => "Assets attribute",
-							"short_title" => "attribute information",
-							"icon" => NULL,
-							"active_menu" => array("cnt_12_2_3"),
-							"child" => array(),
-						),
-						"cnt_12_2_4" => array(
-							"is_menu" => FALSE,
-							"url" => base_url() . "administrative/assets/attribute/",
-							"privilege_key" => "_administrative_assets_management_",
-							"privilege_require" => $CI->load->get_var("can_delete"),
-							"full_title" => "Assets attribute",
-							"short_title" => "attribute information",
-							"icon" => NULL,
-							"active_menu" => array("cnt_12_2_4"),
-							"child" => array(),
-						),
-					),
-				),
+				// "cnt_12_2" => array(
+				// 	"is_menu" => TRUE,
+				// 	"url" => base_url() . "administrative/assets/",
+				// 	"privilege_key" => "_administrative_assets_management_",
+				// 	"privilege_require" => $CI->load->get_var("can_view"),
+				// 	"full_title" => "assets",
+				// 	"short_title" => "assets",
+				// 	"icon" => "",
+				// 	//"icon" => "fa fa-plug",
+				// 	"active_menu" => array("cnt_12_2", "cnt_12_2_1", "cnt_12_2_2", "cnt_12_2_3", "cnt_12_2_4"),
+				// 	"childs" => array(
+				// 		"cnt_12_2_1" => array(
+				// 			"is_menu" => TRUE,
+				// 			"url" => base_url() . "administrative/assets/",
+				// 			"privilege_key" => "_administrative_assets_management_",
+				// 			"privilege_require" => $CI->load->get_var("can_view"),
+				// 			"full_title" => "view assets",
+				// 			"short_title" => "assets information",
+				// 			"icon" => NULL,
+				// 			"active_menu" => array("cnt_12_2_1"),
+				// 			"child" => array(),
+				// 		),
+				// 		"cnt_12_2_2" => array(
+				// 			"is_menu" => TRUE,
+				// 			"url" => base_url() . "administrative/assets/post/",
+				// 			"privilege_key" => "_administrative_assets_management_",
+				// 			"privilege_require" => $CI->load->get_var("can_add"),
+				// 			"full_title" => "add asset",
+				// 			"short_title" => "assets",
+				// 			"icon" => NULL,
+				// 			"active_menu" => array("cnt_12_2_2"),
+				// 			"child" => array(),
+				// 		),
+				// 		"cnt_12_2_3" => array(
+				// 			"is_menu" => FALSE,
+				// 			"url" => base_url() . "administrative/assets/attribute/",
+				// 			"privilege_key" => "_administrative_assets_management_",
+				// 			"privilege_require" => $CI->load->get_var("can_view"),
+				// 			"full_title" => "Assets attribute",
+				// 			"short_title" => "attribute information",
+				// 			"icon" => NULL,
+				// 			"active_menu" => array("cnt_12_2_3"),
+				// 			"child" => array(),
+				// 		),
+				// 		"cnt_12_2_4" => array(
+				// 			"is_menu" => FALSE,
+				// 			"url" => base_url() . "administrative/assets/attribute/",
+				// 			"privilege_key" => "_administrative_assets_management_",
+				// 			"privilege_require" => $CI->load->get_var("can_delete"),
+				// 			"full_title" => "Assets attribute",
+				// 			"short_title" => "attribute information",
+				// 			"icon" => NULL,
+				// 			"active_menu" => array("cnt_12_2_4"),
+				// 			"child" => array(),
+				// 		),
+				// 	),
+				// ),
 				// "cnt_12_3" => array(
 				// 	"is_menu" => TRUE,
 				// 	"url" => base_url() . "administrative/email_temp/",
@@ -2983,7 +2983,7 @@ function get_site_menu()
 				// 	"privilege_key" => "_tds_management_",
 				// 	"privilege_require" => $CI->load->get_var("can_view"),
 				// 	"full_title" => "Tax Deducted at Source",
-				// 	"short_title" => "TDS information",
+				// 	"short_title" => "FT information",
 				// 	"icon" => NULL,
 				// 	"active_menu" => array("cnt_11_1", "cnt_11_1_1", "cnt_11_1_2", "cnt_11_1_3", "cnt_11_1_4"),
 				// 	"childs" => array(
@@ -2992,7 +2992,7 @@ function get_site_menu()
 				// 			"url" => base_url() . "tds/",
 				// 			"privilege_key" => "_tds_management_",
 				// 			"privilege_require" => $CI->load->get_var("can_view"),
-				// 			"full_title" => "view TDS information",
+				// 			"full_title" => "view FT information",
 				// 			"short_title" => "tds information",
 				// 			"active_menu" => array("cnt_11_1_1"),
 				// 			"child" => array(),
@@ -3002,7 +3002,7 @@ function get_site_menu()
 				// 			"url" => base_url() . "tds/post/",
 				// 			"privilege_key" => "_tds_management_",
 				// 			"privilege_require" => $CI->load->get_var("can_add"),
-				// 			"full_title" => "Add TDS information",
+				// 			"full_title" => "Add FT information",
 				// 			"short_title" => "tds information",
 				// 			"active_menu" => array("cnt_11_1_2"),
 				// 			"child" => array(),
@@ -7445,7 +7445,115 @@ function getDayHoursSetting()
 	return $return_data;
 }
 
-function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_month = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $is_weekend = false, $no_break_emp = NULL, $is_daily = null)
+/**
+ * SQL expression giving every employee a fixed, evenly mixed sort key, so a
+ * listing shows employees in a natural (non-alphabetical) order. The key
+ * depends only on the user id, so the order is identical on every request and
+ * every page: pagination never repeats or skips a record.
+ */
+function random_user_order_sql($alias = 't1')
+{
+	return "MD5(CONCAT('sdl-order-', " . $alias . ".uacc_id))";
+}
+
+/**
+ * Employees shown on one page of a Time Track listing: those with at least one
+ * attendance row between $start_date and $end_date (Y-m-d) matching the filters.
+ * Returns array('total' => int, 'offset' => int, 'ids' => int[]).
+ */
+function get_timetrack_user_page($start_date, $end_date, $offset, $user_account = NULL, $department = NULL, $no_break_emp = NULL, $exclude_admin = FALSE, $order_by = NULL)
+{
+	// Default: mixed (non-alphabetical) employee order; callers may pass their own columns.
+	if ($order_by === NULL) {
+		$order_by = array(random_user_order_sql('t1'));
+	}
+	$CI = & get_instance();
+	$apply = function () use ($CI, $start_date, $end_date, $user_account, $department, $no_break_emp, $exclude_admin) {
+		$CI->db->from('user_accounts t1');
+		$CI->db->where('t1.uacc_active', 1);
+		if ($exclude_admin) {
+			$CI->db->where('t1.is_admin', 0);
+		}
+		if (!empty($user_account)) {
+			$CI->db->where('t1.uacc_id', (int) $user_account);
+		}
+		$dept_sql = $department !== NULL ? ' AND t3.uacc_ext_dept_id = ' . (int) $department : '';
+		$CI->db->where('EXISTS (SELECT 1 FROM user_accounts_extrainfo t3 WHERE t3.uacc_id = t1.uacc_id' . $dept_sql . ')', NULL, FALSE);
+		// The date range is read once. A correlated EXISTS per employee walks
+		// that employee's whole attendance history and is far slower.
+		$day_sql = 'SELECT DISTINCT t2.uacc_id FROM in_out_time t2 WHERE t2.date >= ' . $CI->db->escape($start_date) . ' AND t2.date <= ' . $CI->db->escape($end_date);
+		if (!empty($user_account)) {
+			$day_sql .= ' AND t2.uacc_id = ' . (int) $user_account;
+		}
+		if ($no_break_emp) {
+			$day_sql .= ' GROUP BY t2.uacc_id, t2.date HAVING COUNT(t2.uacc_id) = 1 AND COUNT(t2.in_time) = 1';
+		}
+		$CI->db->join('(' . $day_sql . ') d', 'd.uacc_id = t1.uacc_id', 'inner');
+	};
+
+	$apply();
+	$total = $CI->db->count_all_results();
+	$offset = listing_offset($offset, $total);
+
+	$ids = array();
+	if ($total > 0) {
+		$CI->db->select('t1.uacc_id');
+		$apply();
+		foreach ($order_by as $column) {
+			$CI->db->order_by($column, 'asc', FALSE);
+		}
+		$CI->db->order_by('t1.uacc_id', 'asc');
+		$CI->db->limit(LISTING_PAGE_SIZE, $offset);
+		$ids = array_column($CI->db->get()->result_array(), 'uacc_id');
+	}
+	return array('total' => $total, 'offset' => $offset, 'ids' => $ids);
+}
+
+/**
+ * One page of the Daily listing, where a record is one employee on one date.
+ * Returns array('total' => int, 'offset' => int, 'pairs' => array(array('uacc_id', 'date'))).
+ */
+function get_timetrack_day_page($start_date, $end_date, $offset, $user_account = NULL, $department = NULL, $no_break_emp = NULL)
+{
+	$CI = & get_instance();
+	$apply = function () use ($CI, $start_date, $end_date, $user_account, $department, $no_break_emp) {
+		$CI->db->from('user_accounts t1');
+		$CI->db->join('in_out_time t2', 't1.uacc_id = t2.uacc_id', 'inner');
+		$CI->db->where('t1.uacc_active', 1);
+		$CI->db->where('t2.date >=', $start_date);
+		$CI->db->where('t2.date <=', $end_date);
+		if (!empty($user_account)) {
+			$CI->db->where('t1.uacc_id', (int) $user_account);
+		}
+		$dept_sql = $department !== NULL ? ' AND t3.uacc_ext_dept_id = ' . (int) $department : '';
+		$CI->db->where('EXISTS (SELECT 1 FROM user_accounts_extrainfo t3 WHERE t3.uacc_id = t1.uacc_id' . $dept_sql . ')', NULL, FALSE);
+		$CI->db->group_by(array('t1.first_name', 't1.last_name', 't2.uacc_id', 't2.date'));
+		if ($no_break_emp) {
+			$CI->db->having('COUNT(t2.uacc_id) = 1', NULL, FALSE);
+			$CI->db->having('COUNT(t2.in_time) = 1', NULL, FALSE);
+		}
+	};
+
+	$CI->db->select('t2.uacc_id');
+	$apply();
+	$count_sql = $CI->db->get_compiled_select();
+	$total = (int) $CI->db->query('SELECT COUNT(*) AS total FROM (' . $count_sql . ') x')->row()->total;
+	$offset = listing_offset($offset, $total);
+
+	$pairs = array();
+	if ($total > 0) {
+		$CI->db->select('t2.uacc_id, t2.date');
+		$apply();
+		$CI->db->order_by(random_user_order_sql('t1'), 'asc', FALSE);
+		$CI->db->order_by('t2.uacc_id', 'asc');
+		$CI->db->order_by('t2.date', 'desc');
+		$CI->db->limit(LISTING_PAGE_SIZE, $offset);
+		$pairs = $CI->db->get()->result_array();
+	}
+	return array('total' => $total, 'offset' => $offset, 'pairs' => $pairs);
+}
+
+function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_month = NULL, $department = NULL, $req_view_from_date = NULL, $req_view_to_date = NULL, $is_weekend = false, $no_break_emp = NULL, $is_daily = null, $offset = 0, $limit = null, $day_pairs = null, $random_order = FALSE)
 {
 	$CI = & get_instance();
 
@@ -7491,6 +7599,14 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 	}
 	$CI->db->select($sql_select);
 	$CI->db->where('t1.uacc_active', TRUE);
+	// Restrict to the employee/day pairs of the current page.
+	if (!empty($day_pairs)) {
+		$pair_sql = array();
+		foreach ($day_pairs as $pair) {
+			$pair_sql[] = '(' . (int) $pair['uacc_id'] . ',' . $CI->db->escape($pair['date']) . ')';
+		}
+		$CI->db->where('(t2.uacc_id, t2.date) IN (' . implode(',', $pair_sql) . ')', NULL, FALSE);
+	}
 
 	if (isset($req_view_month) && !is_null($req_view_month)) {
 		$req_view_month = DateTime::createFromFormat('m-Y', $req_view_month)->format("Y-m-01");
@@ -7516,15 +7632,24 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 		$req_view_to_date = DateTime::createFromFormat('d-m-Y', $req_view_to_date)->format("Y-m-d");
 		$CI->db->where('t2.date <=', $req_view_to_date);
 	}
-	if ($no_break_emp == true) {
+	// no hardcoded limit
+	if (!is_null($limit)) {
+    $CI->db->limit((int)$limit, (int)$offset);
+}
+if ($no_break_emp == true) {
 		$CI->db->group_by('t2.date, t2.uacc_id');
 		$CI->db->having('COUNT(t2.uacc_id) = 1');
 		$CI->db->having('COUNT(t2.in_time) = 1');
 
 	}
 
-	$CI->db->order_by('t1.first_name', 'asc');
-	$CI->db->order_by('t1.last_name', 'asc');
+	if ($random_order) {
+		$CI->db->order_by(random_user_order_sql('t1'), 'asc', FALSE);
+	} else {
+		$CI->db->order_by('t1.first_name', 'asc');
+		$CI->db->order_by('t1.last_name', 'asc');
+	}
+	$CI->db->order_by('t1.uacc_id', 'asc');
 	$CI->db->order_by('t2.date', 'desc');
 	$CI->db->order_by('t2.in_time', 'asc');
 	$CI->db->order_by('t2.out_time', 'asc');
@@ -7536,6 +7661,7 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 	if ($sql_query->num_rows() > 0) {
 		$result_data = $sql_query->result_array();
 		$attd_data = array();
+		$row_index = $user_cache = $dept_cache = $user_dept_time = array();
 		if (isset($result_data) && !empty($result_data)) {
 			foreach ($result_data as $value) {
 				if ($is_weekend == true && !empty($working_days)) {
@@ -7544,16 +7670,24 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 					}
 				}
 				$passKey = intval(0);
-				$user_inout_total_id = get_user_active_list($value['uacc_id']);
+				if (!array_key_exists($value['uacc_id'], $user_cache)) {
+					$user_cache[$value['uacc_id']] = get_user_active_list($value['uacc_id']);
+				}
+				$user_inout_total_id = $user_cache[$value['uacc_id']];
 				$userFirstInLastOut = $user_inout_total_id[0]['allow_to_firstin_lastout'];
 				$dept_time_flag = $user_inout_total_id[0]['allow_to_show_time'];
-				$department_time = get_department_list($user_inout_total_id[0]['uacc_ext_dept_id']);
+				$dept_key = (int) $user_inout_total_id[0]['uacc_ext_dept_id'];
+				if (!array_key_exists($dept_key, $dept_cache)) {
+					$dept_cache[$dept_key] = get_department_list($dept_key);
+				}
+				$department_time = $dept_cache[$dept_key];
 				$get_dept_time = $department_time[0]['dept_time']; //get the department
+				$user_dept_time[$value['uacc_id']] = $get_dept_time;
 
 				if ($userFirstInLastOut == intval(1)) { //Pass user Flage true to calculate this part
-					if (in_array($value['uacc_id'], array_column($attd_data, 'uacc_id'))) {
+					if (isset($row_index[$value['uacc_id']])) {
 
-						$found_key = array_search($value['uacc_id'], array_column($attd_data, 'uacc_id'));
+						$found_key = $row_index[$value['uacc_id']];
 						// check uacc_id exists in main array
 						if ($found_key !== false) {
 							$datas = $attd_data[$found_key]['date'];
@@ -7668,8 +7802,8 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 					}
 				}
 				elseif ($dept_time_flag == 1) {
-					if (in_array($value['uacc_id'], array_column($attd_data, 'uacc_id'))) {
-						$found_key = array_search($value['uacc_id'], array_column($attd_data, 'uacc_id'));
+					if (isset($row_index[$value['uacc_id']])) {
+						$found_key = $row_index[$value['uacc_id']];
 						// check uacc_id exists in main array
 						if ($found_key !== false) {
 							$datas = $attd_data[$found_key]['date'];
@@ -7813,8 +7947,8 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 					}
 				}
 				else { //Pass user Flage False to calculate this part
-					if (in_array($value['uacc_id'], array_column($attd_data, 'uacc_id'))) {
-						$found_key = array_search($value['uacc_id'], array_column($attd_data, 'uacc_id'));
+					if (isset($row_index[$value['uacc_id']])) {
+						$found_key = $row_index[$value['uacc_id']];
 						// check uacc_id exists in main array
 						if ($found_key !== false) {
 							$datas = $attd_data[$found_key]['date'];
@@ -7850,11 +7984,18 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 						$attd_data[] = array('uacc_id' => $value['uacc_id'], 'user_name' => $value['user_name'], 'date' => [['date' => $value['date'], 'status' => $value['status'], 'in_out_total' => $value['total_time'], 'is_entry_edited' => (isset($value['is_entry_edited']) ? $value['is_entry_edited'] : 0), 'in_out' => [['date' => $value['date'], 'in_time' => $value['in_time'], 'out_time' => $value['out_time'], 'total_time' => $value['total_time']]]]]);
 					}
 				}
+				if (!isset($row_index[$value['uacc_id']]) && !empty($attd_data)) {
+					end($attd_data);
+					if ($attd_data[key($attd_data)]['uacc_id'] == $value['uacc_id']) {
+						$row_index[$value['uacc_id']] = key($attd_data);
+					}
+				}
 			}
 		}
-
 		if (isset($attd_data) && !empty($attd_data)) {
 			$return_data['daily'] = $attd_data;
+			$return_data['dept_time'] = $user_dept_time;
+			$holiday_cache = $saturday_cache = array();
 
 			$dataArrayVal = array();
 			foreach ($attd_data as $attd) {
@@ -7872,13 +8013,19 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 							}
 							//check from working master table, if working day flag same as regular day then count montly average else not count hours in monthly hours
 							if (in_array($date['date'], $workingDaysFromTable)) {
-								$dayAsLastSaturday = getWorkingDaysFromTable($date['date']);
+								if (!array_key_exists($date['date'], $saturday_cache)) {
+									$saturday_cache[$date['date']] = getWorkingDaysFromTable($date['date']);
+								}
+								$dayAsLastSaturday = $saturday_cache[$date['date']];
 								if ($dayAsLastSaturday) {
 									continue;
 								}
 							}
 
-							if (holidays_hours_not_count($date['date'])) { //If date as holiday then not count hours in average and all hours
+							if (!array_key_exists($date['date'], $holiday_cache)) {
+								$holiday_cache[$date['date']] = holidays_hours_not_count($date['date']);
+							}
+							if ($holiday_cache[$date['date']]) { //If date as holiday then not count hours in average and all hours
 								if (last_saturday_check_month($date['date'])) { //If saturday is not last saturday than continue
 									$in_out_avg[] = $date['date'] . ' ' . $date['in_out_total'];
 									if (strtotime($date['in_out_total']) > strtotime($average_hours)) {
@@ -7910,7 +8057,7 @@ function getMonthlyAverageTimeUsingParameter($user_account = NULL, $req_view_mon
 						"present_day" => $present_day,
 						"average_hours" => $avg_hrs,
 						"total_seconds" => $avg_seconds,
-						"get_dept_time" => $get_dept_time
+						"get_dept_time" => $user_dept_time[$uacc_id]
 					];
 				}
 			}
@@ -9500,6 +9647,14 @@ function total_saturdays_month($month, $year)
 function get_working_days($month = null)
 {
 	$CI = & get_instance();
+	$CI->load->driver('cache');
+
+	$cache_key = 'working_days_' . ($month ?: date('m-Y'));
+	$cached_data = $CI->cache->file->get($cache_key);
+	if ($cached_data !== FALSE) {
+		return $cached_data;
+	}
+
 	$temp_req_view_month = DateTime::createFromFormat('m-Y', $month);
 	$temp_start_time = $temp_req_view_month->format("Y-m-01");
 	$temp_end_time = $temp_req_view_month->format("Y-m-t");
@@ -9548,6 +9703,7 @@ function get_working_days($month = null)
 			$weekend[] = $i->format('Y-m-d');
 		}
 	}
+	$CI->cache->file->save($cache_key, $weekend, 86400);
 	return $weekend;
 }
 
@@ -10280,7 +10436,7 @@ function get_all_salary_class()
 
 function formatCurrency($amount, $symbol = '$')
 {
-	return number_format($amount, 2, '.', ',');
+	return $symbol . number_format((float) $amount, 2, '.', ',');
 }
 /**
  * Convert Intern to Probation leave with user probation start 
@@ -10339,7 +10495,7 @@ function getVendorDetails()
 }
 
 /**
- * Generate the record of the TDS for all active employees
+ * Generate the record of the FT for all active employees
  */
 
 //  function GenerateTDSYear($start_year, $end_year, $user_list) {
@@ -10401,7 +10557,7 @@ function getVendorDetails()
 //         $CI->db->trans_complete();
 
 //         if ($CI->db->trans_status() === FALSE) {
-//             throw new Exception('Database transaction failed while inserting TDS records.');
+//             throw new Exception('Database transaction failed while inserting FT records.');
 //         }
 
 //     } catch (Exception $e) {
@@ -10502,7 +10658,7 @@ function GenerateTDSYear($start_year, $end_year, $user_list, $user_id)
 		$CI->db->trans_complete();
 
 		if ($CI->db->trans_status() === FALSE) {
-			throw new Exception('Database transaction failed while inserting TDS records.');
+			throw new Exception('Database transaction failed while inserting FT records.');
 		}
 
 	}
@@ -10524,7 +10680,7 @@ function getTDSDeduction($uacc_id, $generate_y, $generate_m)
 	$month_tds_amount = 0;
 	$total_tds_amount = 0;
 
-	// 1. Get current month's TDS amount
+	// 1. Get current month's FT amount
 	$CI->db->select('t1.tds_amount');
 	$CI->db->where('t1.tds_month_id', $generate_m);
 	$CI->db->where('t1.tds_year_id', $generate_y);
@@ -10538,7 +10694,7 @@ function getTDSDeduction($uacc_id, $generate_y, $generate_m)
 		$month_tds_amount = $calc_tds_deduction['tds_amount'];
 	}
 
-	// 2. Calculate cumulative TDS for the financial year (April to current month)
+	// 2. Calculate cumulative FT for the financial year (April to current month)
 	$financial_year_start = ($generate_m >= 4) ? $generate_y : $generate_y - 1;
 	$financial_year_end = ($generate_m >= 4) ? $generate_y + 1 : $generate_y;
 
@@ -10785,7 +10941,7 @@ function isHoliday($date)
 	return ($query->num_rows() > 0);
 }
 
-// Function for assing default role to new added employee in NIMS 
+// Function for assing default role to new added employee in SDL 
 function assignDefaultRole($userUuid)
 {
 	$CI = & get_instance();

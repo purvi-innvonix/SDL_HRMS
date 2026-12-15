@@ -414,7 +414,7 @@ class Temp_c extends My_CI_controller {
 		$pdf->SetTopMargin(10);
 		$pdf->setFooterMargin(20);
 		$pdf->SetAutoPageBreak(true);
-		$pdf->SetAuthor('Innvonix Techonology');
+		$pdf->SetAuthor('SDL');
 		$pdf->SetDisplayMode('real', 'default');
 		$pdf->SetFont('helvetica', '', 8);
 		$pdf->AddPage();
@@ -443,7 +443,7 @@ class Temp_c extends My_CI_controller {
 		$leave_data = $this->leave_application_m->get_list(NULL, $where_in);
 		$leave_data = $leave_data["0"];
 
-		$email_to = array("kartik.patel@innvonix.com", "kartik.patel@innvonix.com");
+		$email_to = array("kartik.patel@gmail.com", "kartik.patel@gmail.com");
 		$subject = $this->parser->parse_string($email_data["emat_email_subject"], $leave_data, TRUE);
 		$email_body_string = $this->parser->parse_string($email_data["emat_email_message"], $leave_data, TRUE);
 		$data = array("mail_body" => $email_body_string);

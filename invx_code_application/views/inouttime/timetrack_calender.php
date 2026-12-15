@@ -302,15 +302,18 @@ if (isset($output_data['user_timetracks_data']) && !empty($output_data['user_tim
 		//}
 		echo '</tr>';
 	}
-	?>
-                </table>
-            </div>
-<?php
+} else {
+	echo '<tr><td class="text-center">No data found.</td></tr>';
 }
 ?>
+                </table>
+            </div>
         </div>
     </div>
 </div>
+
+<?php echo listing_pagination($output_data['total_users'], $output_data['pagination_offset']); ?>
+
 <script type="text/javascript">
     $(document).ready(function(){
         // console.log($('#timetrack_table').width())

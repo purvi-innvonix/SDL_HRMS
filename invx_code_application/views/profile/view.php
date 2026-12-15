@@ -1048,7 +1048,7 @@ if (isset($output_data, $output_data["candidate_work_exp"]) && !empty($output_da
 			                    		<td><?php echo $value['company']; ?></td>
 			                    		<td><?php echo $value['designation']; ?></td>
 			                    		<td><?php echo $value['exp_period']; ?></td>
-			                    		<td><?php echo "&#8377; ". money_format('%!i', $value['salary']); ?></td>
+			                    		<td><?php echo formatCurrency($value['salary']); ?></td>
 			                    		<td><?php echo $value['reason_for_leave']; ?></td>
 			                    	</tr>
 			                    	<?php }

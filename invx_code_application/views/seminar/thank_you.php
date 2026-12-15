@@ -12,7 +12,7 @@ $orgLogoPath = $logo_path_url.$orgLogo;
       <meta http-equiv="X-UA-Compatible" content="IE=edge">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="shortcut icon" type="image/png" href="<?php echo base_url(); ?>assets/images/favicon.png"/>
-      <title>Innvonix Technologies</title>
+      <title>SDL</title>
       <!-- Bootstrap -->
       <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
       <!-- Font Awesome -->
@@ -30,7 +30,7 @@ $orgLogoPath = $logo_path_url.$orgLogo;
             <div class="row">
                <div class="col-xs-12 col-md-5">
                   <a href="<?php echo base_url() ?>powerups-seminar/" class="d-inline-block">
-                     <img src="<?php echo $orgLogoPath; ?>" alt="Innvonix Logo" class="form-logo" height="48" width="170">
+                     <img src="<?php echo $orgLogoPath; ?>" alt="SDL Logo" class="form-logo" height="48" width="170">
                   <!-- <img src="<?php echo base_url() ?>assets/images/invx_logo1.png" alt="Logo" class="form-logo"> -->
                   </a>
                </div>
@@ -49,9 +49,9 @@ $orgLogoPath = $logo_path_url.$orgLogo;
                      <div class="col-xs-12 col-md-10 col-lg-8">
                         <h4>Thank you for participating. Do follow us on social media to get new updates.</h4>
                         	<div class="social-icons">
-					        	<a target="_blank" href="https://www.facebook.com/InnvonixTechnologies/" class=""><i class="fa fa-facebook fa-4x"></i></a>
-					        	<a target="_blank" href="https://twitter.com/innvonix" class=""><i class="fa fa-twitter fa-4x"></i></a>
-					        	<a target="_blank" href="https://in.linkedin.com/company/innvonix-technologies" class=""><i class="fa fa-linkedin fa-4x"></i></a>
+					        	<a target="_blank" href="https://www.facebook.com/sdl/" class=""><i class="fa fa-facebook fa-4x"></i></a>
+					        	<a target="_blank" href="https://twitter.com/sdl" class=""><i class="fa fa-twitter fa-4x"></i></a>
+					        	<a target="_blank" href="https://in.linkedin.com/company/sdl" class=""><i class="fa fa-linkedin fa-4x"></i></a>
 				    		</div>
                      </div>
                   </div>
@@ -70,7 +70,7 @@ $orgLogoPath = $logo_path_url.$orgLogo;
             <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12">
                <div class="dcr_pipeline text-center text-capitalize">
                   <p class="h5">
-                     All Rights Reserved <span class="copyright-symbol">&#169;</span> Innvonix Technologies 2019.
+                     All Rights Reserved <span class="copyright-symbol">&#169;</span> SDL 2018.
                   </p>
                </div>
             </div>

@@ -1060,7 +1060,7 @@ $(document).ready(function () {
             if (otherNumbers != '')
                 lastThree = ',' + lastThree;
             var res = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + afterPoint;
-            salary = "&#8377; " + res;
+            salary = "$ " + res;
             var exp_tag = "<a  data-id='" + we_count + "' class='custom-arrow-link' href='javascript:void(0)'><i class='custom-arrow-report icon-arrow-right22 exp-a-icon'></i></a>";
             var exp_result = exp_period.split(" ");
             var start_date = exp_result[0];
@@ -1498,7 +1498,7 @@ $(document).ready(function () {
 //for display error message for email and remove innvoniix.com
 $(document).ready(function () {
     var txtBox = $('.company_email_emp');
-    var blackList = ['@', 'innvonix', '.com'];
+    var blackList = ['@', 'sdl', '.com'];
 
     function checkBlackList(str) {
         $.each(blackList, function (i, n) {
@@ -1506,7 +1506,7 @@ $(document).ready(function () {
                 txtBox.val(txtBox.val().replace(new RegExp(n, "gi"), ""));
                 $("#uacc_email-error").remove();
                 $(".invalid_input_error").remove();
-                $(".company_email_emp").after(' <label class="invalid_input_error validation-error-label">Not allow to input  @innvonix.com </label>');
+                $(".company_email_emp").after(' <label class="invalid_input_error validation-error-label">Not allow to input  @sdl.com </label>');
                 $('.invalid_input_error').delay(3000).fadeOut('slow');
             }
         })

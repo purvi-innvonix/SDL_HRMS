@@ -71,7 +71,7 @@ $data = get_organization_detail();
             </td>
 
              <td align="left" colspan="2">
-                    <b>PAN No:</b>
+                    <b>EIN No:</b>
                 </td>
                 <td align="left" colspan="2">
                     <?php echo $salm_employee_pan_no; ?>

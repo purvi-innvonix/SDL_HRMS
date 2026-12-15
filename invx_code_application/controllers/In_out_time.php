@@ -21,6 +21,7 @@ class In_out_time extends My_CI_controller {
 	}
 
 	public function index() {
+		$this->load->helper("listing");
 		$output_data = array();
 		$cnt = $this->in_out_time_m->cnt;
         $cnt2 = $this->in_out_time_m->cnt2;
@@ -103,9 +104,8 @@ class In_out_time extends My_CI_controller {
 
 				$output_data["get_my_list"] = getMonthlyAverageTimeUsingParameter($my_account, NULL, NULL, $my_view_from_date, $my_view_to_date);
 				
-				$output_data["get_month_list"] = getMonthlyAverageTimeUsingParameter($user_account, $req_view_month, $department, NULL, NULL , NULL,$no_break_emp);
-
-				$output_data["get_list"] = getMonthlyAverageTimeUsingParameter($user_account, NULL, $department, $req_view_from_date, $req_view_to_date ,NULL, $no_break_emp,TRUE);
+				$this->load_monthly_page($output_data, $user_account, $req_view_month, $department, $no_break_emp, $less_avg_hour, $defult_view);
+				$this->load_daily_page($output_data, $user_account, $req_view_from_date, $req_view_to_date, $department, $no_break_emp, $defult_view);
 			} else {
 				$user_account = $this->in_out_time_m->current_user["uacc_id"];
 				$department = $req_view_month = null;
@@ -164,6 +164,63 @@ class In_out_time extends My_CI_controller {
 		$data['main_content'] = "inouttime/index";
 		$data['page_title'] = $child["full_title"] . " - " . $this->in_out_time_m->cnt["full_title"];
 		$this->load->view('templates/template', $data);
+	}
+
+	/* Monthly tab: one record per employee, only the current page is calculated. */
+	private function load_monthly_page(&$output_data, $user_account, $req_view_month, $department, $no_break_emp, $less_avg_hour, $view) {
+		$offset = ($view == 'monthly') ? $this->input->get('offset') : 0;
+		$output_data['get_month_list'] = array();
+		$output_data['monthly_total'] = $output_data['monthly_offset'] = 0;
+
+		$month = DateTime::createFromFormat('!m-Y', $req_view_month);
+		if (!$month) {
+			return;
+		}
+
+		if ($less_avg_hour == 1) {
+			// The average only exists after calculation, so every matching
+			// employee has to be calculated before this filter can be paged.
+			$list = getMonthlyAverageTimeUsingParameter($user_account, $req_view_month, $department, NULL, NULL, NULL, $no_break_emp, NULL, 0, NULL, NULL, TRUE);
+			$average_hours = getDayHoursSetting()->average_month_hours;
+			$rows = array_filter(isset($list['monthly']) ? $list['monthly'] : array(), function ($row) use ($average_hours) {
+				return strtotime($row['average_hours']) < strtotime($average_hours);
+			});
+			$total = count($rows);
+			$offset = listing_offset($offset, $total);
+			if ($total) {
+				$output_data['get_month_list'] = array('monthly' => array_slice($rows, $offset, LISTING_PAGE_SIZE, TRUE));
+			}
+		} else {
+			$page = get_timetrack_user_page($month->format('Y-m-01'), $month->format('Y-m-t'), $offset, $user_account, $department, $no_break_emp);
+			$total = $page['total'];
+			$offset = $page['offset'];
+			if ($page['ids']) {
+				$output_data['get_month_list'] = getMonthlyAverageTimeUsingParameter($page['ids'], $req_view_month, $department, NULL, NULL, NULL, $no_break_emp, NULL, 0, NULL, NULL, TRUE);
+			}
+		}
+		$output_data['monthly_total'] = $total;
+		$output_data['monthly_offset'] = $offset;
+	}
+
+	/* Daily tab: one record per employee per date. */
+	private function load_daily_page(&$output_data, $user_account, $from_date, $to_date, $department, $no_break_emp, $view) {
+		$offset = ($view == 'daily') ? $this->input->get('offset') : 0;
+		$output_data['get_list'] = array();
+		$output_data['daily_total'] = $output_data['daily_offset'] = 0;
+
+		$from = DateTime::createFromFormat('!d-m-Y', $from_date);
+		$to = DateTime::createFromFormat('!d-m-Y', $to_date);
+		if (!$from || !$to) {
+			return;
+		}
+
+		$page = get_timetrack_day_page($from->format('Y-m-d'), $to->format('Y-m-d'), $offset, $user_account, $department, $no_break_emp);
+		if ($page['pairs']) {
+			$ids = array_values(array_unique(array_column($page['pairs'], 'uacc_id')));
+			$output_data['get_list'] = getMonthlyAverageTimeUsingParameter($ids, NULL, $department, $from_date, $to_date, NULL, $no_break_emp, TRUE, 0, NULL, $page['pairs'], TRUE);
+		}
+		$output_data['daily_total'] = $page['total'];
+		$output_data['daily_offset'] = $page['offset'];
 	}
 
 	public function forgotCardRequestExists($date = NULL, $uacc_id = NULL) {

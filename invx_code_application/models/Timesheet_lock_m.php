@@ -2,7 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
- * Timesheet lock / deviation helpers (mirrors PMS TimesheetService).
+ * Timesheet lock / deviation helpers (mirrors SDL TimesheetService).
  */
 class Timesheet_lock_m extends CI_Model {
 
@@ -39,7 +39,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS Preferences::where('pref_is_active', 1)->value('max_deviation')
+	 * Same as SDL Preferences::where('pref_is_active', 1)->value('max_deviation')
 	 */
 	public function get_max_deviation_percentage()
 	{
@@ -58,7 +58,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS getTimesheetHoursMonthly — monthly logged seconds from new_task_timesheets.
+	 * Same as SDL getTimesheetHoursMonthly — monthly logged seconds from new_task_timesheets.
 	 */
 	public function get_monthly_logged_seconds($user_uuid, $month)
 	{
@@ -84,7 +84,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS getOfficeHoursMonthly — monthly punch seconds from in_out_time.
+	 * Same as SDL getOfficeHoursMonthly — monthly punch seconds from in_out_time.
 	 */
 	public function get_monthly_office_seconds($uacc_id, $month)
 	{
@@ -127,7 +127,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Soft-delete active acknowledgements (same as PMS clearTimesheetAcknowledgements).
+	 * Soft-delete active acknowledgements (same as SDL clearTimesheetAcknowledgements).
 	 */
 	public function clear_timesheet_acknowledgements($user_uuid)
 	{
@@ -155,7 +155,7 @@ class Timesheet_lock_m extends CI_Model {
 	 * Soft-delete acknowledgements created at/before previous-month salary was generated.
 	 * Example: Aug warning snooze "finish by 3 Sep" → cleared when Aug salary is credited.
 	 * Acknowledgements created after that salary row stay (current-month snooze).
-	 * Same as PMS clearAcknowledgementsBeforeSalaryCredit.
+	 * Same as SDL clearAcknowledgementsBeforeSalaryCredit.
 	 *
 	 * @param int $prev_month
 	 * @param int $prev_year
@@ -196,7 +196,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS OverlapTimeSheets::userHasPermission.
+	 * Same as SDL OverlapTimeSheets::userHasPermission.
 	 */
 	public function user_has_overlap_permission($user_uuid, $permission_type)
 	{
@@ -204,7 +204,7 @@ class Timesheet_lock_m extends CI_Model {
 			return false;
 		}
 
-		// New schema (PMS): permission_type enum rows
+		// New schema (SDL): permission_type enum rows
 		if ($this->db->field_exists('permission_type', 'overlap_timesheets')) {
 			return (bool) $this->db
 				->from('overlap_timesheets')
@@ -238,7 +238,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS isAllowMonthlyHours.
+	 * Same as SDL isAllowMonthlyHours.
 	 */
 	public function is_allow_monthly_hours($user_uuid)
 	{
@@ -251,7 +251,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS getSalaryCreditedRow.
+	 * Same as SDL getSalaryCreditedRow.
 	 * Matches month values stored as 8, "8", or "08".
 	 */
 	public function get_salary_credited_row($month, $year)
@@ -280,7 +280,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS isSalaryCreditedForMonth.
+	 * Same as SDL isSalaryCreditedForMonth.
 	 */
 	public function is_salary_credited_for_month($month, $year)
 	{
@@ -288,7 +288,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS resolveTimesheetWarningMonth.
+	 * Same as SDL resolveTimesheetWarningMonth.
 	 * Previous month until its salary is credited; otherwise current month.
 	 *
 	 * @return array{month:int,year:int,ym:string,label:string,is_current:bool}
@@ -323,7 +323,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS buildTimesheetLockStatus.
+	 * Same as SDL buildTimesheetLockStatus.
 	 * After previous-month salary credited: soft-delete acks from that warning cycle.
 	 * Keep acks created AFTER salary was generated. Current-month lock from day 25.
 	 * If previous-month salary is still open, do not show the popup unless a
@@ -455,7 +455,7 @@ class Timesheet_lock_m extends CI_Model {
 	}
 
 	/**
-	 * Same as PMS getDayWiseTotals.
+	 * Same as SDL getDayWiseTotals.
 	 * Deviation message uses the current calendar month (same as Monthly Logs).
 	 * Lock still uses warning month (prev until salary credited) + day-25 rule.
 	 * If previous-month salary is still open, the popup is not shown unless a

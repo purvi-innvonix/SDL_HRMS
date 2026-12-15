@@ -201,7 +201,7 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="control-label col-lg-4 col-md-4 col-sm-4 col-xs-12" for="allow_pms_leave_deduction">Allow PMS Salary Deduction  :<span class="required">*</span></label>
+                    <label class="control-label col-lg-4 col-md-4 col-sm-4 col-xs-12" for="allow_pms_leave_deduction">Allow SDL Salary Deduction  :<span class="required">*</span></label>
                     <div class="col-lg-4 col-md-4 col-sm-6 col-xs-12">
                     <?php
                         $field_value = NULL;

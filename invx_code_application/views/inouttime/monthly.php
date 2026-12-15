@@ -14,8 +14,11 @@ $user_account = $output_data['user_account'];
 $department = $output_data['department'];
 $less_avg_hour = $output_data['less_avg_hour'];
 
-if (isset($output_data, $output_data['get_month_list']) && !empty($output_data['get_month_list'])) {
-	$attd_data = $output_data["get_month_list"]['monthly'];
+?>
+
+<?php if (isset($output_data, $output_data['get_month_list']) && !empty($output_data['get_month_list'])) {
+	$attd_data_all = $output_data["get_month_list"]['monthly'];
+	$attd_data = $attd_data_all;
 	$is_success = true;
 }
 ?>
@@ -139,3 +142,5 @@ if (isset($attd_data) && !empty($attd_data)) {
 }
 ?>
 </div>
+
+<?php echo listing_pagination($output_data['monthly_total'], $output_data['monthly_offset'], array('view' => 'monthly')); ?>

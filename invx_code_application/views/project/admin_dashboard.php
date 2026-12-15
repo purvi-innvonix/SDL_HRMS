@@ -78,7 +78,7 @@ $totalActualCost = array_sum(array_filter(array_column($Totalacualcost['results'
             <div class="number-of-in-projects">
                 <div class="col-xs-4 col-lg-3 project_icon">$</div>
                 <div class="col-xs-8 col-lg-9">
-                    <h4 class="text-center card-number"><b> <?php echo isset($get_project_revenue) ? number_format($get_project_revenue,2) : number_format(0, 2)  ?></b></h4>
+                    <h4 class="text-center card-number"><b> <?php echo isset($get_project_revenue) ? formatCurrency($get_project_revenue) : formatCurrency(0)  ?></b></h4>
                     <h5 class="text-center ">Total Revenue</h5>
                 </div>
             </div>

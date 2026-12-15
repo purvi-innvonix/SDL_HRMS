@@ -7,7 +7,7 @@
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>Profile | Innvonix Tech Solutions</title>
+        <title>Profile | SDL</title>
 
         <!-- Bootstrap -->
         <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -290,7 +290,7 @@ $result_common = array_intersect($correct_answer_array, $user_ans);
 <!-- footer content -->
 <footer style="margin-left: 0;">
     <div class="pull-right">
-        Innvonix Tech Solutions </div>
+        SDL </div>
     <div class="clearfix"></div>
 </footer>
 <!-- /footer content -->

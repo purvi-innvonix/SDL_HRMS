@@ -33,7 +33,7 @@ class User_rating extends My_CI_controller {
 		$is_success = FALSE;
 
 		if ($this->auth->is_privileged($child["privilege_key"], $child["privilege_require"])) {
-			$output_data["get_list"] = $this->user_rating_m->index();
+			// List is loaded server-side via ajax_user_rating_list() for fast response.
 		} else {
 			$this->auth->set_error_message($this->config->item("access_right_msg"));
 			$this->session->set_flashdata($this->auth->get_messages_array());
@@ -52,6 +52,63 @@ class User_rating extends My_CI_controller {
 		$data['main_content'] = "kra/user_rating/index";
 		$data['page_title'] = $child["full_title"] . " - " . $this->user_rating_m->cnt["full_title"];
 		$this->load->view('templates/template', $data);
+	}
+
+	/**
+	 * Server-side DataTables JSON source for the user rating list.
+	 * Returns only one page of rows so the page stays fast with many records.
+	 */
+	public function ajax_user_rating_list() {
+		if (!$this->auth->is_logged_in()) {
+			return $this->output->set_content_type('application/json')->set_output(json_encode(array(
+				"draw" => 0, "recordsTotal" => 0, "recordsFiltered" => 0, "data" => array(),
+			)));
+		}
+
+		$draw = intval($this->input->post('draw'));
+		$cnt = $this->user_rating_m->cnt;
+		$details_link = $cnt["url"] . "details/";
+
+		$list = $this->user_rating_m->get_datatables_user_rating();
+		$filtered = $this->user_rating_m->count_filtered_user_rating();
+		$total = $this->user_rating_m->count_user_rating();
+
+		$data = array();
+		foreach ($list as $value) {
+			$id = $value["user_kra_id"];
+			$title = $value["sheet_title"];
+			$created_date_data = new DateTime($value["created_date"]);
+			$created_date_str = date("j M, Y", strtotime($value["created_date"]));
+			$till_user_date = new DateTime($value["till_user_date"]);
+			$till_manager_date = new DateTime($value["till_manager_date"]);
+			$month_year = new DateTime($value["month_year"]);
+
+			$details_str = NULL;
+			$temp_put_link = "javascript:;";
+
+			if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_view"))) {
+				$temp_put_link = $details_link . $id;
+				$details_str = "<li><a title='View' data-popup='tooltip' class='' href='" . $temp_put_link . "'><i class='icon-eye theme-color font-lg'></i></a></li>";
+			}
+
+			$data[] = array(
+				"<td>" . $value["first_name"] . ' ' . $value["last_name"] . "</td>",
+				"<td>" . $value["sheet_title"] . "</td>",
+				"<td>" . $till_user_date->format('j M, Y') . "</td>",
+				"<td>" . $till_manager_date->format('j M, Y') . "</td>",
+				"<td>" . $month_year->format('M Y') . "</td>",
+				"<td data-order='" . $created_date_data->getTimestamp() . "'>" . $created_date_str . "</td>",
+				"<td class='text-center'><ul class='icons-list'>" . $details_str . "</ul></td>",
+			);
+		}
+
+		$output = array(
+			"draw" => $draw,
+			"recordsTotal" => $total,
+			"recordsFiltered" => $filtered,
+			"data" => $data,
+		);
+		return $this->output->set_content_type('application/json')->set_output(json_encode($output));
 	}
 
 	// for details and rating

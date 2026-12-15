@@ -504,10 +504,12 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
          <?php /* ?>    
          <li class="cred-header"><a href="#colored-justified-tab4" data-toggle="tab"><i class="icon-lock2 position-left"></i>Credentials</a></li>
          <?php */ ?>
-         <li class="employment-hardware-info"><a href="#colored-justified-hard-tab" data-toggle="tab"><i class="icon-cog52 position-left"></i>Hardware &amp; Software</a></li>
-         
+          <?php /* <li class="employment-hardware-info"><a href="#colored-justified-hard-tab" data-toggle="tab"><i class="icon-cog52 position-left"></i>Hardware &amp; Software</a></li> */ ?>
+          
          <?php if( ($emp_edit) || (!$emp_edit && !is_null($user_suspend) && $user_suspend == 0 ) ){ ?>
+<?php /*
             <li class="asset-tab-user"><a href="#colored-justified-ass-tab" data-toggle="tab"><i class="icon-box position-left"></i> Assets Information</a></li>
+ */ ?>
          <li class="document-tab-user"><a href="#colored-justified-doc-tab" data-toggle="tab"><i class="icon-file-empty position-left"></i>Documents</a></li> 
          <?php  } ?>
 
@@ -659,7 +661,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                           }  ?>       
                                     </div>
                                     <?php //if(!$is_admin){ ?>      
-                                    <label class="control-label text-nowrap col-lg-1 col-md-1 col-sm-1 col-xs-1 cls-bas-txt">NIMS Status:</label>
+                                    <label class="control-label text-nowrap col-lg-1 col-md-1 col-sm-1 col-xs-1 cls-bas-txt">SDL Status:</label>
                                     <div class="col-lg-3 col-md-3 col-sm-3 col-xs-3">
                                        <?php 
                                           $field_value = 'Inactive';
@@ -1548,7 +1550,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                              if($emp_edit){
                                                 if ($reports_to_admin != '') {
                                              ?>
-                                          Innvonix Admin
+                                           SDL Admin
                                           <select name="uacc_ext_report_to_uacc_fk" id="uacc_ext_report_to_uacc_fk" tabindex="44" style="visibility: hidden;">
                                              <option selected value="<?php echo $reports_to_admin; ?>">Admin </option>
                                           </select>
@@ -1695,9 +1697,13 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                     if($info_probation_date){
                                        $info_status = "Your current employment status is <span class='emp_info_sp'>On Probation</span> which is converted from Intern on <span class='emp_info_sp'>".$info_probation_date.".</span>.";
                                     }else{
-                                       $info_status = "Your current employment status is <span class='emp_info_sp'>On Probation.</span>";
+                                       // If admin then no need to show this line
+                                       if($is_admin) {
+                                          $info_status = "";
+                                       } else {
+                                          $info_status = "Your current employment status is <span class='emp_info_sp'>On Probation.</span>";
+                                       }
                                     }
-
                                  }elseif($update_data['uacc_ext_join_status'] == 3){
                                     $info_status = "Your current employment status is <span class='emp_info_sp'>Intern.</span>";
                                  }
@@ -1719,9 +1725,13 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                              ?> 
                               <div class="panel-body info-emp-data">
                                  <p class="emp_info_p" id="emp_info_p">Hi, <span class="emp_info_sp"><?php echo $info_emp_name;  ?></span><br/> 
-                                    you have joined Innvonix on <span class="emp_info_sp"><?php echo $info_joining_date; ?></span>. Your Employee code is <span class="emp_info_sp"><?php echo $info_emp_code;  ?></span>.
+                                     you have joined SDL on <span class="emp_info_sp"><?php echo $info_joining_date; ?></span>. Your Employee code is <span class="emp_info_sp"><?php echo $info_emp_code;  ?></span>.
                                     <br/>
-                                    Your current designation is <span class="emp_info_sp"><?php echo $info_designation; ?>.</span> You are assigned to <span class="emp_info_sp"><?php echo $info_dept_name; ?></span> department and your reporting manager is <span class="emp_info_sp"><?php echo $report_to_name; ?></span>
+                                    Your current designation is <span class="emp_info_sp"><?php echo $info_designation; ?>.</span> You are assigned to <span class="emp_info_sp"><?php echo $info_dept_name; ?></span> department 
+                                    <?php if(!$is_admin) { ?>
+                                    and your reporting manager is 
+                                    <?php } ?>
+                                    <span class="emp_info_sp"><?php echo $report_to_name; ?></span>
                                     <br/> 
                                     <?php echo $info_status; ?> 
                                  </p>
@@ -2733,7 +2743,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                               <tr data-id="<?php echo $value['exp_id'] ?>" class="emp_user_tr_cls" id="ex_tr_<?php echo $value['exp_id'] ?>">
                                  <td><a  data-id='<?php echo $value['exp_id'] ?>' class='custom-arrow-link' href='javascript:void(0)'><i class='custom-arrow-report icon-arrow-right22 exp-a-icon'></i></a></td>
                                  <td><?php echo $value['company']. "<br/>".$value['designation']; ?></td>
-                                 <td><?php echo "&#8377; ". $value['salary']; ?></td>
+                                 <td><?php echo "$ ". $value['salary']; ?></td>
                                  <td>
                                  <?php 
                                  if($value['exp_period']){
@@ -2758,7 +2768,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                     <div class="panel-body">
                                        <p>Company Name:  <b><?php echo $value['company']; ?></b></p>
                                        <p>Designation:  <b><?php echo $value['designation']; ?></b></p>
-                                       <p>Salary Per Annum:  <b><?php echo "&#8377; ". $value['salary']; ?></b></p>
+                                       <p>Salary Per Annum:  <b><?php echo "$ ". $value['salary']; ?></b></p>
                                           <?php 
                                           if($value['exp_period']){
                                              $date_explode = explode(" ",$value['exp_period']);                                             
@@ -3046,7 +3056,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                         }
                         ?>
                      <div class="panel-body">
-                        <label class="bank_note" style="padding-left: 2px;">Note: Please make sure bank details are correct as salary get credited into this account till you have salary account open by Innvonix.</label>
+                        <label class="bank_note" style="padding-left: 2px;">Note: Please make sure bank details are correct as salary get credited into this account till you have salary account open by SDL.</label>
                         <div class="form-group">
                            <label for="uacc_ext_bank_username" class="control-label col-lg-3 col-md-3 col-sm-3 col-xs-3 bank-label-cls">Name As Per Bank Account:<?= $bank_label_error; ?></label>
                            <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6">
@@ -3152,6 +3162,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                   </div>
                </div>
             </div>
+<?php /*
             <div class="tab-pane" id="colored-justified-hard-tab">
                <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 ver-content">
                   <div class="panel panel-white">
@@ -3220,6 +3231,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                   </div>
                </div>
             </div>
+ */ ?>
             <div class="tab-pane" id="colored-justified-doc-tab">
                   <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 ver-content">
                      <div class="panel panel-white">
@@ -3624,7 +3636,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                           </div>
                                        </div>
                                        <div class="check_list">                      
-                                             <label for="allow_to_show_snoflakes" class="control-label ">Allow to show my Snoflakes:</label>
+                                             <label for="allow_to_show_snoflakes" class="control-label ">Allow to show my Snowflakes:</label>
                                              <div class="admin_checkbox ">
                                                 <?php
                                                    $active = '';
@@ -3680,7 +3692,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                                           </div>
                                     </div>
                                     <div class="check_list">
-                                       <label for="allow_pms_leave_deduction" class="control-label text-left ">Set PMS - Leave Deduction :</label>
+                                       <label for="allow_pms_leave_deduction" class="control-label text-left ">Set SDL - Leave Deduction :</label>
                                           <div class="admin_checkbox ">
                                              <?php
                                                 $active = '';
@@ -3835,6 +3847,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
                </div>
             </div>
 
+<?php /*
       <div class="tab-pane" id="colored-justified-ass-tab">
             <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12 ver-content">
                <div class="panel panel-white">
@@ -3876,6 +3889,7 @@ $saveUserAnswers = base_url(). "profile/saveUserAnswers";
 
             </div>
       </div>
+ */ ?>
 
       
       <!-- Skill Matrix Div Start  --> 

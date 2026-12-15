@@ -270,7 +270,7 @@ class Account extends My_CI_controller {
 	 */
 	public function is_allow_signUp($str = NULL) {
 		if (!empty($str)) {
-			$username = $str."@innvonix.com";
+			$username = $str."@gmail.com";
 			$this->db->select('t1.uacc_id');
 
 			$this->db->group_start();
@@ -304,7 +304,7 @@ class Account extends My_CI_controller {
 			$user_slug = trim($_POST['slug']);
 
 			if (isset($user_slug) && !empty($user_slug)) {
-				$username = $user_slug."@innvonix.com";
+				$username = $user_slug."@gmail.com";
 				$this->db->select('t1.uacc_id');
 
 				$this->db->group_start();
@@ -338,7 +338,7 @@ class Account extends My_CI_controller {
 	public function get_userid($username = NULL){
 		$return_data = "";
 		if(!empty($username)){
-			$user_name = $username."@innvonix.com";
+			$user_name = $username."@gmail.com";
 			$this->db->select('uacc_id');
 			$this->db->from('user_accounts');
 			$this->db->group_start();

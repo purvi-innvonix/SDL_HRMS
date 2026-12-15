@@ -200,7 +200,7 @@
                                                                                 <td align="center" valign="top" class="textContent">
 
 <!--                                                                                        <img style="max-width: 100% !important;" alt="" src="{unwrap}<?php echo base_url() . 'assets/data.png'; ?>{/unwrap}">-->
-                                                                                    <h1><a href="<?php echo base_url(); ?>"><i style="font-size: 26px;" class="fa fa-paw"></i> Innvonix Tech Solutions LLP</a> </h1>
+                                                                                    <h1><a href="<?php echo base_url(); ?>"><i style="font-size: 26px;" class="fa fa-paw"></i> SDL</a> </h1>
 
                                                                                 </td>
                                                                             </tr>

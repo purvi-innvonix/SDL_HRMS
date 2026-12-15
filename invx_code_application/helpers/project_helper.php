@@ -1844,7 +1844,7 @@ function getMembersCosting($pro_id = NULL, $start_date = NULL, $end_date = NULL)
 /********************* End Timesheet Module*********************************/
 
 
-/*********************Start PMS LEAVE DEDUCTION MODULE*********************************/
+/*********************Start SDL LEAVE DEDUCTION MODULE*********************************/
 
 /**Get Admin Settings for leave deduction in timesheet calculation */
 function get_admin_settings(){
@@ -2274,7 +2274,7 @@ function get_leave_deduction_logs($current_user_id,$startYear = NULL, $endYear =
   
 
 
-/********************* End PMS LEAVE DEDUCTION MODULE *********************************/
+/********************* End SDL LEAVE DEDUCTION MODULE *********************************/
 /*****************************Costing Module ********************************/
 
 /**total seconds count as seconds */

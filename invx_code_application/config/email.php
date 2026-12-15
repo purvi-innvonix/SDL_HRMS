@@ -6,7 +6,7 @@ $config['protocol'] = 'smtp'; // 'mail', 'sendmail', or 'smtp'
 $config['mailpath'] = '/usr/sbin/sendmail';
 
 // $config['smtp_host'] = 'smtp.gmail.com';
-// $config['smtp_user'] = 'kartik.patel.innvonix@gmail.com';
+// $config['smtp_user'] = 'kartik.patel@gmail.com';
 // $config['smtp_pass'] = 'kartik@12345';
 // $config['smtp_port'] = '587';
 // $config['smtp_crypto'] = 'tls'; // '' or 'tls' or 'ssl'

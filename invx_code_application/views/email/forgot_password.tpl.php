@@ -297,7 +297,7 @@ float: none;
                                             <p> Hello <?php echo $user_name; ?>,
                                             <p>You are receiving this email because we received a password reset request for your account.<br><br></p>
                                             <p>{unwrap}<?php echo anchor('home/reset_forgotten_password/' . $user_id . '/' . $forgotten_password_token, '<button class="btn">Reset Your Password</button>'); ?>{/unwrap}</p><br>
-                                            <p>If you did not request a password reset, no further action is required.  <br><br> Thanks,<br>Innvonix Technologies</p>
+                                            <p>If you did not request a password reset, no further action is required.  <br><br> Thanks,<br>SDL</p>
                                             <!-- =============== END BODY =============== -->
                                             <!-- =============== START FOOTER =============== -->
 
@@ -320,7 +320,7 @@ float: none;
                                                                                                     <p>
                                                                                                         <?php echo $data->company_name; ?><br/>
                                                                                                         <?php echo $data->street_line_1; ?>, <?php echo $data->street_line_2; ?>, <?php echo $data->city; ?> - <?php echo $data->pin_code; ?><br/>
-                                                                                                        +91 <?=$data->contact_number?> <br/>
+                                                                                                        +1 <?=$data->contact_number?> <br/>
                                                                                                     </p>
                                                                                                 </div>
                                                                                             </div>

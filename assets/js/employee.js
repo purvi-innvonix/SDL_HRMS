@@ -1322,7 +1322,7 @@ $(document).ready(function () {
                             if (otherNumbers != '')
                                 lastThree = ',' + lastThree;
                             var res = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + lastThree + afterPoint;
-                            salary = "&#8377; " + res;
+                            salary = "$ " + res;
                             var exp_tag = "<a  data-id='" + returnData.id + "' class='custom-arrow-link' href='javascript:void(0)'><i class='custom-arrow-report icon-arrow-right22 exp-a-icon'></i></a>";
 
                             var exp_result = exp_period.split(" ");

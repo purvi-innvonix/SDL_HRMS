@@ -128,7 +128,7 @@ class Dashboard extends My_CI_controller {
 	}
 
 	/**
-	 * Day totals + timesheet lock flags (same payload as PMS timer/get-day-vise-totals).
+	 * Day totals + timesheet lock flags (same payload as SDL timer/get-day-vise-totals).
 	 */
 	public function get_day_wise_totals()
 	{
@@ -164,7 +164,7 @@ class Dashboard extends My_CI_controller {
 	}
 
 	/**
-	 * Save acknowledge-until date so lock is snoozed until that day (PMS acknowledge-timesheet-lock).
+	 * Save acknowledge-until date so lock is snoozed until that day (SDL acknowledge-timesheet-lock).
 	 */
 	public function acknowledge_timesheet_lock()
 	{

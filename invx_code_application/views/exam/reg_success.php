@@ -7,7 +7,7 @@
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>Result | Innvonix Tech Solutions</title>
+        <title>Result | SDL</title>
 
         <!-- Bootstrap -->
         <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -63,7 +63,7 @@
 <!-- footer content -->
 <footer style="margin-left: 0;">
     <div class="pull-right">
-        Innvonix Tech Solutions   </div>
+        SDL   </div>
     <div class="clearfix"></div>
 </footer>
 <!-- /footer content -->

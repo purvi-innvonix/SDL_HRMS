@@ -671,7 +671,7 @@ class Create_m extends CI_Model {
 								}
 								
 								$get_admin_setting = get_admin_settings();
-								/**Leave deduction on the basis of deviation in the total punched hours and PMS timesheet hours  */
+								/**Leave deduction on the basis of deviation in the total punched hours and SDL timesheet hours  */
 								if($get_admin_setting->allow_pms_leave_deduction && $get_admin_setting->allow_pms_leave_deduction == 1){
 									$pms_leave_deduction = pms_leave_deduction($employee_code, $startFinancialYear, $generate_m ,$get_time_by_month_dt, $generate_end_date , $employee_date_of_probation_m);
 									if($pms_leave_deduction){
@@ -2122,12 +2122,12 @@ class Create_m extends CI_Model {
 					$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 					$pdf->SetPrintHeader(false);
 					$pdf->SetPrintFooter(false);
-					$pdf->SetTitle('Innvonix Techonology');
+					$pdf->SetTitle('SDL');
 					//$pdf->SetHeaderMargin(30);
 					$pdf->SetTopMargin(10);
 					$pdf->setFooterMargin(20);
 					$pdf->SetAutoPageBreak(true);
-					$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+					$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 					$pdf->SetDisplayMode('real', 'default');
 					$pdf->SetFont('helvetica', '', 10);
 					$pdf->AddPage();
@@ -2252,12 +2252,12 @@ class Create_m extends CI_Model {
 						$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 						$pdf->SetPrintHeader(false);
 						$pdf->SetPrintFooter(false);
-						$pdf->SetTitle('Innvonix Techonology');
+						$pdf->SetTitle('SDL');
 						//$pdf->SetHeaderMargin(30);
 						$pdf->SetTopMargin(10);
 						$pdf->setFooterMargin(20);
 						$pdf->SetAutoPageBreak(true);
-						$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+						$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 						$pdf->SetDisplayMode('real', 'default');
 						$pdf->SetFont('helvetica', '', 10);
 						$pdf->AddPage();
@@ -2554,7 +2554,7 @@ class Create_m extends CI_Model {
 
 						$email_data = array();
 						$email_data["to"] = array($get_user_profile["uacc_email"]);
-						//$email_data["cc"] = array('dhrumi.suthar@innvonix.com');
+						//$email_data["cc"] = array('dhrumi.suthar@gmail.com');
 						$email_data["subject"] = "Salary Slip " . $generate_m . "/" . $generate_y;
 						$email_data["message"] = 'PFA';
 						$email_data["attach"] = $desination_path;
@@ -2781,12 +2781,12 @@ class Create_m extends CI_Model {
 				$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 				$pdf->SetPrintHeader(false);
 				$pdf->SetPrintFooter(false);
-				$pdf->SetTitle('Innvonix Techonology');
+				$pdf->SetTitle('SDL');
 				//$pdf->SetHeaderMargin(30);
 				$pdf->SetTopMargin(10);
 				$pdf->setFooterMargin(20);
 				$pdf->SetAutoPageBreak(true);
-				$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - Innvonix Techonology');
+				$pdf->SetAuthor("Salary slip " . $salary_master_data["salm_month_year_title"] . ' - SDL');
 				$pdf->SetDisplayMode('real', 'default');
 				$pdf->SetFont('helvetica', '', 10);
 				$pdf->AddPage();
@@ -3635,7 +3635,7 @@ class Create_m extends CI_Model {
 				$delimiter = '|';
 
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$title_data[] = array('', '', '', 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP', '', '', '', '', $Working_days);
+				$title_data[] = array('', '', '', 'COMPANY NAME : SDL', '', '', '', '', $Working_days);
 
 				foreach ($title_data as $data_title) {
 					fputcsv($handle, $data_title);
@@ -3740,7 +3740,7 @@ class Create_m extends CI_Model {
 				$generate_m = $generate_start_date->format("F");
 				$salary_master_data["salm_month_year_title"] = strtoupper($generate_m) . "-" . $generate_y;
 				$Working_days = $salary_master_data["salm_month_year_title"] . " : " . $salary_master_data["get_user_active_list"]['1']['salm_atte_working_days'] . " WORKING DAYS";
-				$company_name = 'COMPANY NAME : INNVONIX TECHNOLOGIES LLP';
+				$company_name = 'COMPANY NAME : SDL';
 				$count = 1;
 
 				/*start code for get salary month and year*/
@@ -4440,8 +4440,8 @@ class Create_m extends CI_Model {
 					$salary_data[$key]['space_five'] = "";
 					$salary_data[$key]['space_six'] = "";
 					$salary_data[$key]['space_seven'] = "";
-					//$salary_data[$key]['static_one'] = "Innvonix Salary"." ".$generated_month;
-					//$salary_data[$key]['static_two'] = "Innvonix Salary"." ".$generated_month;
+					//$salary_data[$key]['static_one'] = "SDL Salary"." ".$generated_month;
+					//$salary_data[$key]['static_two'] = "SDL Salary"." ".$generated_month;
 					$salary_data[$key]['static_one'] = $display_first_static_field;
 					$salary_data[$key]['static_two'] = $display_first_static_field;
 					$salary_data[$key]['space_eight'] = "";

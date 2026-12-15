@@ -32,13 +32,15 @@ $req_view_to_date = $output_data['req_view_to_date'];
 $user_account = $output_data['user_account'];
 $department = $output_data['department'];
 
+
 $in_out_total_avgd = "00:00:00";
 $present_day = 0;
 
 if (isset($output_data, $output_data['get_list']) && !empty($output_data['get_list'])) {
-	$attd_data = $output_data["get_list"]['daily'];
-   
-	$attd_data_avg = $output_data["get_list"]['monthly'];
+	$attd_data_all = $output_data["get_list"]['daily'];
+	$attd_data = $attd_data_all;
+    
+	$attd_data_avg = isset($output_data["get_list"]['monthly']) ? $output_data["get_list"]['monthly'] : array();
    	$is_success = true;
 
 	if (isset($attd_data_avg) && !empty($attd_data_avg)) {
@@ -198,7 +200,7 @@ if (isset($attd_data) && !empty($attd_data)) {
 				$date_1 = DateTime::createFromFormat('d-m-Y', $adate);
                 
 				$in_out_total = date('H:i:s', strtotime($date['in_out_total']));
-                $dept_time = $output_data['get_list']['monthly'][$attd['uacc_id']]['get_dept_time'];
+                $dept_time = $output_data['get_list']['dept_time'][$attd['uacc_id']];
 				$border = "";
                 $Flag = FALSE;
                 foreach ($date['in_out'] as $in_out) {
@@ -382,21 +384,5 @@ if (isset($attd_data) && !empty($attd_data)) {
 }
 ?>
 </div>
-<script>
-    $(document).ready(function() {
-        $('#no_break_emp').click(function() {
-            var user_account = $('#user_account').val();
-            var department = $('#department').val();
-            var req_view_from_date = $('#req_view_from_date').val();
-            var req_view_to_date = $('#req_view_to_date').val();
-            var no_break_emp = $(this).is(':checked') ? 1 : 0;
 
-            var newUrl = "<?=base_url()?>in_out_time?view=daily&user_account=" + encodeURIComponent(user_account) +
-                         "&department=" + encodeURIComponent(department) +
-                         "&req_view_from_date=" + encodeURIComponent(req_view_from_date) +
-                         "&req_view_to_date=" + encodeURIComponent(req_view_to_date) +
-                         "&no_break_emp=" + no_break_emp;
-            window.location.href = newUrl;
-        });
-    });
-</script>
+<?php echo listing_pagination($output_data['daily_total'], $output_data['daily_offset'], array('view' => 'daily')); ?>

@@ -71,7 +71,8 @@ class Performance_appraisal_m extends CI_Model {
 		$this->db->join("`user_desg` `t4`", "`t3`.`uacc_ext_designation` = `t4`.`desg_id`", "INNER JOIN");
 		$this->db->where("t1.spap_is_active", TRUE);
 		$this->db->group_by('t2.uacc_id');
-		$this->db->order_by('t2.first_name', "ASC");
+		// Mixed (non-alphabetical) employee order; stable per user id.
+		$this->db->order_by(random_user_order_sql('t2'), 'ASC', FALSE);
 		if(!$all_u_list){
 			$this->db->where('t2.uacc_active', TRUE);
 		}

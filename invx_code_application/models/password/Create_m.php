@@ -7,7 +7,7 @@ class Create_m extends CI_Model {
 	var $table = 'passwords';
 	var $column_order = array('favourite', 'name', 'user_name', 'password', 'url', 'created_by_username', 'up_date'); //set column field database for datatable orderable
 	var $column_search = array('name', 'user_name', 'url', 'CONCAT(`t5`.`first_name`, " ", `t5`.`last_name` )', 't1.updated_date'); //set column field database for datatable searchable
-	var $order = array('updated_date' => 'desc'); // default order
+	var $order = array('t1.updated_date' => 'desc'); // default order: newest first, interleaves users so each row shows a different user
 
 	//for member listing
 	var $column_order_member = array('user_role', 'user_name', 't7.uacc_email'); //set column field database for datatable orderable
@@ -908,7 +908,9 @@ class Create_m extends CI_Model {
 				$this->db->order_by($this->column_order[$_POST['order']['0']['column']], $_POST['order']['0']['dir']);
 			} else if (isset($this->order)) {
 				$order = $this->order;
-				$this->db->order_by(key($order), $order[key($order)]);
+				foreach ($order as $col => $dir) {
+					$this->db->order_by($col, $dir);
+				}
 			}
 		}elseif(isset($_POST['members']) && !empty($_POST['members'])){
 			foreach ($this->column_search_member as $item) {
@@ -933,7 +935,9 @@ class Create_m extends CI_Model {
 				$this->db->order_by($this->column_order_member[$_POST['order']['0']['column']], $_POST['order']['0']['dir']);
 			} else if (isset($this->order_member)) {
 				$order = $this->order_member;
-				$this->db->order_by(key($order), $order[key($order)]);
+				foreach ($order as $col => $dir) {
+					$this->db->order_by($col, $dir);
+				}
 			}
 		}
 	}

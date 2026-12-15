@@ -544,10 +544,10 @@ $config['excel_payment_sheet_path'] = 'Payment/';
 
 $config['site_title'] = "Sports Data Labs";
 $config['email']["email_template_directory"] = 'email/';
-//$config['email']['site_title'] = "Innvonix Technologies";
+//$config['email']['site_title'] = "SDL";
 //$config['email']['reply_email'] = "support@nims.com";
 $config['email']['email_type'] = 'html';
-//$config['email']['admin_email'] = "kartik.patel@innvonix.com";
+//$config['email']['admin_email'] = "kartik.patel@gmail.com";
 $config['email']['email_template_activate'] = 'activate_account.tpl.php';
 $config['email']['email_template_forgot_password'] = 'forgot_password.tpl.php';
 
@@ -886,11 +886,11 @@ $config["professionalTaxArray"] = array(
 
 // $config["session_name_jwt"] = "user_session_jwt";
 
-$config['reminder_email_to']="purvi.patel@innvonix.com";
+$config['reminder_email_to']="sdlhelp@yopmail.com";
 $config["monthly_hr_reminder_email_key"]= "monthly_hr_reminder_email";
 
 /** word Added for system leave */
-$config["system_name"] = "NIMS";
+$config["system_name"] = "SDL";
 
 /**Versioning code current css version*/
 $config['curr_ver'] = getenv('APP_CURRENT_VERSION');

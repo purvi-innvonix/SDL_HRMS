@@ -159,8 +159,8 @@ if (isset($output_data, $output_data["view_data"]) && !empty($output_data["view_
 		//$suspend_str = '<span  class="color_green"><i class="fa fa-check-circle fa-2x" aria-hidden="true"></i></span>';
 		echo '<tr data-id="' . $id . '" data-link="' .$temp_put_link. '">';
 		echo "<td class='list_appraisal_title'><a target='_blank' href='" . $temp_profile_link . "'>" . $title . "</a></td>";
-		echo "<td>" . "&#8377; " . number_format($value["spal_old_salary"]) . "</td>";
-		echo "<td>" . "&#8377; " . number_format($value["spal_increment_amount"]) . "</td>";
+		echo "<td>" . "$ " . number_format($value["spal_old_salary"]) . "</td>";
+		echo "<td>" . "$ " . number_format($value["spal_increment_amount"]) . "</td>";
 		echo "<td class='list_appraisal_title' data-order='" . $spal_applicable_date->getTimestamp() . "'>" . $spal_applicable_date->format('F,Y') . "</td>";
 		echo "<td data-order='" . $created_date->getTimestamp() . "'>" . $created_date->format('j M, Y') . "</td>";
         //echo "<td >" . $spal_reason . "</td>";
@@ -186,7 +186,9 @@ if (isset($output_data, $output_data["view_data"]) && !empty($output_data["view_
         var all_user_list = $('#all_user_list').DataTable({
             keys: true,
             "order": [[4, "desc"]],
-            'iDisplayLength': -1,
+            "paging": true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
             columnDefs: [{orderable: false, targets: [5,6]},{visible : false, targets : [4]}],
         });
         $('.dataTables_length select').select2({

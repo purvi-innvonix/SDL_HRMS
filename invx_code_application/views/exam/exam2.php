@@ -17,7 +17,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
 
-        <title>Exam | Innvonix Tech Solutions</title>
+        <title>Exam | SDL</title>
 
         <!-- Bootstrap -->
         <link href="<?php echo base_url(); ?>assets/vendors/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">

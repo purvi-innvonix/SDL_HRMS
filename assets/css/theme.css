@@ -1,4 +1,4 @@
-/*New css add for all NIMS 22-10-2020*/
+/*New css add for all SDL 22-10-2020*/
 .form-group {
   margin-bottom: 10px;
   position: relative;
@@ -352,7 +352,7 @@ li.parsley-type:before,
   text-align: center;
 }
 
-/*.switch input {display:none;}*/
+.switch input {display:none;}
 .slider {
   position: absolute;
   cursor: pointer;
@@ -814,7 +814,8 @@ background-repeat: no-repeat;*/
 }
 
 .dashboard .today {
-  background: #51aac7;
+  /* background: #51aac7; */
+  background-color: #007bffdb;
   color: #fff;
 }
 

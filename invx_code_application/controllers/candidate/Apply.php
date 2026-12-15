@@ -80,11 +80,11 @@ class Apply extends CI_controller {
 						);
 
 						$this->db->insert("candidate_apply", $user_data);
-						$message = "Thanks to show your intrest in applying for job application at Innvonix Techologies";
+						$message = "Thanks to show your intrest in applying for job application at SDL";
 						$is_success = true;
 					}
 				}else{
-					$message = "Application of this email is already exists in DB, if you still want to apply then either send mail on career@innvonix.com or call us directly on +91 7096499910. Thank you";
+					$message = "Application of this email is already exists in DB, if you still want to apply then either send mail on career@gmail.com or call us directly on +91 7096499910. Thank you";
 				}
 			} else {
 				$message = "Required parameters are not found";

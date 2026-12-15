@@ -21,7 +21,7 @@
 <br />
 <p>Please do the needful for the below points for the month of&nbsp;<strong>{prev_month}, {prev_month_year}&nbsp;</strong><!--?= $current_year ?-->:</p>
 <ol style="margin-top: 5px; padding-left: 20px; font-size: 14px; margin-bottom: 15px;">
-<li>Kindly update all your Leaves, Mispunch, Forgot card, UAN, and Bank details for the month of&nbsp;&nbsp;<strong>{prev_month}, {prev_month_year}</strong>&nbsp;<!--?= $current_year ?-->in the HRMS NIMS system.</li>
+<li>Kindly update all your Leaves, Mispunch, Forgot card, UAN, and Bank details for the month of&nbsp;&nbsp;<strong>{prev_month}, {prev_month_year}</strong>&nbsp;<!--?= $current_year ?-->in the HRMS SDL system.</li>
 <li>Requesting all reporting managers to approve the leave status, if any pending.</li>
 <li>Check your leaves and daily timesheet for the month of<!--?= $current_month ."-". $current_year ?--> &nbsp;<strong>{prev_month} - {prev_month_year}</strong> and connect with the HR department in case you have any queries.</li>
 </ol>

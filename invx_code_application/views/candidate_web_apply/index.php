@@ -312,7 +312,7 @@ $apply_for_list = get_apply_for_list();
                                 <div class="multi-select-full">
                                     <select class="multiselect" data-placeholder="All" name="canda_is_website" id="canda_is_website" multiple>
                                         <option value="1" selected>From Website</option>
-                                        <option value="0" selected>From NIMS</option>
+                                        <option value="0" selected>From SDL</option>
                                     </select>
                                 </div>
                             </div>
@@ -453,7 +453,7 @@ $apply_for_list = get_apply_for_list();
         $(document).on('click', '.mymodal', function(){
             $("#modal_full_name").text($(this).attr("data-full_name"));
             $("#modal_email").text($(this).attr("data-email"));
-            $("#modal_contact_number").text("+91"+$(this).attr("data-contact_number"));
+            $("#modal_contact_number").text("+1"+$(this).attr("data-contact_number"));
             $("#modal_apply_for").text($(this).attr("data-apply_for"));
             $("#modal_gender").text($(this).attr("data-gender"));
             $("#modal_interview_date").text($(this).attr("data-interview_date"));

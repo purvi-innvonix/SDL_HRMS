@@ -92,7 +92,7 @@ class Leave_application extends My_CI_controller {
 				$end_date = $month_ini->format('d-m-Y');
 			}
 			if (empty($leave_status) && !isset($_GET['leave_status'])) {
-				$leave_status = 1;
+				$leave_status = '';
 			}
 
 			$return_data = $this->leave_application_m->get_leaves_list($start_date, $end_date);

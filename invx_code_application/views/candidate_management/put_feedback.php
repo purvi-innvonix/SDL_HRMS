@@ -113,7 +113,7 @@ if (isset($designation_list) && !empty($designation_list) && count($designation_
 ?>
                                         <dd><?php echo $td_val; ?></dd>
                                         <dt>Expectation</dt>
-                                        <dd><?php echo ($is_update ? number_format($update_data['cand_expectation']) : NULL); ?></dd>
+                                        <dd><?php echo ($is_update ? formatCurrency($update_data['cand_expectation']) : NULL); ?></dd>
                                     </dl>
                                 </div>
                             </div>
@@ -158,7 +158,7 @@ if (isset($designation_list) && !empty($designation_list) && count($designation_
 ?>
                                             <dd><?php echo $td_val; ?></dd>
                                             <dt>CTC</dt>
-                                            <dd><?php echo ($is_update ? number_format($update_data['cand_ctc']) : NULL); ?></dd>
+                                            <dd><?php echo ($is_update ? formatCurrency($update_data['cand_ctc']) : NULL); ?></dd>
                                         </dl>
                                     </div>
                                 </div>

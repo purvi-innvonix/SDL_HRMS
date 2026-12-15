@@ -77,6 +77,8 @@ class Leave_page extends My_CI_controller {
 			$output_data["get_leave_list"] = $this->leave_page_m->index(NULL,$startYear, $endYear);
 			$output_data["year_list"] = $year_list;
 			$output_data["show_quarter"] = $show_quarter;
+			$output_data["startYear"] = $startYear;
+			$output_data["endYear"] = $endYear;
 			$output_data["cnt_settings"] = array(
 				"cnt" => $cnt,
 				"cnt_child" => $cnt_child,
@@ -262,6 +264,95 @@ class Leave_page extends My_CI_controller {
 
 	}
 
+	public function ajax_leave_balance_list() {
+		if (!$this->auth->is_logged_in()) {
+			return $this->output->set_content_type('application/json')->set_output(json_encode(array(
+				"draw" => 0, "recordsTotal" => 0, "recordsFiltered" => 0, "data" => array(),
+			)));
+		}
+
+		$startYear = trim((string) $this->input->post('startYear'));
+		$endYear = trim((string) $this->input->post('endYear'));
+
+		/* Fallback to the current financial year so the leave helpers never receive a NULL year. */
+		if ($startYear === '' || $endYear === '') {
+			$current_fy = getFinancialYear(date('m'), date('Y'));
+			if (!empty($current_fy['start_year']) && !empty($current_fy['end_year'])) {
+				$startYear = $current_fy['start_year'];
+				$endYear = $current_fy['end_year'];
+			}
+		}
+
+		$draw = intval($this->input->post('draw'));
+		$start = intval($this->input->post('start'));
+		$length = intval($this->input->post('length'));
+
+		$list = $this->leave_page_m->get_datatables_leave_balance($startYear, $endYear);
+		$recordsFiltered = $this->leave_page_m->count_filtered_leave_balance($startYear, $endYear);
+		$recordsTotal = $this->leave_page_m->count_all_leave_balance($startYear, $endYear);
+
+		$data = array();
+		foreach ($list as $value) {
+			$row = array();
+
+			// Full Name
+			$row[] = '<span class="leave-span" id="' . $value['id'] . '">' . strval($value["first_name"]) . " " . strval($value["last_name"]) . '</span>';
+
+			$join_status = isset($value['uacc_ext_join_status']) ? intval($value['uacc_ext_join_status']) : 0;
+			$year_filter = (!empty($startYear) && !empty($endYear)) ? array($startYear, $endYear) : NULL;
+
+			// ---- Earned (Paid) Leave: Used / Total ----
+			$total_paid = isset($value["total_paid_leave"]) && $value["total_paid_leave"] !== '' && $value["total_paid_leave"] !== NULL ? floatval($value["total_paid_leave"]) : null;
+			if ($total_paid === null || $join_status !== 1) {
+				$row[] = '<span class="quarter_count"><span><lable class="label bg-grey">NA</label></span></span>';
+			} else {
+				$used_paid = get_user_used_sick_leave($value["uacc_id"], $year_filter, LEAVE_PRIMARY_TYPE_PAID);
+				$row[] = '<span class="quarter_count total-paid"><lable class="label label-warning">' . number_format(floatval($used_paid), 2) . '</lable> / <lable class="label label-success">' . number_format($total_paid, 2) . '</lable></span>';
+			}
+
+			// ---- Sick Leave: Used / Total ----
+			$total_sick = isset($value["total_sick_leave"]) && $value["total_sick_leave"] !== '' && $value["total_sick_leave"] !== NULL ? floatval($value["total_sick_leave"]) : null;
+			if ($total_sick === null || $join_status !== 1) {
+				$row[] = '<span class="quarter_count"><span><lable class="label bg-grey">NA</label></span></span>';
+			} else {
+				$used_sick = get_user_used_sick_leave($value["uacc_id"], $year_filter, LEAVE_PRIMARY_TYPE_SICK);
+				$row[] = '<span class="quarter_count total-sick"><lable class="label label-warning">' . number_format(floatval($used_sick), 2) . '</lable> / <lable class="label label-success">' . number_format($total_sick, 2) . '</lable></span>';
+			}
+
+			// ---- Probation Leave: Used / Total ----
+			$total_probation = isset($value["total_probation_leave"]) && $value["total_probation_leave"] !== '' && $value["total_probation_leave"] !== NULL ? floatval($value["total_probation_leave"]) : null;
+			if ($total_probation === null || $join_status !== 2) {
+				$row[] = '<span class="quarter_count"><span><lable class="label bg-grey">NA</label></span></span>';
+			} else {
+				$used_probation = get_user_used_probation_leave($value["uacc_id"], LEAVE_PRIMARY_TYPE_PROBATION);
+				$row[] = '<span class="quarter_count total-probation"><lable class="label label-warning">' . number_format(floatval($used_probation), 2) . '</lable> / <lable class="label label-success">' . number_format($total_probation, 2) . '</lable></span>';
+			}
+
+			// ---- Internship Leave: Used / Total ----
+			$total_intern = isset($value["total_intern_leave"]) && $value["total_intern_leave"] !== '' && $value["total_intern_leave"] !== NULL ? floatval($value["total_intern_leave"]) : null;
+			if ($total_intern === null || $join_status !== 3) {
+				$row[] = '<span class="quarter_count"><span><lable class="label bg-grey">NA</label></span></span>';
+			} else {
+				$used_intern = get_user_used_internship_leave($value["uacc_id"], LEAVE_PRIMARY_TYPE_INTERNSHIP);
+				$row[] = '<span class="quarter_count total-intern"><lable class="label label-warning">' . number_format(floatval($used_intern), 2) . '</lable> / <lable class="label label-success">' . number_format($total_intern, 2) . '</lable></span>';
+			}
+
+			// ---- ACTION ----
+			$edit_btn = '<li><a title="Edit" class="leave_edit_btn" href="javascript:void(0);"><i class="icon-pencil7 theme-color font-lg"></i></a></li>';
+			$info_btn = '<li><a title="Audit History" class="leave_history_btn" data-id="' . $value['id'] . '" href="javascript:void(0);"><i class="icon-info22 text-info font-lg"></i></a></li>';
+			$row[] = '<div class="leave-action-contain" data-id="' . $value['id'] . '"><ul class="icons-list">' . $edit_btn . $info_btn . '</ul></div>';
+			$data[] = $row;
+		}
+
+		$output = array(
+			"draw" => $draw,
+			"recordsTotal" => $recordsTotal,
+			"recordsFiltered" => $recordsFiltered,
+			"data" => $data,
+		);
+		return $this->output->set_content_type('application/json')->set_output(json_encode($output));
+	}
+
 	public function get_audit_history($id = NULL) { /** Return audit history as JSON for a leave_details record */
 		header('Content-Type: application/json');
 		if (!$this->input->is_ajax_request()) {
@@ -277,9 +368,6 @@ class Leave_page extends My_CI_controller {
 		echo json_encode(array('is_success' => TRUE, 'data' => $history));
 		return;
 	}
-
-
-	//Temparary created script to get all probation data in leave qurter to leave detail
 	public function run_probation(){
 		$return_data = array();
 		$quarterUpdateArray = array();

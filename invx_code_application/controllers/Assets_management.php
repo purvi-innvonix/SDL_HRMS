@@ -831,11 +831,11 @@ class Assets_management extends My_CI_controller{
 				$pdf = new Pdf('P', 'mm', 'A4', true, 'UTF-8', false);
 				$pdf->SetPrintHeader(false);
 				$pdf->SetPrintFooter(false);
-				$pdf->SetTitle('Innvonix Techonology');
+				$pdf->SetTitle('SDL');
 				$pdf->SetTopMargin(10);
 				$pdf->setFooterMargin(30);
 				$pdf->SetAutoPageBreak(true);
-				$pdf->SetAuthor("Innvonix Techonology");
+				$pdf->SetAuthor("SDL");
 				$pdf->SetDisplayMode('real', 'default');
 				$pdf->SetFont('helvetica', '', 12);
 				$pdf->AddPage();

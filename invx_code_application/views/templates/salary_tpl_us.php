@@ -10,10 +10,10 @@ $txt = function ($v) {
 $num = function ($v) {
     return ($v === null || $v === '') ? 0.0 : (float) $v;
 };
-/* Missing or empty amounts always print as $ 0.00 */
+/* Missing or empty amounts always print as $0.00 */
 $m = function ($v) {
     $amount = ($v === null || $v === '') ? 0.0 : (float) $v;
-    return '$ ' . number_format($amount, 2);
+    return '$' . number_format($amount, 2, '.', ',');
 };
 
 $month = (int) (isset($salm_month_id) ? $salm_month_id : date('n'));

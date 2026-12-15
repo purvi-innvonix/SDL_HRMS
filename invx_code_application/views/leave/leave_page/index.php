@@ -26,7 +26,9 @@
     $req_view_year = 1;
 
     $getYearQurter = explode("-",$show_quarter);
-    
+    $startYear = (isset($output_data['startYear']) && $output_data['startYear'] !== '') ? $output_data['startYear'] : (isset($getYearQurter[0]) ? trim($getYearQurter[0]) : '');
+    $endYear = (isset($output_data['endYear']) && $output_data['endYear'] !== '') ? $output_data['endYear'] : (isset($getYearQurter[1]) ? trim($getYearQurter[1]) : '');
+
     ?>
 <div class="page-header page-header-default">
     <div class="page-header-content">
@@ -89,250 +91,59 @@
     <table id="all_user_list" class="table datatable-basic" cellspacing="0" width="100%">
         <thead>
             <tr>
-                <th class='text-center'>Financial year</th>
                 <th>Full Name</th>
-                <th class='text-center'>Earned leave (Used/Total)</th>
+                <th class='text-center'>Earned Leave (Used/Total)</th>
                 <th class='text-center'>Sick Leave (Used/Total)</th>
                 <th class='text-center'>Probation Leave (Used/Total)</th>
-                <th class='text-center'>Intership Leave (Used/Total)</th>
+                <th class='text-center'>Internship Leave (Used/Total)</th>
                 <th class='text-center'>ACTION</th>
             </tr>
         </thead>
         <tbody>
-            <?php
-                $prob_user_data = get_prob_user(); /** Get All active Probation User */
-                $con_user_data = get_confirmation_user(); /**Get All active confirm user */
-                $intern_user_data = get_intern_user();
-
-                $main_quarter_list = array();
-                $prob_user_array = array();
-                $con_user_array = array();
-                $array_push = array();
-                
-                if (isset($output_data["get_leave_list"]) && !empty($output_data["get_leave_list"]) && count($output_data["get_leave_list"]) > 0) {
-                    $leave_list = $output_data["get_leave_list"];
-
-                	$leave_year_list = array_unique(array_column($leave_list, 'start_year'), SORT_NUMERIC); /* Get all starting year */
-                    sort($leave_year_list);
-                    $leave_uacc_list = array_unique(array_column($leave_list, 'uacc_id'), SORT_NUMERIC); /* Get All Uacc Id */
-                    sort($leave_uacc_list);
-
-                    if (isset($con_user_data) && !empty($con_user_data)) { /** Confirmation user s */
-                        $count = 0;
-                        foreach ($leave_list as $key => $value) {
-                            if ((in_array($value['uacc_id'], $con_user_data)) && !empty($value['start_year']) && !empty($value['end_year'])  && (!in_array($value['uacc_id'], $array_push))) {
-                                $con_user_array[$count] = array(
-                                    "id" => $value['id'],
-                                    "uacc_id" => $value['uacc_id'],
-                                    "first_name" => $value['first_name'],
-                                    "last_name" => $value['last_name'],
-                                    "uacc_email" => $value['uacc_email'],
-                                    "start_year" => $value['start_year'],
-                                    "end_year" => $value['end_year'],
-                                    "total_paid_leave" => $value['total_paid_leave'],
-                                    "total_sick_leave" => $value['total_sick_leave'],
-                                    "join_date" => $value['uacc_ext_join_date'],
-                                    "uacc_ext_join_status" => $value['uacc_ext_join_status'],
-                                    "uacc_ext_join_date" =>$value['uacc_ext_join_date'],
-                                );
-                                $count++;
-                                array_push($array_push, $value['uacc_id']);
-                            }
-                        }
-                    }
-                    
-                    if (isset($prob_user_data) && !empty($prob_user_data)) {
-                        $count;
-                        foreach ($leave_list as $key => $value) {
-                            if ((in_array($value['uacc_id'], $prob_user_data)) && $value['is_probation'] && (!in_array($value['uacc_id'], $array_push))) {
-                                $con_user_array[$count] = array(
-                                    "id" => $value['id'],
-                                    "uacc_id" => $value['uacc_id'],
-                                    "first_name" => $value['first_name'],
-                                    "last_name" => $value['last_name'],
-                                    "uacc_email" => $value['uacc_email'],
-                                    "total_probation_leave" => $value['total_probation_leave'],
-                                    "join_date" => $value['uacc_ext_join_date'],
-                                    "uacc_ext_join_status" => $value['uacc_ext_join_status'],
-                                    "uacc_ext_join_date" =>$value['uacc_ext_join_date'],
-                                );
-                                $count++;
-                                array_push($array_push, $value['uacc_id']);
-                            }
-                        }
-                    }
-                    
-                    if (isset($intern_user_data) && !empty($intern_user_data)) {
-                        $count;
-                        foreach ($leave_list as $key => $value) {
-                            if ((in_array($value['uacc_id'], $intern_user_data)) && $value['is_intern'] && (!in_array($value['uacc_id'], $array_push))) {
-                                $con_user_array[$count] = array(
-                                    "id" => $value['id'],
-                                    "uacc_id" => $value['uacc_id'],
-                                    "first_name" => $value['first_name'],
-                                    "last_name" => $value['last_name'],
-                                    "uacc_email" => $value['uacc_email'],
-                                    "total_intern_leave" => $value['total_intern_leave'],
-                                    "join_date" => $value['uacc_ext_join_date'],
-                                    "uacc_ext_join_status" => $value['uacc_ext_join_status'],
-                                    "uacc_ext_join_date" =>$value['uacc_ext_join_date'],
-                                );
-                                $count++;
-                            }
-                        }
-                    }
-                }
-                if (isset($con_user_array) && !empty($con_user_array)){
-                    $i = 0;
-                	foreach ($con_user_array as $key => $value) {
-                        $user_type = $value["uacc_ext_join_status"];
-                        $getProbationLeave = get_probation_leave($value['uacc_id']);
-                        $getIntershipLeave = get_intern_leave($value['uacc_id']);
-                        $user_join_date = $value['uacc_ext_join_date'];
-                        $getUserJoinFinancialYear = get_financial_year_leave($user_join_date);
-                        $getJoinYear = explode("-",$show_quarter);
-                        $getCurrentYear = explode("-",$getUserJoinFinancialYear);
-
-                        if($getCurrentYear[0] <= $getJoinYear[0] && $getCurrentYear[1] <= $getJoinYear[1] ){
-                            /** GET PAID LEAVE  */
-                            $used_paid_leave = null;
-                            $td_paid_leave = null;
-                            if (isset($value["total_paid_leave"])) {
-                                $td_paid_leave = '<span class="quarter_count total-paid"><lable class="label label-success">' . number_format(floatval($value["total_paid_leave"]), 2) . '</label></span>';
-                            }
-                            $used_paid_leave = get_user_used_sick_leave($value["uacc_id"], $getYearQurter, LEAVE_PRIMARY_TYPE_PAID);
-                            $leaveData = 0;
-
-                            $leaveData = $used_paid_leave;
-                            if ($leaveData > $value["total_paid_leave"]) {
-                                $td_used_paid_leave = '<span class="quarter_count"><lable class="label label-danger">' . number_format(floatval($leaveData), 2) . '</label></span>';
-                            } else {
-                                $td_used_paid_leave = '<span class="quarter_count"><lable class="label label-warning">' . number_format(floatval($leaveData), 2) . '</label></span>';
-                            }/*** END  */
-                    
-                            /** GET SICK LEAVE  */
-                            $used_sick_leave = null;
-                            $td_sick_leave = null;
-                            if (isset($value["total_sick_leave"])) {
-                                $td_sick_leave = '<span class="quarter_count total-sick"><lable class="label label-success">' . number_format(floatval($value["total_sick_leave"]), 2) . '</label></span>';
-                            }
-                            $used_sick_leave = get_user_used_sick_leave($value["uacc_id"], $getYearQurter, LEAVE_PRIMARY_TYPE_SICK);
-                            $leave = 0;
-
-                            $leave = $used_sick_leave;
-                            if ($leave > $value["total_sick_leave"]) {
-                                $td_used_sick_leave = '<span class="quarter_count"><lable class="label label-danger">' . number_format(floatval($leave), 2) . '</label></span>';
-                            } else {
-                                $td_used_sick_leave = '<span class="quarter_count"><lable class="label label-warning">' . number_format(floatval($leave), 2) . '</label></span>';
-                            } /*** END  */
-                    
-                            /** GET Probation LEAVE  */
-                            $used_probation_leave = null;
-                            $td_probation_leave = null;
-                            if (isset($getProbationLeave["total_probation_leave"])) {
-                                $td_probation_leave = '<span class="quarter_count total-probation"><lable class="label label-success">' . number_format(floatval($getProbationLeave["total_probation_leave"]), 2) . '</label></span>';
-                            }
-                            $used_probation_leave = get_user_used_probation_leave($value["uacc_id"], LEAVE_PRIMARY_TYPE_PROBATION);
-                            $leaveProbation = 0;
-
-                            $leaveProbation = $used_probation_leave;
-                            if ($leaveProbation > $value["total_probation_leave"]) {
-                                $td_used_probation_leave = '<span class="quarter_count"><lable class="label label-danger">' . number_format(floatval($leaveProbation), 2) . '</label></span>';
-                            } else {
-                                $td_used_probation_leave = '<span class="quarter_count"><lable class="label label-warning">' . number_format(floatval($leaveProbation), 2) . '</label></span>';
-                            } /*** END  */
-
-                            /** GET INTERSHIP LEAVE  */
-                            $used_intership_leave = null;
-                            $td_intership_leave = null;
-                            if (isset($getIntershipLeave["total_intern_leave"])) {
-                                $td_intership_leave = '<span class="quarter_count total-intern"><lable class="label label-success">' . number_format(floatval($getIntershipLeave["total_intern_leave"]), 2) . '</label></span>';
-                            }
-                            $used_intership_leave = get_user_used_internship_leave($value["uacc_id"], LEAVE_PRIMARY_TYPE_INTERNSHIP);
-                            $leaveIntership = 0;
-
-                            $leaveIntership = $used_intership_leave;
-                            if ($leaveIntership > $value["total_intern_leave"]) {
-                                $td_used_intership_leave = '<span class="quarter_count"><lable class="label label-danger">' . number_format(floatval($leaveIntership), 2) . '</label></span>';
-                            } else {
-                                $td_used_intership_leave = '<span class="quarter_count"><lable class="label label-warning">' . number_format(floatval($leaveIntership), 2) . '</label></span>';
-                            } /*** END  */
-                    
-                    
-                            /** Edit link */
-                            $edit_str = NULL;
-                            //$delete_str = NULL;
-                            $temp_put_link = "javascript:;";
-                    
-                            /** Info (audit history) icon — only shown if audit records exist */
-                            $info_str = NULL;
-                            $icon_start_year = $value['start_year'];
-                            $icon_end_year = $value['end_year'];
-                            if (empty($icon_start_year) || empty($icon_end_year)) {
-                                $current_fy = getFinancialYear(date('m'), date('Y'));
-                                if (!empty($current_fy['start_year']) && !empty($current_fy['end_year'])) {
-                                    $icon_start_year = $current_fy['start_year'];
-                                    $icon_end_year = $current_fy['end_year'];
-                                }
-                            }
-                            $this->db->from('leave_balance_audit');
-                            $this->db->where('uacc_id', $value['uacc_id']);
-                            $this->db->where('start_year', $icon_start_year);
-                            $this->db->where('end_year', $icon_end_year);
-                            if ($this->db->count_all_results() > 0) {
-                                $info_str = "<li><a title='View Leave Balance History' data-popup='tooltip' class='leave_history_btn' data-id='" . $value['id'] . "' href='javascript:void(0);'><i class='icon-info22 text-info font-lg'></i></a></li>";
-                            }
-                            if ($this->auth->is_privileged($cnt["privilege_key"], $this->load->get_var("can_update"))) {
-                                $temp_put_link = $put_link . $id;
-                                $edit_str = "<li><a title='Edit' data-popup='tooltip' class='leave_edit_btn' href='javascript:void(0);'><i class='icon-pencil7 theme-color font-lg'></i></a></li>";
-                                // if ($user_type == 2  || $user_type == 3) {
-                                //     $edit_str = "<li></li>";
-                                // }
-                            } /** End */
-                    
-                            echo '<tr data-id="' . $value['id'] . '" data-join-status="' . (isset($value['uacc_ext_join_status']) ? $value['uacc_ext_join_status'] : '') . '">';
-                            echo "<td>2021</td>";
-                            
-                    
-                            echo "<td><span class='leave-span' id='".$value['id']."'>" . strval($value["first_name"]) . " " . strval($value["last_name"]) . "</span></td>";
-                            if($td_paid_leave){
-                                //paid leave
-                                echo "<td class='text-center'>" . $td_used_paid_leave . " / " . $td_paid_leave . "</td>";
-                            }else{
-                                echo "<td class='text-center'><span><lable class='label bg-grey'>NA</label></span></td>";
-                            }
-                    
-                            if ($td_sick_leave) {
-                                echo "<td class='text-center'>" . $td_used_sick_leave . " / " . $td_sick_leave . "</td>";
-                                //sick leave
-                            } else {
-                                echo "<td class='text-center'><span><lable class='label bg-grey'>NA</label></span></td>";
-                            }
-                    
-                            if($td_probation_leave) {
-                                //prob leave
-                                echo "<td class='text-center'>" . $td_used_probation_leave . " / " . $td_probation_leave . "</td>";
-                            }else {
-                                echo "<td class='text-center'><span><lable class='label bg-grey'>NA</label></span></td>";
-                            }
-                    
-                            if($td_intership_leave) {
-                                //intership leave
-                                echo "<td class='text-center'>" . $td_used_intership_leave . " / " . $td_intership_leave . "</td>";
-                            }else {
-                                echo "<td class='text-center'><span><lable class='label bg-grey'>NA</label></span></td>";
-                            }
-                    
-                            echo "<td class='text-center'><div class='leave-action-contain'><ul class='icons-list'>" . $edit_str . $info_str . "</div></ul></td>";
-                            echo '</tr>';
-                        }
-                    }
-                }
-                ?>
         </tbody>
     </table>
 </div>
-<!-- Audit History Modal -->
+</div>
+
+<!-- for datatable code -->
+<script type="text/javascript">
+    var leave_balance_table = null;
+
+    $(document).ready(function () {
+        var startYear = '<?php echo isset($startYear) ? $startYear : ''; ?>';
+        var endYear = '<?php echo isset($endYear) ? $endYear : ''; ?>';
+
+        leave_balance_table = $('#all_user_list').DataTable({
+            "processing": true,
+            "serverSide": true,
+            "pageLength": 20,
+            "lengthMenu": [[10, 20, 50, 100, -1], [10, 20, 50, 100, "All"]],
+            dom: '<"datatable-header"fl><"datatable-scroll"rt><"datatable-footer"ip><"clear">',
+            "order": [[0, "asc"]],
+            "ajax": {
+                "url": "<?php echo $cnt["url"]; ?>ajax_leave_balance_list",
+                "type": "POST",
+                "data": {
+                    "startYear": startYear,
+                    "endYear": endYear
+                }
+            },
+            "columnDefs": [
+                {orderable: false, targets: [1, 2, 3, 4, 5]}
+            ],
+            "createdRow": function (row, data, dataIndex) {
+                var rowId = $(row).find("span.leave-span").attr("id") || '';
+                $(row).attr("data-id", rowId).attr("id", rowId ? "leave_tr_" + rowId : "");
+            }
+        });
+
+        $('.dataTables_length select').select2({
+            minimumResultsForSearch: Infinity,
+            width: 'auto'
+        });
+    });
+</script>
+<!-- /for datatable code -->
 <div class="modal fade" id="leaveHistoryModal" tabindex="-1" role="dialog" aria-labelledby="leaveHistoryModalLabel">
     <div class="modal-dialog modal-lg" role="document" style="width: 960px;">
         <div class="modal-content">
@@ -358,35 +169,6 @@
     var _pendingLeaveDataId = null;
 
     var leaveTypeLabels = { '1': 'Sick Leave', '2': 'Paid Leave', '3': 'Probation Leave', '10': 'Internship Leave' };
-    $(document).ready(function () {
-    
-            var all_user_list = $('#all_user_list').DataTable({
-                keys: true,
-                "order": [[1, "asc"]],
-                'iDisplayLength': -1,
-                'createdRow': function( row, data, dataIndex ) {
-                   
-                    var getId = $(row).find("td:eq(0)").find("span").attr("id");
-                    $(row).addClass("leave-tr");
-                    $(row).attr("id","leave_tr_"+getId);
-                    
-                    //Add class to td
-                    $(row).find("td:eq(1)").addClass("leave-paid");
-                    $(row).find("td:eq(2)").addClass("leave-sick"); 
-                    $(row).find("td:eq(3)").addClass("leave-probation");
-                    $(row).find("td:eq(4)").addClass("leave-intern");
-                },
-    
-                columnDefs: [{orderable: false,  targets: [3, 4, 5, 6] },{visible : false, targets : [0]}],
-            });
-            $('.dataTables_length select').select2({
-                minimumResultsForSearch: Infinity,
-                width: 'auto'
-            });
-            $("#req_year").datetimepicker({
-                format: 'YYYY',
-            });
-        });
     
         $(document).on("click", ".leave_edit_btn", function () { //to click on edit icons
             var getDataId = $(this).closest('tr').attr('data-id');
@@ -394,13 +176,27 @@
             createButtons(getDataId);
         }); //End click on edit icons
     
+        function leaveTotal(sel){ /* total balance = the green label of "used / total" */
+            var el = $(sel).find("label.label-success, lable.label-success").last();
+            var v = $.trim(el.text());
+            return v === "" ? "0" : v;
+        }
+        function leaveKeepUsed(sel){ /* remember the "used" label so it can be restored after save */
+            var used = $(sel).find("lable.label-warning, label.label-warning").first().text();
+            $(sel).data("used", used);
+        }
+        function leaveRender(sel, total){
+            var used = $(sel).data("used");
+            used = (used === undefined || used === "") ? "0.00" : used;
+            $(sel).html('<lable class="label label-warning">'+used+'</lable> / <lable class="label label-success">'+total+'</lable>');
+        }
+
         function createDynamicField(getDataId){ /* ON CLICK Edit button to create dynamically field and set value */
             var mainRow = "#leave_tr_"+getDataId;
-            var joinStatus = $(mainRow).attr("data-join-status");
-            getpaid = $(mainRow+" .total-paid").text();
-            getsick = $(mainRow+" .total-sick").text();
-            getProbation = $(mainRow + " .total-probation").text();
-            getIntern = $(mainRow + " .total-intern").text();
+            getpaid = leaveTotal(mainRow+" .total-paid");
+            getsick = leaveTotal(mainRow+" .total-sick");
+            getProbation = leaveTotal(mainRow + " .total-probation");
+            getIntern = leaveTotal(mainRow + " .total-intern");
     
             var total_paid_leave = "<input type='text' value= '"+getpaid+"' name='total_paid_leave' id='total_paid_leave' class='leave-paid-text-dynamic text-css'/><div class='leave_paid_error'></div>";
     
@@ -410,12 +206,11 @@
 
             var total_intern_leave = "<input type='text' value= '"+getIntern+"' name='total_intern_leave' id='total_intern_leave' class='leave-intern-text-dynamic text-css'/><div class='leave_intern_error'></div>";
     
-            $(mainRow+" .total-paid").html(total_paid_leave);
-            $(mainRow+" .total-sick").html(total_sick_leave);
-            if (joinStatus != "1") {
-                $(mainRow+" .total-probation").html(total_probation_leave);
-                $(mainRow+" .total-intern").html(total_intern_leave);
-            }
+            /* Only leave types applicable to the employee have a .total-* cell; others show NA */
+            if ($(mainRow+" .total-paid").length) { leaveKeepUsed(mainRow+" .total-paid"); $(mainRow+" .total-paid").html(total_paid_leave); }
+            if ($(mainRow+" .total-sick").length) { leaveKeepUsed(mainRow+" .total-sick"); $(mainRow+" .total-sick").html(total_sick_leave); }
+            if ($(mainRow+" .total-probation").length) { leaveKeepUsed(mainRow+" .total-probation"); $(mainRow+" .total-probation").html(total_probation_leave); }
+            if ($(mainRow+" .total-intern").length) { leaveKeepUsed(mainRow+" .total-intern"); $(mainRow+" .total-intern").html(total_intern_leave); }
     
         }
     
@@ -434,8 +229,8 @@
 
         var getpaid      = $(mainRow+" .leave-paid-text-dynamic").val();
         var getsick      = $(mainRow+" .leave-sick-text-dynamic").val();
-        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : $(mainRow+" .total-probation").text();
-        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : $(mainRow+" .total-intern").text();
+        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : "0";
+        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : "0";
 
         if (getProbation === undefined || getProbation === "") getProbation = "0";
         if (getIntern    === undefined || getIntern    === "") getIntern    = "0";
@@ -474,8 +269,8 @@
         var mainRow      = "#leave_tr_"+getDataId;
         var getpaid      = $(mainRow+" .leave-paid-text-dynamic").val();
         var getsick      = $(mainRow+" .leave-sick-text-dynamic").val();
-        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : $(mainRow+" .total-probation").text();
-        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : $(mainRow+" .total-intern").text();
+        var getProbation = $(mainRow+" .leave-probation-text-dynamic").length ? $(mainRow+" .leave-probation-text-dynamic").val() : "0";
+        var getIntern    = $(mainRow+" .leave-intern-text-dynamic").length ? $(mainRow+" .leave-intern-text-dynamic").val() : "0";
 
         if (getProbation === undefined || getProbation === "") getProbation = "0";
         if (getIntern    === undefined || getIntern    === "") getIntern    = "0";
@@ -513,19 +308,10 @@
 
     function editSaveDisplayRecord(getDataId, getpaid, getsick, getProbation, getIntern){
         var mainRow = "#leave_tr_"+getDataId;
-        var joinStatus = $(mainRow).attr("data-join-status");
-        var passPaid      = parseFloat(getpaid).toFixed(2);
-        var passSick      = parseFloat(getsick).toFixed(2);
-        var passProbation = parseFloat(getProbation).toFixed(2);
-        var passIntern    = parseFloat(getIntern).toFixed(2);
-
-        $("#"+getDataId.replace(/^/, 'leave_tr_')+" .total-paid").html('<lable class="label label-success">'+passPaid+'</lable>');
-        $(mainRow+" .total-paid").html('<lable class="label label-success">'+passPaid+'</lable>');
-        $(mainRow+" .total-sick").html('<lable class="label label-success">'+passSick+'</lable>');
-        if (joinStatus != "1") {
-            $(mainRow+" .total-probation").html('<lable class="label label-success">'+passProbation+'</lable>');
-            $(mainRow+" .total-intern").html('<lable class="label label-success">'+passIntern+'</lable>');
-        }
+        if ($(mainRow+" .total-paid").length) leaveRender(mainRow+" .total-paid", parseFloat(getpaid).toFixed(2));
+        if ($(mainRow+" .total-sick").length) leaveRender(mainRow+" .total-sick", parseFloat(getsick).toFixed(2));
+        if ($(mainRow+" .total-probation").length) leaveRender(mainRow+" .total-probation", parseFloat(getProbation).toFixed(2));
+        if ($(mainRow+" .total-intern").length) leaveRender(mainRow+" .total-intern", parseFloat(getIntern).toFixed(2));
     }
 
     function editButtons(getDataId){ /* TO AFTER CLICK SAVE BUTTON TO DISPLAY EDIT AND DELETE BUTTONS */

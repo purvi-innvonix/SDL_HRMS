@@ -112,17 +112,12 @@ class Create extends My_CI_controller {
 				$step1 = $step2 = $step3 = 'on';
 			}
 
+			$this->load->helper('salary_listing');
 			$get_generated_salary_list = $this->create_m->get_generated_salary_list();
 			$total_net_amount = 0;
 			if ($get_generated_salary_list["is_success"]) {
-				$output_data["get_generated_salary_list"] = $get_generated_salary_list["return_data"]["get_user_active_list"];
-				foreach ($output_data["get_generated_salary_list"] as $key => $value) {
-					if (isset($value["salary_data"]) && !empty($value["salary_data"])) {
-						if ($value["salary_data"]["hold_id"] == NULL) {
-							$total_net_amount += $value["salary_data"]["salm_net_amount"];
-						}
-					}
-				}
+				$output_data["totals"] = $get_generated_salary_list["return_data"]["totals"];
+				$total_net_amount = $output_data["totals"]["unheld_net_amount"];
 				$output_data["generate_start_date"] = $get_generated_salary_list["return_data"]["generate_start_date"];
 				$output_data["prev_holded_salary"] = getHoldedSalaryUsingParameter($user_account, $req_view_month, $req_view_year, "1");
 				$is_success = $get_generated_salary_list["is_success"];
@@ -173,25 +168,56 @@ class Create extends My_CI_controller {
 	}
 
 	public function footer_refresh() {
-		$total_net_amount = 0;
-		$get_generated_salary_list = $this->create_m->get_generated_salary_list();
+		$totals = $this->create_m->get_salary_listing_totals($this->input->get("month"), $this->input->get("year"));
+		$total_net_amount = $totals ? (float) $totals["unheld_net_amount"] : 0;
 		$salary__user_release_list = getHoldedSalaryUsingParameter(NULL, NULL, NULL, "2", $_POST['month'], $_POST['year']);
-		if ($get_generated_salary_list["is_success"]) {
-			$get_generated_salary = $get_generated_salary_list["return_data"]["get_user_active_list"];
-			foreach ($get_generated_salary as $key => $value) {
-				if (isset($value["salary_data"]) && !empty($value["salary_data"])) {
-					if ($value["salary_data"]["hold_id"] == NULL) {
-						$total_net_amount += $value["salary_data"]["salm_net_amount"];
-					}
-				}
-			}
-		}
 		if (isset($salary__user_release_list) && !empty($salary__user_release_list)) {
 			foreach ($salary__user_release_list as $key => $value) {
 				$total_net_amount += $value["salm_net_amount"];
 			}
 		}
 		echo number_format((float) $total_net_amount, 2, '.', '');
+	}
+
+	/**
+	 * Server-side DataTables JSON source for the Salary Creation listing.
+	 */
+	public function ajax_list() {
+		$cnt = $this->create_m->cnt;
+		$child = $cnt["childs"]["cnt_16_1_1"];
+		if (!$this->auth->is_privileged($child["privilege_key"], $child["privilege_require"])) {
+			return $this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(array("error" => $this->config->item("access_right_msg"))));
+		}
+		$this->load->helper('salary_listing');
+
+		$month = (string) $this->input->post('month');
+		$year = (string) $this->input->post('year');
+		$search = $this->input->post('search');
+		$search = isset($search['value']) ? trim($search['value']) : '';
+		$order = $this->input->post('order');
+		$order_column = isset($order[0]['column']) ? (int) $order[0]['column'] : 0;
+		$order_dir = (isset($order[0]['dir']) && $order[0]['dir'] === 'desc') ? 'desc' : 'asc';
+		$start = max(0, (int) $this->input->post('start'));
+		$length = $this->input->post('length') === NULL ? 20 : (int) $this->input->post('length');
+
+		$total = $this->create_m->count_salary_listing($month, $year, $search);
+		$links = array(
+			'profile' => base_url() . "user/newput/",
+			'put' => $cnt["url"] . "put/",
+			'back' => "?" . http_build_query(array('month' => $month, 'year' => $year, 'status' => 'created')),
+			'privilege_key' => $cnt["privilege_key"],
+		);
+		$data = array();
+		foreach ($this->create_m->get_salary_listing_page($month, $year, $search, $order_column, $order_dir, $start, $length) as $value) {
+			$data[] = salary_listing_row($value, $links);
+		}
+
+		return $this->output->set_content_type('application/json')->set_output(json_encode(array(
+			"draw" => (int) $this->input->post("draw"),
+			"recordsTotal" => $total,
+			"recordsFiltered" => $total,
+			"data" => $data,
+		)));
 	}
 
 	public function put($id = NULL) {
@@ -236,7 +262,7 @@ class Create extends My_CI_controller {
 						array('field' => 'salm_employee_bank', 'label' => 'Name of the Bank', 'rules' => 'trim'),
 						array('field' => 'salm_employee_bank_account_no', 'label' => 'Bank Account No', 'rules' => 'trim'),
 						array('field' => 'salm_employee_bank_isfc_code', 'label' => 'IFSC Code', 'rules' => 'trim'),
-						array('field' => 'salm_employee_pan_no', 'label' => 'PAN No', 'rules' => 'trim|required|callback_checkPAN'),
+						array('field' => 'salm_employee_pan_no', 'label' => 'EIN No', 'rules' => 'trim|required|callback_checkPAN'),
 						array('field' => 'salm_employee_date_of_joining', 'label' => 'Date of Joining', 'rules' => 'trim'),
 						array('field' => 'salm_el_opening_bal', 'label' => 'Opening Bal', 'rules' => 'trim|numeric'),
 						array('field' => 'salm_el_adjusted', 'label' => 'Adjusted', 'rules' => 'trim|numeric'),
