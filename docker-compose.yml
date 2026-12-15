@@ -1,0 +1,26 @@
+services:
+  web:
+    image: ${DOCKER_IMAGE:-nims:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nims-web
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-9091}:80"
+    environment:
+      DB_HOST: ${DOCKER_DB_HOST:-ci3-dummy-app-db}
+      DB_DATABASE: ${DOCKER_DB_DATABASE:-nims_test_script}
+      DB_USERNAME: ${DOCKER_DB_USERNAME:-root}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:-root}
+      APP_ENV: ${APP_ENV:-Production}
+      APP_DOMAIN: ${DOCKER_APP_DOMAIN:-http://192.168.137.150:9091}
+    volumes:
+      - ./files:/var/www/html/files
+      - ./invx_code_application/logs:/var/www/html/invx_code_application/logs
+    networks:
+      - ci3-dummy-app-deploy_default
+
+networks:
+  ci3-dummy-app-deploy_default:
+    external: true

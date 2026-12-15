@@ -1,86 +1,129 @@
-def shellCMD(cmd) {
-    steps.sh(script: '#!/bin/sh -e\n'+ cmd, returnStdout: true)
-}
-
 pipeline {
     agent any
-    options {
-        timeout(time: 10, unit: 'MINUTES') // timeout on whole pipeline job
-    }
+
     environment {
-        MATTERMOST_CHANNEL = 'jenkins-deployment'
-        JENKINS_SSH_KEY_ID = 'jenkins-ssh-key'
-        SERVER_HOST = '193.203.161.187'
-        SERVER_USER = 'preli4306'
-        SERVER_UPLOAD_PATH = '/home/prelive-nims.innvonix.in/public_html/'
+        // ==========================================
+        // 1. Docker Registry & Image Configuration
+        // ==========================================
+        DOCKER_HUB_USER   = 'purvi294'
+        IMAGE_NAME        = 'nims'
+        IMAGE_TAG         = "${BUILD_NUMBER}"
+        FULL_IMAGE        = "${DOCKER_HUB_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
+        LATEST_IMAGE      = "${DOCKER_HUB_USER}/${IMAGE_NAME}:latest"
+
+        // Jenkins Credentials IDs (configured in Jenkins Dashboard)
+        DOCKER_CREDENTIALS_ID     = 'dockerhub-credentials'    // Kind: Username with password
+        SERVER_SSH_CREDENTIALS_ID = 'server-ssh-credentials'   // Kind: SSH Username with private key
+
+        // ==========================================
+        // 2. Deployment Server Details
+        // ==========================================
+        DEPLOY_SERVER_USER = 'shrungi'
+        DEPLOY_SERVER_HOST = '127.0.0.1'
+        DEPLOY_PATH        = '/home/shrungi/nims-deploy'
+        APP_PORT           = '9091'
     }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
     stages {
-        stage('Pacakging build folder') {
+        stage('Checkout Code') {
             steps {
-                script {
-                    shellCMD("rm -rf ./package || true")
-                    shellCMD("mkdir ./package")
-                    shellCMD("cp -r assets ./package/")
-                    shellCMD("cp -r invx_code_application ./package/")
-                    shellCMD("tar -czf package.tar.gz ./package/")
+                echo "📥 Step 1: Checking out code from Git..."
+                checkout scm
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                echo "🐳 Step 2: Building Docker Image: ${FULL_IMAGE}..."
+                sh """
+                    docker build -t ${FULL_IMAGE} -t ${LATEST_IMAGE} .
+                """
+            }
+        }
+
+        stage('Push Image to Docker Hub') {
+            steps {
+                echo "🚀 Step 3: Authenticating & pushing image to Docker Hub..."
+                withCredentials([usernamePassword(
+                    credentialsId: "${DOCKER_CREDENTIALS_ID}",
+                    usernameVariable: 'DH_USER',
+                    passwordVariable: 'DH_PASSWORD'
+                )]) {
+                    sh """
+                        # Secure Docker Hub login
+                        echo "\$DH_PASSWORD" | docker login -u "\$DH_USER" --password-stdin
+
+                        # Push both tagged version and latest
+                        docker push ${FULL_IMAGE}
+                        docker push ${LATEST_IMAGE}
+
+                        # Logout
+                        docker logout
+                    """
                 }
             }
         }
-        stage('Uploading build package') {
+
+        stage('Deploy via SSH with Docker Pull') {
             steps {
-                script {
-                    echo "Copying files to $SERVER_UPLOAD_PATH"
-                    shellCMD("scp package.tar.gz $SERVER_USER@$SERVER_HOST:$SERVER_UPLOAD_PATH")
+                echo "📡 Step 4: Connecting via SSH to ${DEPLOY_SERVER_USER}@${DEPLOY_SERVER_HOST} to deploy..."
+                sshagent([SERVER_SSH_CREDENTIALS_ID]) {
+                    sh """
+                        # 1. Ensure target deployment folder exists on server
+                        ssh -o StrictHostKeyChecking=no ${DEPLOY_SERVER_USER}@${DEPLOY_SERVER_HOST} "mkdir -p ${DEPLOY_PATH}"
+
+                        # 2. Transfer docker-compose.yml to server
+                        scp -o StrictHostKeyChecking=no docker-compose.yml ${DEPLOY_SERVER_USER}@${DEPLOY_SERVER_HOST}:${DEPLOY_PATH}/docker-compose.yml
+
+                        # 3. Ensure target .env exists
+                        ssh -o StrictHostKeyChecking=no ${DEPLOY_SERVER_USER}@${DEPLOY_SERVER_HOST} "
+                            if [ ! -f ${DEPLOY_PATH}/.env ]; then
+                                touch ${DEPLOY_PATH}/.env
+                            fi
+                        "
+
+                        # 4. Pull fresh image from Docker Hub and restart container with Docker Compose
+                        ssh -o StrictHostKeyChecking=no ${DEPLOY_SERVER_USER}@${DEPLOY_SERVER_HOST} "
+                            cd ${DEPLOY_PATH}
+                            export DOCKER_IMAGE=${FULL_IMAGE}
+                            export HOST_PORT=${APP_PORT}
+                            docker compose pull
+                            docker compose down --remove-orphans || true
+                            docker compose up -d --remove-orphans
+                        "
+                    """
                 }
             }
         }
-        stage('Deploying new changes on server') {
+
+        stage('Verify Health Check') {
             steps {
-                script {
-                    sh """ssh -tt $SERVER_USER@$SERVER_HOST << EOF 
-                    cd $SERVER_UPLOAD_PATH
-                    tar -xzf package.tar.gz
-                    /usr/bin/cp -r package/* ./
-                    rm -f package.tar.gz
-                    rm -rf package
-                    exit 0
-                    EOF"""
+                echo "🩺 Step 5: Verifying container health on server..."
+                sshagent([SERVER_SSH_CREDENTIALS_ID]) {
+                    sh """
+                        ssh -o StrictHostKeyChecking=no ${DEPLOY_SERVER_USER}@${DEPLOY_SERVER_HOST} "
+                            cd ${DEPLOY_PATH}
+                            sleep 5
+                            docker compose ps
+                        "
+                    """
                 }
             }
         }
     }
+
     post {
-        always {
-            script {
-                // Do clean up. 
-                echo "Pipeline finished"
-                echo "Cleaning workspace"
-                dir("${env.WORKSPACE}@tmp") {
-                    deleteDir()
-                }
-                dir("${env.WORKSPACE}@script") {
-                    deleteDir()
-                }
-                dir("${env.WORKSPACE}@script@tmp") {
-                    deleteDir()
-                }
-            }
-        }
         success {
-            script {
-                echo "Build succeeded, finishing up"
-                if(env.MATTERMOST_CHANNEL){
-                    mattermostSend color: 'good', text: '@here', message: 'Jenkins build pipeline succeeded', channel: "$MATTERMOST_CHANNEL"
-                }
-            }
+            echo "🎉 Pipeline finished successfully! Image pushed to Docker Hub and deployed."
         }
         failure {
-            script{
-                echo "Build failed"
-                if(env.MATTERMOST_CHANNEL){
-                    mattermostSend color: 'bad', text: '@here', message: 'Jenkins build pipeline failed', channel: "$MATTERMOST_CHANNEL"
-                }
-            }
+            echo "❌ Pipeline failed. Please check the logs above."
         }
     }
 }
