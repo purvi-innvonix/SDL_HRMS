@@ -191,7 +191,7 @@ class Preference extends My_CI_controller {
 	// 		$currentDate = "01-".$currentDate;
 	// 		$output_data["update_data"] = $this->preference_m->getCostSetting($currentDate);
 	// 		$output_data["title"] = "Cost Setting";
-	// 		$output_data["title_2"] = "PMS Settings";
+	// 		$output_data["title_2"] = "SDL Settings";
 	// 	} else {
 	// 		$this->auth->set_error_message($this->config->item("access_right_msg"));
 	// 		$this->session->set_flashdata($this->auth->get_messages_array());
@@ -980,7 +980,7 @@ class Preference extends My_CI_controller {
 		}
 	}
 
-	/**PMS-settings methods */
+	/**SDL-settings methods */
 	public function PMS_settings() {
 		$cnt = $this->preference_m->cnt;
 		$cnt_child = $cnt["childs"];

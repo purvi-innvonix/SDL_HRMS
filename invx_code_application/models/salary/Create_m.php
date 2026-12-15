@@ -1605,8 +1605,8 @@ class Create_m extends CI_Model {
 									}
 								}
 
-								/**Leave deduction on the basis of deviation in the total punched hours and PMS timesheet hours  */
-								$get_admin_setting = get_admin_settings();//Check wheather pms leave deduciton is on or
+								/**Leave deduction on the basis of deviation in the total punched hours and SDL timesheet hours  */
+								$get_admin_setting = get_admin_settings();//Check wheather SDL leave deduciton is on or
 								if($get_admin_setting->allow_pms_leave_deduction && $get_admin_setting->allow_pms_leave_deduction == 1){
 									$pms_leave_deduction = pms_leave_deduction($employee_code, $startFinancialYear,$endFinancialYear, $generate_m ,$get_time_by_month_dt, $generate_end_date , $employee_date_of_probation_m);
 								}elseif($user_active_value["allow_pms_leave_deduction"] == 1){   // check for the particular user allow_pms_leave_deduction

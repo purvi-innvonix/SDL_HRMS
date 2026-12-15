@@ -1,6 +1,8 @@
 -- ============================================================
 -- IN/OUT TIME TRACKER MODULE DATA GENERATION
 -- Date range: Employee joining date to 07-Dec-2026
+
+-- Taking approximately 1-2 minutes to execute
 -- ============================================================
 
 -- Set the final date explicitly
@@ -100,16 +102,17 @@ INNER JOIN (
 
 ) d
     ON d.dt >= uae.uacc_ext_join_date
-    AND d.dt <= @till_date
+    -- Inactive employees have attendance only up to their last working date
+    AND d.dt <= LEAST(@till_date, IFNULL(uae.emp_leaving_date, @till_date))
 
 WHERE
     ua.emp_id LIKE 'SDL-%'
 
-    -- Skip resigned employees
-    AND uae.uacc_ext_resignation_date IS NULL
-
-    -- Exclude Saturday and Sunday
-    AND DAYOFWEEK(d.dt) NOT IN (1, 7)
+    -- Mon-Fri, plus any date declared in Leave Tracker -> Working Days
+    AND (
+        DAYOFWEEK(d.dt) NOT IN (1, 7)
+        OR EXISTS (SELECT 1 FROM working_day_master wdm WHERE wdm.wd_date = d.dt)
+    )
 
     -- Exclude active holidays
     AND NOT EXISTS (

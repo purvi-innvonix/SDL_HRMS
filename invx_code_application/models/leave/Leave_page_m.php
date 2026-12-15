@@ -272,7 +272,7 @@ class Leave_page_m extends CI_Model {
 			} else {
 				$this->db->trans_commit();
 				$is_success = TRUE;
-				/** Generate the month records for the all employees for PMS calculations */
+				/** Generate the month records for the all employees for SDL calculations */
 				calculateWorkingDaysPerMonth($join_y, $join_next_y);
 				//**Generate the FT data for all active employees */
 				GenerateTDSYear($join_y, $join_next_y , $user_list , NULL);

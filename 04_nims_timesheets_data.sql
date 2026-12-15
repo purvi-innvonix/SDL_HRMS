@@ -1,5 +1,6 @@
 -- Timesheets module data generation
 -- Optimized to avoid non-sargable joins and charset conversions on indexed columns
+-- Taking approximately 5-6 minutes to execute
 
 SET FOREIGN_KEY_CHECKS=0;
 TRUNCATE TABLE `new_task_timesheets`;

@@ -886,7 +886,7 @@ $config["professionalTaxArray"] = array(
 
 // $config["session_name_jwt"] = "user_session_jwt";
 
-$config['reminder_email_to']="sdlhelp@gmail.com";
+$config['reminder_email_to']="sdlhelp@yopmail.com";
 $config["monthly_hr_reminder_email_key"]= "monthly_hr_reminder_email";
 
 /** word Added for system leave */

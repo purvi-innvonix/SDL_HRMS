@@ -106,8 +106,8 @@ defined('SICKLEAVE_QUARTER_TWO') OR define('SICKLEAVE_QUARTER_TWO', 3);
 defined('SICKLEAVE_QUARTER_THREE') OR define('SICKLEAVE_QUARTER_THREE', 2.5);
 defined('SICKLEAVE_QUARTER_FOUR') OR define('SICKLEAVE_QUARTER_FOUR', 1.5);
 
-defined('ADMIN_EMAIL') OR define('ADMIN_EMAIL', "sdlhelp@gmail.com");
-defined('HR_EMAIL') OR define('HR_EMAIL', "sdlhelp@gmail.com");
+defined('ADMIN_EMAIL') OR define('ADMIN_EMAIL', "sdlhelp@yopmail.com");
+defined('HR_EMAIL') OR define('HR_EMAIL', "sdlhelp@yopmail.com");
 defined('HR_FIRST_NAME') OR define('HR_FIRST_NAME', "HR");
 defined('HR_LAST_NAME') OR define('HR_LAST_NAME', "SDL");
 defined('URL_ASSETS_POST') OR define('URL_ASSETS_POST', "administrative/assets/post/");

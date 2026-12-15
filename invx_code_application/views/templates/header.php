@@ -207,7 +207,7 @@ $(document).on('click', "#redirect-link", function(e) {
 				<!-- <li> 
                     <div class="btn p-0 flex items-center justify-center">
                     <a id="redirect-link" href="#">
-                        <img src="<?php echo base_url() . 'assets/images/go_to_pms.gif'; ?>" alt="PMS" style="height: 30px; width: auto;">
+                        <img src="<?php echo base_url() . 'assets/images/go_to_pms.gif'; ?>" alt="SDL" style="height: 30px; width: auto;">
                     </a>
                     </div>
                 </li> -->

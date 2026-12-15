@@ -68,7 +68,7 @@
                     <td>Leave Management</td>
                     <td><a href="#" style = "color: #004a9f; text-decoration: none;">Add Leave</a></td>
                     <td></td>
-                    <td>Whenever you go for leave you need to apply leave under “NIMS”.</td>
+                    <td>Whenever you go for leave you need to apply leave under “SDL”.</td>
                 </tr>
                 <tr>
                     <td>3</td>

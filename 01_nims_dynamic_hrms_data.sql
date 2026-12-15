@@ -24,7 +24,7 @@
 -- Deliberately excluded: attendance, leave, projects,
 -- tasks, timesheets, KRA, assets, resignation, and extra recruitment pipeline.
 
--- Taking approximately 7–8 minutes to execute
+-- Taking approximately 12-15 minutes to execute
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -1569,7 +1569,8 @@ DECLARE cur_kra_alloc CURSOR FOR
         SELECT 2018 AS kra_year UNION ALL SELECT 2019 UNION ALL SELECT 2020 UNION ALL SELECT 2021
         UNION ALL SELECT 2022 UNION ALL SELECT 2023 UNION ALL SELECT 2024 UNION ALL SELECT 2025
         UNION ALL SELECT 2026
-    ) y ON y.kra_year >= YEAR(t.join_date) AND y.kra_year <= YEAR(@till_date)
+    ) y ON y.kra_year >= YEAR(t.join_date)
+       AND y.kra_year <= YEAR(LEAST(DATE(@till_date), IFNULL(uae.emp_leaving_date, DATE(@till_date))))
     WHERE NOT EXISTS (
         SELECT 1 FROM user_kra uk
         WHERE uk.uacc_id = ua.uacc_id
@@ -1659,12 +1660,21 @@ DECLARE cur_kra_alloc CURSOR FOR
                 'Coach', 'Referee',
                 'Head Coach', 'Event Manager', 'Sports Doctor', 'Finance Manager')
         END,
-        DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 3170) DAY),
+        -- Inactive (resigned) employees joined early enough that the
+        -- resignation (join + 2 years) and last working date (+60 days) both
+        -- fall well before @till_date; everyone else keeps the usual spread.
+        IF(s.row_idx IN (240, 395, 560, 721, 884),
+           DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 1200) DAY),
+           DATE_ADD('2018-02-01', INTERVAL MOD(s.seq * 53, 3170) DAY)),
         4500 + MOD(s.seq * 370, 8500),
         ELT(1 + MOD(s.seq, 5), 'Chase Bank','Bank of America','Wells Fargo','Citibank','Capital One'),
         CONCAT('US', LPAD(MOD(100000000 + s.seq * 7919, 1000000000), 9, '0')),
         CONCAT('9', LPAD(MOD(100000000 + s.seq * 7919, 1000000000), 9, '0')),
-        2 + MOD(s.seq, 10), IF(s.row_idx BETWEEN 14 AND 186, 1, 0), 0,
+        2 + MOD(s.seq, 10), IF(s.row_idx BETWEEN 14 AND 186, 1, 0),
+        -- 5 non-manager employees (row_idx > 186) are Inactive: uacc_active = 0,
+        -- suspended, resignation + last working date, resignation_master and
+        -- snowflake hand-over are all created by the employee loop.
+        IF(s.row_idx IN (240, 395, 560, 721, 884), 1, 0),
         CASE
             WHEN s.row_idx <= 13 THEN 'HR'
             WHEN s.row_idx <= 186 THEN 'Manager'
@@ -3053,7 +3063,7 @@ user_loop: LOOP
                 uacc_ext_resig_approved_date,
                 uacc_ext_resig_approve_notice_last_date,
                 uacc_ext_resign_reason,
-                uacc_ext_resig_comment,
+                uacc_ext_resign_comment,
                 uacc_ext_last_date,
                 notice_period_served,
                 created_by,
@@ -4557,6 +4567,36 @@ user_loop: LOOP
     -- ------------------------------------------------------------------------
     -- J. EXTRA APPLICANTS (ALL ROUND CLEAR TAB + WEB APPLICANT PIPELINE)
     -- ------------------------------------------------------------------------
+    -- Candidate e-mails: plain first.last@gmail.com. When that address is
+    -- already used (applicant, candidate or employee account) a short random
+    -- 2-digit number is appended (first.last42@gmail.com); a second pass with
+    -- a different seed resolves the rare case where the suffixed one is taken.
+    DROP TEMPORARY TABLE IF EXISTS tmp_hrms_extra_emails;
+    CREATE TEMPORARY TABLE tmp_hrms_extra_emails (
+        first_name VARCHAR(60) CHARACTER SET utf8mb4,
+        last_name VARCHAR(60) CHARACTER SET utf8mb4,
+        all_rounds_clear TINYINT,
+        local_part VARCHAR(140) CHARACTER SET utf8mb4,
+        email VARCHAR(150) CHARACTER SET utf8mb4
+    );
+    INSERT INTO tmp_hrms_extra_emails (first_name, last_name, all_rounds_clear, local_part, email)
+    SELECT a.first_name, a.last_name, a.all_rounds_clear,
+           LOWER(CONCAT(REPLACE(a.first_name, ' ', ''), '.', REPLACE(a.last_name, ' ', ''))),
+           LOWER(CONCAT(REPLACE(a.first_name, ' ', ''), '.', REPLACE(a.last_name, ' ', ''), '@gmail.com'))
+    FROM tmp_hrms_extra_applicants a;
+    UPDATE tmp_hrms_extra_emails e
+    SET e.email = CONCAT(e.local_part, LPAD(10 + MOD(CRC32(e.local_part), 90), 2, '0'), '@gmail.com')
+    WHERE EXISTS (SELECT 1 FROM candidate_apply x WHERE CONVERT(x.canda_email USING utf8mb4) = e.email)
+       OR EXISTS (SELECT 1 FROM candidate x WHERE CONVERT(x.cand_email USING utf8mb4) = e.email)
+       OR EXISTS (SELECT 1 FROM user_accounts x WHERE CONVERT(x.uacc_email USING utf8mb4) = e.email
+                                                   OR CONVERT(x.uacc_personal_email USING utf8mb4) = e.email);
+    UPDATE tmp_hrms_extra_emails e
+    SET e.email = CONCAT(e.local_part, LPAD(10 + MOD(CRC32(CONCAT(e.local_part, '-b')), 90), 2, '0'), '@gmail.com')
+    WHERE EXISTS (SELECT 1 FROM candidate_apply x WHERE CONVERT(x.canda_email USING utf8mb4) = e.email)
+       OR EXISTS (SELECT 1 FROM candidate x WHERE CONVERT(x.cand_email USING utf8mb4) = e.email)
+       OR EXISTS (SELECT 1 FROM user_accounts x WHERE CONVERT(x.uacc_email USING utf8mb4) = e.email
+                                                   OR CONVERT(x.uacc_personal_email USING utf8mb4) = e.email);
+
     INSERT INTO candidate_apply (
         canda_first_name, canda_last_name, canda_email, canda_contact_number,
         canda_gender, canda_apply_for, canda_interview_date, canda_interview_time,
@@ -4566,12 +4606,13 @@ user_loop: LOOP
         canda_is_website, canda_created_date, canda_updated_date, canda_is_delete
     )
     SELECT
-        a.first_name, a.last_name, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
+        a.first_name, a.last_name, ae.email,
         a.contact_no, a.gender, uc.car_id, DATE_SUB(@till_date, INTERVAL 10 DAY), '11:30:00',
         a.location, a.exp_years, 0, a.current_ctc, a.expected_ctc,
         CONCAT('Applying for ', a.desg_name), CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'),
         30, a.comments, a.canda_status, a.all_rounds_clear, 1, DATE_SUB(@till_date, INTERVAL 15 DAY), CONCAT(@till_date, ' 12:00:00'), 0
     FROM tmp_hrms_extra_applicants a
+    JOIN tmp_hrms_extra_emails ae ON ae.first_name = a.first_name AND ae.last_name = a.last_name
     JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) = a.desg_name AND uc.is_delete = 0;
 
     -- Create candidate + invite_master + cleared feedback (3) for "All Round Clear" tab
@@ -4588,7 +4629,7 @@ user_loop: LOOP
         LOWER(CONCAT(a.first_name, '_', a.last_name)), a.first_name, a.last_name,
         CONCAT(UPPER(LEFT(a.first_name, 1)), LOWER(LEFT(a.last_name, 3)), '!', RIGHT(REPLACE(REPLACE(a.contact_no, '-', ''), '+', ''), 4), '#A'),
         uc.car_id, CONCAT(LOWER(a.first_name), '_', LOWER(a.last_name), '_resume.pdf'), 'Experienced', a.exp_years, 0,
-        a.current_ctc, LOWER(CONCAT(a.first_name, '.', a.last_name, '.', @sdl_batch_base, '.applicant@gmail.com')),
+        a.current_ctc, ae.email,
         a.contact_no, a.expected_ctc, DATE_SUB(@till_date, INTERVAL 7 DAY), @admin_id, @admin_id,
         a.comments, @admin_id, @admin_id, DATE_SUB(@till_date, INTERVAL 12 DAY), CONCAT(@till_date, ' 12:00:00'), 0,
         90, 'Single', a.gender, '30 Days', a.location,
@@ -4604,13 +4645,14 @@ user_loop: LOOP
             ' ', LPAD(20000 + MOD(CRC32(CONCAT(a.first_name, a.last_name)) * 173, 80000), 5, '0')
         )
     FROM tmp_hrms_extra_applicants a
+    JOIN tmp_hrms_extra_emails ae ON ae.first_name = a.first_name AND ae.last_name = a.last_name
     JOIN user_career uc ON CONVERT(uc.car_name USING utf8mb4) = a.desg_name AND uc.is_delete = 0
     WHERE a.all_rounds_clear = 1;
 
     INSERT INTO invite_master (is_invited, ques_category_id, cand_id, is_attempt)
     SELECT 1, @qcat_id, c.cand_id, 1
     FROM candidate c
-    WHERE c.cand_email LIKE '%.applicant@gmail.com'
+    WHERE CONVERT(c.cand_email USING utf8mb4) IN (SELECT email FROM tmp_hrms_extra_emails WHERE all_rounds_clear = 1)
       AND NOT EXISTS (SELECT 1 FROM invite_master im WHERE im.cand_id = c.cand_id);
 
     INSERT INTO candidate_feedback (
@@ -4632,7 +4674,7 @@ user_loop: LOOP
         3, 9, 8, 'HR approved, ready for onboarding.',
         1, c.cand_id, DATE_SUB(@till_date, INTERVAL 4 DAY), 0
     FROM candidate c
-    WHERE c.cand_email LIKE '%.applicant@gmail.com'
+    WHERE CONVERT(c.cand_email USING utf8mb4) IN (SELECT email FROM tmp_hrms_extra_emails WHERE all_rounds_clear = 1)
       AND NOT EXISTS (SELECT 1 FROM candidate_feedback cf WHERE cf.cfbk_candidate_id = c.cand_id);
 
     -- ============================================================================
@@ -5534,6 +5576,44 @@ WHERE ua.emp_id LIKE 'SDL-%'
       SELECT 1 FROM user_vise_working_days uv
       WHERE uv.uacc_id = ua.uacc_id AND uv.month = mwd.month_id AND uv.year = mwd.year_id
   );
+
+-- ----------------------------------------------------------------------------
+-- Working Days -> attendance. Every date declared in working_day_master is a
+-- real working day, so each applicable employee gets an In/Out entry for it
+-- (the 02 weekday generator only covers Mon-Fri). Applicable = joined on/before
+-- the date, not past the last working date of an inactive employee, and not on
+-- an approved leave that day. Same deterministic in/out-time formula as 02;
+-- NOT EXISTS keeps it re-runnable. The Timesheet seed (04) is built from
+-- in_out_time, so these days flow into time tracking as well.
+-- ----------------------------------------------------------------------------
+SET @att_seq = (SELECT COALESCE(MAX(id), 900000) FROM in_out_time);
+INSERT INTO in_out_time (id, uacc_id, hrm_card_id, date, in_time, out_time, total_time, status, created_date)
+SELECT
+    (@att_seq := @att_seq + 1), x.uacc_id, x.hrm_card_id, x.dt,
+    SEC_TO_TIME(x.in_secs), SEC_TO_TIME(x.out_secs),
+    TIMEDIFF(SEC_TO_TIME(x.out_secs), SEC_TO_TIME(x.in_secs)),
+    1, CONCAT(x.dt, ' 10:00:00')
+FROM (
+    SELECT ua.uacc_id, ua.hrm_card_id, wd.wd_date AS dt,
+           34500 + MOD(CRC32(CONCAT(ua.uacc_id, '-', wd.wd_date, '-IN')), 3000) AS in_secs,
+           34500 + MOD(CRC32(CONCAT(ua.uacc_id, '-', wd.wd_date, '-IN')), 3000)
+             + 30600 + ((ua.uacc_id % 11) * 180)
+             + MOD(CRC32(CONCAT(ua.uacc_id, '-', wd.wd_date, '-OUT')), 2700) AS out_secs
+    FROM user_accounts ua
+    JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
+    JOIN working_day_master wd
+      ON wd.wd_date >= uae.uacc_ext_join_date
+     AND wd.wd_date <= LEAST(DATE(@till_date), IFNULL(uae.emp_leaving_date, DATE(@till_date)))
+    WHERE ua.emp_id LIKE 'SDL-%'
+      AND NOT EXISTS (
+          SELECT 1 FROM leave_master lm
+          WHERE lm.leav_uacc_id = ua.uacc_id
+            AND lm.leav_status = 2 AND lm.leav_is_delete = 0
+            AND DATE(lm.leav_start_date) <= wd.wd_date AND DATE(lm.leav_end_date) >= wd.wd_date)
+      AND NOT EXISTS (
+          SELECT 1 FROM in_out_time io WHERE io.uacc_id = ua.uacc_id AND io.date = wd.wd_date)
+    ORDER BY ua.uacc_id, wd.wd_date
+) x;
 
 
 -- ============================================================================

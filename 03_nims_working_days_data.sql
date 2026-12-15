@@ -2,6 +2,8 @@
 -- Mirrors SECTION 5 of 01_nims_dynamic_hrms_data.sql so this file can also
 -- be run standalone after 01. Taking approximately 1–2 minutes to execute
 
+-- Taking approximately 1-2 minutes to execute
+
 SET FOREIGN_KEY_CHECKS=0;
 TRUNCATE TABLE `monthly_working_days`;
 TRUNCATE TABLE `user_vise_working_days`;
@@ -132,3 +134,41 @@ SELECT COUNT(*) AS monthly_rows, COUNT(DISTINCT CONCAT(year_id, '-', month_id)) 
 FROM monthly_working_days WHERE is_delete = 0;
 SELECT COUNT(*) AS user_vise_rows, COUNT(DISTINCT uacc_id) AS employees
 FROM user_vise_working_days;
+
+-- ----------------------------------------------------------------------------
+-- Working Days -> attendance. Every date declared in working_day_master is a
+-- real working day, so each applicable employee gets an In/Out entry for it
+-- (the 02 weekday generator only covers Mon-Fri). Applicable = joined on/before
+-- the date, not past the last working date of an inactive employee, and not on
+-- an approved leave that day. Same deterministic in/out-time formula as 02;
+-- NOT EXISTS keeps it re-runnable. The Timesheet seed (04) is built from
+-- in_out_time, so these days flow into time tracking as well.
+-- ----------------------------------------------------------------------------
+SET @att_seq = (SELECT COALESCE(MAX(id), 900000) FROM in_out_time);
+INSERT INTO in_out_time (id, uacc_id, hrm_card_id, date, in_time, out_time, total_time, status, created_date)
+SELECT
+    (@att_seq := @att_seq + 1), x.uacc_id, x.hrm_card_id, x.dt,
+    SEC_TO_TIME(x.in_secs), SEC_TO_TIME(x.out_secs),
+    TIMEDIFF(SEC_TO_TIME(x.out_secs), SEC_TO_TIME(x.in_secs)),
+    1, CONCAT(x.dt, ' 10:00:00')
+FROM (
+    SELECT ua.uacc_id, ua.hrm_card_id, wd.wd_date AS dt,
+           34500 + MOD(CRC32(CONCAT(ua.uacc_id, '-', wd.wd_date, '-IN')), 3000) AS in_secs,
+           34500 + MOD(CRC32(CONCAT(ua.uacc_id, '-', wd.wd_date, '-IN')), 3000)
+             + 30600 + ((ua.uacc_id % 11) * 180)
+             + MOD(CRC32(CONCAT(ua.uacc_id, '-', wd.wd_date, '-OUT')), 2700) AS out_secs
+    FROM user_accounts ua
+    JOIN user_accounts_extrainfo uae ON uae.uacc_id = ua.uacc_id
+    JOIN working_day_master wd
+      ON wd.wd_date >= uae.uacc_ext_join_date
+     AND wd.wd_date <= LEAST(DATE(@till_date), IFNULL(uae.emp_leaving_date, DATE(@till_date)))
+    WHERE ua.emp_id LIKE 'SDL-%'
+      AND NOT EXISTS (
+          SELECT 1 FROM leave_master lm
+          WHERE lm.leav_uacc_id = ua.uacc_id
+            AND lm.leav_status = 2 AND lm.leav_is_delete = 0
+            AND DATE(lm.leav_start_date) <= wd.wd_date AND DATE(lm.leav_end_date) >= wd.wd_date)
+      AND NOT EXISTS (
+          SELECT 1 FROM in_out_time io WHERE io.uacc_id = ua.uacc_id AND io.date = wd.wd_date)
+    ORDER BY ua.uacc_id, wd.wd_date
+) x;

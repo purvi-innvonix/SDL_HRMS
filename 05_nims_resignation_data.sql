@@ -37,7 +37,7 @@
 -- already exist). The script is safe to re-run: it truncates its own tables
 -- and only selects employees that are still Active and not yet resigned.
 
--- Taking approximately 1–2 minutes to execute
+-- Taking approximately 5-6 minutes to execute
 -- ============================================================================
 
 SET NAMES utf8mb4;

@@ -304,7 +304,7 @@ class User_m extends CI_Model {
 					}
 					
 					// $generateUUID = uniqid(); //Generate UUID of ADD TO SDL STEP
-					$generateUUID = generate_uuid(); // new generate uuid code added for PMS
+					$generateUUID = generate_uuid(); // new generate uuid code added for SDL
 
 					$user_data = array(
 						'first_name' => ((isset($_POST['first_name']) && !is_null($_POST['first_name'])) ? ucfirst($_POST['first_name']) : NULL),
@@ -428,7 +428,7 @@ class User_m extends CI_Model {
 						$this->auth->set_error_message("Error while Generating User working days");
 					}
 
-					// Assign user default role for PMS 
+					// Assign user default role for SDL 
 					$assignDefaultRole = assignDefaultRole($generateUUID);
 					if(!$assignDefaultRole){
 						$this->auth->set_error_message("Error while Assigning Default Role");
@@ -1101,7 +1101,7 @@ class User_m extends CI_Model {
 					}elseif(isset($_POST['emp_edit']) && !isset($_POST['allow_to_show_time']) ){
 						$user_data['allow_to_show_time'] = 0;
 					}
-					//For PMS leave deduction
+					//For SDL leave deduction
 					if(isset($_POST['allow_pms_leave_deduction']) && isset($_POST['emp_edit']) ){
 						$user_data['allow_pms_leave_deduction'] = 1;
 					}else{
